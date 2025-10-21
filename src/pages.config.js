@@ -8,6 +8,8 @@ import Videos from './pages/Videos';
 import Community from './pages/Community';
 import Concierge from './pages/Concierge';
 import Profile from './pages/Profile';
+import Admin from './pages/Admin';
+import MediaLibrary from './pages/MediaLibrary';
 import Layout from './Layout.jsx';
 
 
@@ -22,6 +24,8 @@ export const PAGES = {
     "Community": Community,
     "Concierge": Concierge,
     "Profile": Profile,
+    "Admin": Admin,
+    "MediaLibrary": MediaLibrary,
 }
 
 export const pagesConfig = {

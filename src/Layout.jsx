@@ -4,6 +4,8 @@ import { createPageUrl } from "@/utils";
 import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
 
 const navigationItems = [
   { title: "Home", url: createPageUrl("Home"), icon: Home },
@@ -25,6 +27,13 @@ const menuItems = [
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const { data: user } = useQuery({
+    queryKey: ['user'],
+    queryFn: () => base44.auth.me().catch(() => null),
+  });
+
+  const isAdmin = user?.role === 'admin';
 
   return (
     <div className="min-h-screen bg-[#0A0118] pb-20">
@@ -69,18 +78,17 @@ export default function Layout({ children, currentPageName }) {
       <header className="app-header border-b border-purple-900/30 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex justify-between items-center h-16">
-            <Link to={createPageUrl("Home")} className="flex items-center gap-2">
-              <div className="w-8 h-8 flex items-center justify-center">
-                <svg viewBox="0 0 100 100" className="w-full h-full">
-                  <line x1="10" y1="10" x2="90" y2="90" stroke="white" strokeWidth="2"/>
-                  <line x1="90" y1="10" x2="10" y2="90" stroke="white" strokeWidth="2"/>
-                  <text x="50" y="25" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">D</text>
-                  <text x="25" y="55" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">2</text>
-                  <text x="75" y="55" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">1</text>
-                  <text x="50" y="85" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">6</text>
-                </svg>
-              </div>
-              <div className="text-white text-lg font-bold tracking-wider glow-text">D216</div>
+            <Link to={createPageUrl("Home")} className="flex items-center gap-3">
+              <img 
+                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae526b554_LogoKitforDistrict216_Icon_White_111323.png"
+                alt="District 216"
+                className="h-8 w-8"
+              />
+              <img 
+                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/b3fe245b1_LogoKitforDistrict216_Horizontal-B_White_111323.png"
+                alt="District 216"
+                className="h-5 hidden sm:block"
+              />
             </Link>
             
             <button 
@@ -106,18 +114,13 @@ export default function Layout({ children, currentPageName }) {
             <div className="flex flex-col h-full">
               {/* Menu Header */}
               <div className="flex justify-between items-center p-4 border-b border-purple-700/30">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 flex items-center justify-center">
-                    <svg viewBox="0 0 100 100" className="w-full h-full">
-                      <line x1="10" y1="10" x2="90" y2="90" stroke="white" strokeWidth="2"/>
-                      <line x1="90" y1="10" x2="10" y2="90" stroke="white" strokeWidth="2"/>
-                      <text x="50" y="25" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">D</text>
-                      <text x="25" y="55" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">2</text>
-                      <text x="75" y="55" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">1</text>
-                      <text x="50" y="85" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">6</text>
-                    </svg>
-                  </div>
-                  <div className="text-white text-lg font-bold tracking-wider">D216</div>
+                <div className="flex items-center gap-3">
+                  <img 
+                    src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae526b554_LogoKitforDistrict216_Icon_White_111323.png"
+                    alt="District 216"
+                    className="h-8 w-8"
+                  />
+                  <span className="text-white text-lg font-bold tracking-wider">D216</span>
                 </div>
                 <button onClick={() => setMenuOpen(false)} className="text-white p-2">
                   <X className="w-6 h-6" />
@@ -136,6 +139,25 @@ export default function Layout({ children, currentPageName }) {
                     {item.title}
                   </Link>
                 ))}
+                
+                {isAdmin && (
+                  <>
+                    <Link
+                      to={createPageUrl("Admin")}
+                      onClick={() => setMenuOpen(false)}
+                      className="text-purple-300 text-2xl font-light hover:text-white transition-colors text-center"
+                    >
+                      Admin Dashboard
+                    </Link>
+                    <Link
+                      to={createPageUrl("MediaLibrary")}
+                      onClick={() => setMenuOpen(false)}
+                      className="text-purple-300 text-2xl font-light hover:text-white transition-colors text-center"
+                    >
+                      Media Library
+                    </Link>
+                  </>
+                )}
               </nav>
 
               {/* Become a Member Button */}

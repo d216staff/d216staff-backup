@@ -1,0 +1,122 @@
+import React from "react";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { base44 } from "@/api/base44Client";
+import { useQuery } from "@tanstack/react-query";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Image, Calendar, BookOpen, Users, Video, MessageCircle, Shield } from "lucide-react";
+import { motion } from "framer-motion";
+
+export default function Admin() {
+  const { data: user } = useQuery({
+    queryKey: ['user'],
+    queryFn: () => base44.auth.me(),
+  });
+
+  if (user?.role !== 'admin') {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-8 text-center">
+          <Shield className="w-16 h-16 text-purple-400 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-white mb-2">Access Denied</h1>
+          <p className="text-purple-300 mb-6">You need admin privileges to access this page.</p>
+          <Link to={createPageUrl("Home")}>
+            <Button className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700">
+              Go Home
+            </Button>
+          </Link>
+        </Card>
+      </div>
+    );
+  }
+
+  const adminSections = [
+    {
+      title: "Media Library",
+      description: "Manage images, videos, and documents",
+      icon: Image,
+      url: createPageUrl("MediaLibrary"),
+      color: "from-purple-600 to-pink-600"
+    },
+    {
+      title: "Events",
+      description: "Create and manage events",
+      icon: Calendar,
+      url: createPageUrl("Events"),
+      color: "from-blue-600 to-cyan-600"
+    },
+    {
+      title: "Articles",
+      description: "Manage journal articles",
+      icon: BookOpen,
+      url: createPageUrl("Journal"),
+      color: "from-indigo-600 to-purple-600"
+    },
+    {
+      title: "Videos",
+      description: "Manage video library",
+      icon: Video,
+      url: createPageUrl("Videos"),
+      color: "from-pink-600 to-rose-600"
+    },
+    {
+      title: "Members",
+      description: "Manage community members",
+      icon: Users,
+      url: createPageUrl("Profile"),
+      color: "from-green-600 to-emerald-600"
+    },
+    {
+      title: "Chat Moderation",
+      description: "Monitor community chat",
+      icon: MessageCircle,
+      url: createPageUrl("Community"),
+      color: "from-orange-600 to-amber-600"
+    }
+  ];
+
+  return (
+    <div className="py-12 px-4">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="text-center mb-12">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <Shield className="w-16 h-16 text-purple-400 mx-auto mb-4" />
+            <h1 className="text-4xl font-bold text-white mb-4">
+              Admin Dashboard
+            </h1>
+            <p className="text-xl text-purple-300">
+              Manage your District 216 community
+            </p>
+          </motion.div>
+        </div>
+
+        {/* Admin Sections Grid */}
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {adminSections.map((section, index) => (
+            <motion.div
+              key={section.title}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.1 }}
+            >
+              <Link to={section.url}>
+                <Card className="border-purple-700/50 bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm p-6 hover:scale-105 transition-transform h-full">
+                  <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${section.color} flex items-center justify-center mb-4`}>
+                    <section.icon className="w-6 h-6 text-white" />
+                  </div>
+                  <h2 className="text-xl font-bold text-white mb-2">{section.title}</h2>
+                  <p className="text-purple-300 text-sm">{section.description}</p>
+                </Card>
+              </Link>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
