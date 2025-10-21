@@ -5,25 +5,29 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageCircle, Send, Users, Hash } from "lucide-react";
+import { MessageCircle, Send, Users, Hash, Shield } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 
 export default function Community() {
   const [selectedChannel, setSelectedChannel] = useState("general");
   const [newMessage, setNewMessage] = useState("");
+  const navigate = useNavigate();
   
   const queryClient = useQueryClient();
 
   const { data: user } = useQuery({
     queryKey: ['user'],
-    queryFn: () => base44.auth.me(),
+    queryFn: () => base44.auth.me().catch(() => null),
   });
 
   const { data: messages, isLoading } = useQuery({
     queryKey: ['messages', selectedChannel],
     queryFn: () => base44.entities.ChatMessage.filter({ channel: selectedChannel }, "-created_date", 50),
     initialData: [],
+    enabled: !!user,
   });
 
   const sendMessageMutation = useMutation({
@@ -52,6 +56,34 @@ export default function Community() {
     { id: "integration", name: "Integration", icon: Hash },
     { id: "local_meetups", name: "Meetups", icon: Hash },
   ];
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-8 text-center max-w-md">
+          <Shield className="w-16 h-16 text-purple-400 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-white mb-2">Members Only</h1>
+          <p className="text-purple-300 mb-6">
+            Join the private District216 community to participate in members-only discussions, forums, and Q&As.
+          </p>
+          <div className="space-y-3">
+            <button
+              onClick={() => base44.auth.redirectToLogin(window.location.pathname)}
+              className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white py-3 rounded-lg font-medium"
+            >
+              Sign In
+            </button>
+            <button
+              onClick={() => navigate(createPageUrl("Memberships"))}
+              className="w-full border border-purple-700 text-purple-300 hover:bg-purple-900/30 py-3 rounded-lg font-medium"
+            >
+              Become a Member
+            </button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-[calc(100vh-10rem)]">

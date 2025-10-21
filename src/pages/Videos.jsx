@@ -4,12 +4,20 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search, PlayCircle, Clock } from "lucide-react";
+import { Search, PlayCircle, Clock, Shield } from "lucide-react";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 
 export default function Videos() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const navigate = useNavigate();
+
+  const { data: user } = useQuery({
+    queryKey: ['user'],
+    queryFn: () => base44.auth.me().catch(() => null),
+  });
 
   const { data: videos, isLoading } = useQuery({
     queryKey: ['videos'],
@@ -17,12 +25,43 @@ export default function Videos() {
     initialData: [],
   });
 
+  // Check if user has access (must be logged in for video library)
+  const hasAccess = !!user;
+
   const filteredVideos = videos.filter(video => {
     const matchesSearch = video.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          video.speaker_name?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === "all" || video.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+
+  if (!hasAccess) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-8 text-center max-w-md">
+          <Shield className="w-16 h-16 text-purple-400 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-white mb-2">Members Only</h1>
+          <p className="text-purple-300 mb-6">
+            Access to our "Change Your Lens Series" video library is exclusive to District 216 members.
+          </p>
+          <div className="space-y-3">
+            <button
+              onClick={() => base44.auth.redirectToLogin(window.location.pathname)}
+              className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white py-3 rounded-lg font-medium"
+            >
+              Sign In
+            </button>
+            <button
+              onClick={() => navigate(createPageUrl("Memberships"))}
+              className="w-full border border-purple-700 text-purple-300 hover:bg-purple-900/30 py-3 rounded-lg font-medium"
+            >
+              Become a Member
+            </button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="pb-6">
@@ -33,7 +72,7 @@ export default function Videos() {
           Change Your Lens Series
         </h1>
         <p className="text-purple-300 text-sm">
-          100+ hours of transformative conversations
+          Explore dozens of full length interviews, presentations and discussion panels from both our evenings at The District House and our Marquee Events.
         </p>
       </div>
 

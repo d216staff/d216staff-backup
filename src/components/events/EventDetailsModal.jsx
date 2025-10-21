@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -51,6 +50,7 @@ export default function EventDetailsModal({ event, user, onClose }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rsvps', event.id] });
+      queryClient.invalidateQueries({ queryKey: ['my-rsvps'] });
     },
   });
 

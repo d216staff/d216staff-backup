@@ -13,6 +13,7 @@ import EventDetailsModal from "../components/events/EventDetailsModal";
 export default function Events() {
   const [selectedType, setSelectedType] = useState("all");
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [showPast, setShowPast] = useState(false);
   
   const queryClient = useQueryClient();
 
@@ -24,7 +25,7 @@ export default function Events() {
 
   const { data: user } = useQuery({
     queryKey: ['user'],
-    queryFn: () => base44.auth.me(),
+    queryFn: () => base44.auth.me().catch(() => null),
   });
 
   const filteredEvents = selectedType === "all" 
@@ -59,12 +60,29 @@ export default function Events() {
         </Tabs>
       </div>
 
-      {/* Upcoming Events */}
-      {upcomingEvents.length > 0 && (
+      {/* Time Filter */}
+      <div className="px-4 mb-6">
+        <div className="flex gap-2">
+          <Button
+            variant={!showPast ? "default" : "outline"}
+            onClick={() => setShowPast(false)}
+            className={!showPast ? "bg-purple-600" : "border-purple-700/50 text-purple-300"}
+          >
+            Upcoming
+          </Button>
+          <Button
+            variant={showPast ? "default" : "outline"}
+            onClick={() => setShowPast(true)}
+            className={showPast ? "bg-purple-600" : "border-purple-700/50 text-purple-300"}
+          >
+            Past Events
+          </Button>
+        </div>
+      </div>
+
+      {/* Events List */}
+      {!showPast && upcomingEvents.length > 0 && (
         <section className="mb-8">
-          <div className="px-4 mb-4">
-            <h2 className="text-xl font-bold text-white">Upcoming</h2>
-          </div>
           <div className="px-4 space-y-3">
             {upcomingEvents.map((event, index) => (
               <motion.div
@@ -104,12 +122,8 @@ export default function Events() {
         </section>
       )}
 
-      {/* Past Events */}
-      {pastEvents.length > 0 && (
+      {showPast && pastEvents.length > 0 && (
         <section>
-          <div className="px-4 mb-4">
-            <h2 className="text-xl font-bold text-white">Past Events</h2>
-          </div>
           <div className="px-4 grid grid-cols-2 gap-3">
             {pastEvents.map((event, index) => (
               <motion.div
@@ -141,7 +155,7 @@ export default function Events() {
         </section>
       )}
 
-      {filteredEvents.length === 0 && !isLoading && (
+      {((showPast && pastEvents.length === 0) || (!showPast && upcomingEvents.length === 0)) && !isLoading && (
         <div className="text-center py-20">
           <Calendar className="w-16 h-16 text-purple-400 mx-auto mb-4" />
           <p className="text-xl text-purple-300">No events found</p>
