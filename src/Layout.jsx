@@ -1,7 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Home, Calendar, PlayCircle, MessageCircle, User, Sparkles } from "lucide-react";
+import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { motion, AnimatePresence } from "framer-motion";
 
 const navigationItems = [
   { title: "Home", url: createPageUrl("Home"), icon: Home },
@@ -11,8 +13,18 @@ const navigationItems = [
   { title: "Profile", url: createPageUrl("Profile"), icon: User },
 ];
 
+const menuItems = [
+  { title: "The District House Events", url: createPageUrl("Events") },
+  { title: "Marquee Events", url: createPageUrl("Events") },
+  { title: "Online Memberships", url: createPageUrl("Memberships") },
+  { title: "Journal (Blog)", url: createPageUrl("Journal") },
+  { title: "About D216", url: createPageUrl("About") },
+  { title: "Login", url: createPageUrl("Profile") },
+];
+
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-[#0A0118] pb-20">
@@ -20,10 +32,6 @@ export default function Layout({ children, currentPageName }) {
         @keyframes float {
           0%, 100% { transform: translateY(0px); }
           50% { transform: translateY(-20px); }
-        }
-        @keyframes pulse-glow {
-          0%, 100% { opacity: 0.5; }
-          50% { opacity: 0.8; }
         }
         .cosmic-bg {
           background: linear-gradient(135deg, #0A0118 0%, #1a0b2e 50%, #2E1B5B 100%);
@@ -75,15 +83,73 @@ export default function Layout({ children, currentPageName }) {
               <div className="text-white text-lg font-bold tracking-wider glow-text">D216</div>
             </Link>
             
-            <Link to={createPageUrl("Concierge")}>
-              <div className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-blue-600 px-4 py-2 rounded-full">
-                <Sparkles className="w-4 h-4 text-white" />
-                <span className="text-white text-sm font-medium">Concierge</span>
-              </div>
-            </Link>
+            <button 
+              onClick={() => setMenuOpen(true)}
+              className="text-white p-2"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
           </div>
         </div>
       </header>
+
+      {/* Hamburger Menu Overlay */}
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ type: "tween", duration: 0.3 }}
+            className="fixed inset-0 z-[100] bg-[#2E1B5B]"
+          >
+            <div className="flex flex-col h-full">
+              {/* Menu Header */}
+              <div className="flex justify-between items-center p-4 border-b border-purple-700/30">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 flex items-center justify-center">
+                    <svg viewBox="0 0 100 100" className="w-full h-full">
+                      <line x1="10" y1="10" x2="90" y2="90" stroke="white" strokeWidth="2"/>
+                      <line x1="90" y1="10" x2="10" y2="90" stroke="white" strokeWidth="2"/>
+                      <text x="50" y="25" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">D</text>
+                      <text x="25" y="55" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">2</text>
+                      <text x="75" y="55" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">1</text>
+                      <text x="50" y="85" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">6</text>
+                    </svg>
+                  </div>
+                  <div className="text-white text-lg font-bold tracking-wider">D216</div>
+                </div>
+                <button onClick={() => setMenuOpen(false)} className="text-white p-2">
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              {/* Menu Items */}
+              <nav className="flex-1 flex flex-col items-center justify-center space-y-8 px-6">
+                {menuItems.map((item) => (
+                  <Link
+                    key={item.title}
+                    to={item.url}
+                    onClick={() => setMenuOpen(false)}
+                    className="text-white text-2xl font-light hover:text-purple-300 transition-colors text-center"
+                  >
+                    {item.title}
+                  </Link>
+                ))}
+              </nav>
+
+              {/* Become a Member Button */}
+              <div className="p-6">
+                <Link to={createPageUrl("Memberships")} onClick={() => setMenuOpen(false)}>
+                  <Button className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white py-6 text-lg">
+                    BECOME A MEMBER
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main Content */}
       <main className="cosmic-bg min-h-screen">

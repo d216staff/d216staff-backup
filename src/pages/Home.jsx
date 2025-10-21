@@ -68,6 +68,24 @@ export default function Home() {
     }
   ];
 
+  const manifestoPoints = [
+    { title: "PRESENCE", text: "Be here now and fully experience life. Turn off your mind, relax, and float downstream." },
+    { title: "COMMUNITY", text: "Show up fully and join in wholeheartedly, for the sum of us is greater than each of us alone, and we all belong here." },
+    { title: "AWARENESS", text: "Move with curiosity to explore within and without for greater wisdom." },
+    { title: "AUTHENTICITY", text: "Allow identity constructs to melt away so we can each reveal our true self." },
+    { title: "HONOR", text: "Know who and what have come before – cultures, traditions, and lifeways – and carry their wisdom into the future." },
+    { title: "ART & SCIENCE", text: "Unravel the most effective answers at the intersection of intuition and data." },
+    { title: "DISRUPTION", text: "Challenge the status quo to inspire our greater good." },
+    { title: "NATURAL SELECTION", text: "Evolve through constant refinement, looking to nature for answers while recognizing the imperfection of human systems." },
+    { title: "EXPANSION", text: "Escape the feedback loop of our own bubble with diverse perspectives that dissolve preconceptions and usher new ideas, networks, and people into our lives." },
+    { title: "PATIENCE", text: "Pause, as it is the silence between the notes that makes music." },
+    { title: "PLAY", text: "Channel your inner child's lighthearted wonder, curiosity, and thirst for fun to create elevated experiences and solutions." },
+    { title: "ONENESS", text: "Look to the stars to honor our cosmic blueprint; gravity's got ahold of us all, and we are all starstuff." },
+    { title: "LOVE", text: "Open your heart to the people, experiences, ideas, and vulnerabilities that show up." },
+    { title: "COURAGE", text: "Transmute fear to courageous acts of consciousness expansion." },
+    { title: "LET IT BE", text: "Leave judgment at the door; what will be revealed, is. It's all understood." }
+  ];
+
   return (
     <div className="pb-6">
       {/* Hero Section */}
@@ -85,13 +103,101 @@ export default function Home() {
           </p>
           
           {!user && (
-            <Button className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white w-full max-w-xs">
-              Become a Member
-              <ArrowRight className="ml-2 w-4 h-4" />
-            </Button>
+            <Link to={createPageUrl("Memberships")}>
+              <Button className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white w-full max-w-xs">
+                BECOME A MEMBER
+              </Button>
+            </Link>
           )}
         </motion.div>
       </div>
+
+      {/* Mission & Vision */}
+      <section className="px-4 mb-8">
+        <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-6 mb-4">
+          <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-blue-500 inline-block pb-1">
+            OUR MISSION
+          </h2>
+          <p className="text-purple-200 leading-relaxed text-center">
+            Cultivate lively communities of psychedelics pioneers that exchange ideas, explore health innovations, author new policies, and grow the ecosystem into a mindful industry.
+          </p>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-blue-900/40 to-transparent backdrop-blur-sm border-blue-700/50 p-6">
+          <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-blue-500 inline-block pb-1">
+            OUR VISION
+          </h2>
+          <p className="text-purple-200 leading-relaxed text-center">
+            Advance the full legalization and normalization of healthy psychedelics use in our daily lives, worldwide.
+          </p>
+        </Card>
+      </section>
+
+      {/* Why District216 */}
+      <section className="mb-8">
+        <div className="bg-gradient-to-r from-blue-600 to-purple-600 py-8 px-4 mb-6">
+          <h2 className="text-3xl font-bold text-white text-center mb-6">
+            WHY DISTRICT216?
+          </h2>
+          <div className="max-w-3xl mx-auto space-y-4 text-white">
+            <p className="leading-relaxed">
+              The prohibition on cannabis and psychedelics has stunted society for decades. As laws catch up, consciousness expansion gives hope to our future. Clinical trials are finally bringing psychedelics back to mainstream mental health, continuing to prove to be effective alternatives to traditional pharmaceutical treatments. People are taking their health into their own hands, particularly through education and community.
+            </p>
+            <ul className="space-y-3 pl-4">
+              <li className="flex items-start gap-2">
+                <span className="text-purple-200 mt-1">•</span>
+                <span>We are a forward thinking space for such dialogue, information sharing, policy making, and futurism.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-purple-200 mt-1">•</span>
+                <span>Meaningful relationships are the foundation of co-creation and rich community.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-purple-200 mt-1">•</span>
+                <span>And with over 25% of all professional jobs now being work-from-home, a deep sense of place and community is desired.</span>
+              </li>
+            </ul>
+            <p className="leading-relaxed font-medium pt-2">
+              Make meaningful connections, take healing into your own hands, learn & grow, share & build, explore consciousness, and expand.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Member Benefits */}
+      <section className="bg-gradient-to-r from-purple-600 to-blue-600 py-8 px-4 mb-8">
+        <p className="text-white italic text-center mb-4">
+          <span className="font-semibold">MEMBER BENEFITS:</span> Attend our Marquee Events • Meet World Class Speakers, Participate in Roundtable Conversations, Enjoy Film Screenings & Experience Workshops at The District House • Co-Create your own Event with our Members • Access Online Curriculum Globally
+        </p>
+      </section>
+
+      {/* District216 Manifesto */}
+      <section className="px-4 mb-8">
+        <div className="bg-[#2E1B5B] rounded-2xl p-6 mb-6">
+          <h2 className="text-3xl font-bold text-white text-center mb-6">
+            DISTRICT216 MANIFESTO
+          </h2>
+          <p className="text-purple-200 leading-relaxed mb-6">
+            Humans are in the midst of a confluence of paradigm shifts: political, technological, spiritual, and medical. The dogmatic systems that have ruled the land – dictating what to believe and how to behave on each of these fronts – are constraining our collective consciousness. Psychedelics are the key to break free from these old, ingrained patterns of thought. By altering our state of mind, we will craft new policies, unlock and integrate new technologies, and connect more fully to ourselves, our healing, and others. We will rediscover the properties of ancient medicinal plants and extrapolate to new pharmaceutical applications. It is time to unlock our potential and establish new paradigms for the next generation.
+          </p>
+          <p className="text-blue-400 leading-relaxed mb-6">
+            The District216 Manifesto lays out guideposts for our community as we come together to pursue these new pathways. It encourages us to surrender to the flow and bridge the gap between what has been and what will be.
+          </p>
+          
+          <div className="space-y-4">
+            {manifestoPoints.map((point, index) => (
+              <div key={index} className="border-l-4 border-purple-500 pl-4">
+                <h3 className="text-white font-bold text-lg mb-1">
+                  {index + 1}. {point.title}
+                </h3>
+                <p className="text-purple-200 text-sm leading-relaxed">
+                  {point.text}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* Quick Stats */}
       <div className="px-4 mb-8">
