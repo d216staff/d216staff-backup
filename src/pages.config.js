@@ -10,6 +10,7 @@ import Concierge from './pages/Concierge';
 import Profile from './pages/Profile';
 import Admin from './pages/Admin';
 import MediaLibrary from './pages/MediaLibrary';
+import AdminSubscriptions from './pages/AdminSubscriptions';
 import Layout from './Layout.jsx';
 
 
@@ -26,6 +27,7 @@ export const PAGES = {
     "Profile": Profile,
     "Admin": Admin,
     "MediaLibrary": MediaLibrary,
+    "AdminSubscriptions": AdminSubscriptions,
 }
 
 export const pagesConfig = {

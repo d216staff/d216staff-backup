@@ -5,7 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Image, Calendar, BookOpen, Users, Video, MessageCircle, Shield } from "lucide-react";
+import { Image, Calendar, BookOpen, Users, Video, MessageCircle, Shield, Crown } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function Admin() {
@@ -17,12 +17,12 @@ export default function Admin() {
   if (user?.role !== 'admin') {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-8 text-center">
-          <Shield className="w-16 h-16 text-purple-400 mx-auto mb-4" />
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-8 text-center">
+          <Shield className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-white mb-2">Access Denied</h1>
-          <p className="text-purple-300 mb-6">You need admin privileges to access this page.</p>
+          <p className="text-[#727CFF] mb-6">You need admin privileges to access this page.</p>
           <Link to={createPageUrl("Home")}>
-            <Button className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700">
+            <Button className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
               Go Home
             </Button>
           </Link>
@@ -32,6 +32,13 @@ export default function Admin() {
   }
 
   const adminSections = [
+    {
+      title: "Subscriptions",
+      description: "Manage member subscriptions",
+      icon: Crown,
+      url: createPageUrl("AdminSubscriptions"),
+      color: "from-purple-600 to-pink-600"
+    },
     {
       title: "Media Library",
       description: "Manage images, videos, and documents",
@@ -85,11 +92,11 @@ export default function Admin() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            <Shield className="w-16 h-16 text-purple-400 mx-auto mb-4" />
+            <Shield className="w-16 h-16 text-[#3210FC] mx-auto mb-4" />
             <h1 className="text-4xl font-bold text-white mb-4">
               Admin Dashboard
             </h1>
-            <p className="text-xl text-purple-300">
+            <p className="text-xl text-[#727CFF]">
               Manage your District 216 community
             </p>
           </motion.div>
@@ -105,12 +112,12 @@ export default function Admin() {
               transition={{ delay: index * 0.1 }}
             >
               <Link to={section.url}>
-                <Card className="border-purple-700/50 bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm p-6 hover:scale-105 transition-transform h-full">
+                <Card className="border-[#3210FC]/50 bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm p-6 hover:scale-105 transition-transform h-full">
                   <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${section.color} flex items-center justify-center mb-4`}>
                     <section.icon className="w-6 h-6 text-white" />
                   </div>
                   <h2 className="text-xl font-bold text-white mb-2">{section.title}</h2>
-                  <p className="text-purple-300 text-sm">{section.description}</p>
+                  <p className="text-[#727CFF] text-sm">{section.description}</p>
                 </Card>
               </Link>
             </motion.div>
