@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Users, Clock, CheckCircle } from "lucide-react";
+import { Calendar, MapPin, Users, Clock, CheckCircle, X } from "lucide-react";
 import { format } from "date-fns";
 
 const typeColors = {
@@ -56,7 +56,15 @@ export default function EventDetailsModal({ event, user, onClose }) {
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="cosmic-bg border-purple-700/50 max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-3xl max-h-[90vh] overflow-y-auto">
+        <button
+          onClick={onClose}
+          className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
+        >
+          <X className="h-4 w-4 text-white" />
+          <span className="sr-only">Close</span>
+        </button>
+        
         <DialogHeader>
           <div className="relative h-64 -mt-6 -mx-6 mb-6 overflow-hidden rounded-t-lg">
             {event.image_url && (
@@ -77,16 +85,16 @@ export default function EventDetailsModal({ event, user, onClose }) {
         </DialogHeader>
 
         <div className="space-y-6">
-          <p className="text-purple-200 text-lg leading-relaxed">
+          <p className="text-[#FEFEFE] text-lg leading-relaxed">
             {event.description}
           </p>
 
           <div className="grid md:grid-cols-2 gap-4">
-            <div className="flex items-start gap-3 bg-purple-900/30 p-4 rounded-lg">
-              <Calendar className="w-5 h-5 text-purple-400 mt-0.5" />
+            <div className="flex items-start gap-3 bg-[#3210FC]/20 p-4 rounded-lg border border-[#3210FC]/30">
+              <Calendar className="w-5 h-5 text-[#727CFF] mt-0.5" />
               <div>
                 <div className="text-white font-medium">Date & Time</div>
-                <div className="text-purple-300 text-sm">
+                <div className="text-[#727CFF] text-sm">
                   {format(new Date(event.date), "EEEE, MMMM d, yyyy")}<br/>
                   {format(new Date(event.date), "h:mm a")}
                 </div>
@@ -94,41 +102,41 @@ export default function EventDetailsModal({ event, user, onClose }) {
             </div>
 
             {event.location && (
-              <div className="flex items-start gap-3 bg-purple-900/30 p-4 rounded-lg">
-                <MapPin className="w-5 h-5 text-purple-400 mt-0.5" />
+              <div className="flex items-start gap-3 bg-[#3210FC]/20 p-4 rounded-lg border border-[#3210FC]/30">
+                <MapPin className="w-5 h-5 text-[#727CFF] mt-0.5" />
                 <div>
                   <div className="text-white font-medium">Location</div>
-                  <div className="text-purple-300 text-sm">{event.location}</div>
+                  <div className="text-[#727CFF] text-sm">{event.location}</div>
                 </div>
               </div>
             )}
 
             {event.speaker_names && event.speaker_names.length > 0 && (
-              <div className="flex items-start gap-3 bg-purple-900/30 p-4 rounded-lg md:col-span-2">
-                <Users className="w-5 h-5 text-purple-400 mt-0.5" />
+              <div className="flex items-start gap-3 bg-[#3210FC]/20 p-4 rounded-lg border border-[#3210FC]/30 md:col-span-2">
+                <Users className="w-5 h-5 text-[#727CFF] mt-0.5" />
                 <div>
                   <div className="text-white font-medium">Featured Speakers</div>
-                  <div className="text-purple-300 text-sm">{event.speaker_names.join(", ")}</div>
+                  <div className="text-[#727CFF] text-sm">{event.speaker_names.join(", ")}</div>
                 </div>
               </div>
             )}
 
-            <div className="flex items-start gap-3 bg-purple-900/30 p-4 rounded-lg">
-              <Users className="w-5 h-5 text-purple-400 mt-0.5" />
+            <div className="flex items-start gap-3 bg-[#3210FC]/20 p-4 rounded-lg border border-[#3210FC]/30">
+              <Users className="w-5 h-5 text-[#727CFF] mt-0.5" />
               <div>
                 <div className="text-white font-medium">Attendees</div>
-                <div className="text-purple-300 text-sm">
+                <div className="text-[#727CFF] text-sm">
                   {attendeeCount} {attendeeCount === 1 ? 'person' : 'people'} going
                   {event.max_attendees && ` • ${event.max_attendees - attendeeCount} spots left`}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-start gap-3 bg-purple-900/30 p-4 rounded-lg">
-              <Clock className="w-5 h-5 text-purple-400 mt-0.5" />
+            <div className="flex items-start gap-3 bg-[#3210FC]/20 p-4 rounded-lg border border-[#3210FC]/30">
+              <Clock className="w-5 h-5 text-[#727CFF] mt-0.5" />
               <div>
                 <div className="text-white font-medium">Membership Tier</div>
-                <div className="text-purple-300 text-sm capitalize">
+                <div className="text-[#727CFF] text-sm capitalize">
                   {event.required_tier || 'All'} members and above
                 </div>
               </div>
@@ -140,7 +148,7 @@ export default function EventDetailsModal({ event, user, onClose }) {
               {userRsvp?.status === 'going' ? (
                 <Button 
                   onClick={() => rsvpMutation.mutate('not_going')}
-                  className="flex-1 bg-green-600 hover:bg-green-700"
+                  className="flex-1 bg-green-600 hover:bg-green-700 text-white"
                 >
                   <CheckCircle className="w-4 h-4 mr-2" />
                   You're Going!
@@ -148,7 +156,7 @@ export default function EventDetailsModal({ event, user, onClose }) {
               ) : (
                 <Button 
                   onClick={() => rsvpMutation.mutate('going')}
-                  className="flex-1 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700"
+                  className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
                   disabled={rsvpMutation.isPending}
                 >
                   RSVP to Event

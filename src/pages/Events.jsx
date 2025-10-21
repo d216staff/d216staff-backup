@@ -40,10 +40,10 @@ export default function Events() {
       {/* Header */}
       <div className="px-4 pt-6 pb-4">
         <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">
-          <Calendar className="w-7 h-7 text-purple-400" />
+          <Calendar className="w-7 h-7 text-[#3210FC]" />
           Events Calendar
         </h1>
-        <p className="text-purple-300 text-sm">
+        <p className="text-[#FEFEFE] text-sm">
           Stay up to date on each of our evenings at The District House and our Marquee Events. See who is RSVPed, chat with them ahead of the event, and then meet them in person.
         </p>
       </div>
@@ -51,11 +51,31 @@ export default function Events() {
       {/* Filter Tabs */}
       <div className="px-4 mb-6 overflow-x-auto">
         <Tabs value={selectedType} onValueChange={setSelectedType}>
-          <TabsList className="bg-purple-900/30 border border-purple-700/50 w-full justify-start">
-            <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
-            <TabsTrigger value="district_house" className="text-xs">TDH</TabsTrigger>
-            <TabsTrigger value="marquee" className="text-xs">Marquee</TabsTrigger>
-            <TabsTrigger value="online" className="text-xs">Online</TabsTrigger>
+          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 w-full justify-start">
+            <TabsTrigger 
+              value="all" 
+              className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+            >
+              All
+            </TabsTrigger>
+            <TabsTrigger 
+              value="district_house" 
+              className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+            >
+              TDH
+            </TabsTrigger>
+            <TabsTrigger 
+              value="marquee" 
+              className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+            >
+              Marquee
+            </TabsTrigger>
+            <TabsTrigger 
+              value="online" 
+              className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+            >
+              Online
+            </TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
@@ -66,14 +86,14 @@ export default function Events() {
           <Button
             variant={!showPast ? "default" : "outline"}
             onClick={() => setShowPast(false)}
-            className={!showPast ? "bg-purple-600" : "border-purple-700/50 text-purple-300"}
+            className={!showPast ? "bg-[#3210FC] text-white hover:bg-[#3210FC]/90" : "border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"}
           >
             Upcoming
           </Button>
           <Button
             variant={showPast ? "default" : "outline"}
             onClick={() => setShowPast(true)}
-            className={showPast ? "bg-purple-600" : "border-purple-700/50 text-purple-300"}
+            className={showPast ? "bg-[#3210FC] text-white hover:bg-[#3210FC]/90" : "border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"}
           >
             Past Events
           </Button>
@@ -92,7 +112,7 @@ export default function Events() {
                 transition={{ delay: index * 0.05 }}
                 onClick={() => setSelectedEvent(event)}
               >
-                <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 overflow-hidden">
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden cursor-pointer hover:border-[#3210FC] transition-all">
                   <div className="flex gap-3 p-3">
                     {event.image_url && (
                       <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0">
@@ -102,12 +122,12 @@ export default function Events() {
                     <div className="flex-1 min-w-0">
                       <h3 className="font-semibold text-white text-sm mb-2 line-clamp-2">{event.title}</h3>
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-xs text-purple-300">
+                        <div className="flex items-center gap-2 text-xs text-[#727CFF]">
                           <Calendar className="w-3 h-3" />
                           {format(new Date(event.date), "MMM d • h:mm a")}
                         </div>
                         {event.location && (
-                          <div className="flex items-center gap-2 text-xs text-purple-300">
+                          <div className="flex items-center gap-2 text-xs text-[#727CFF]">
                             <MapPin className="w-3 h-3" />
                             {event.location}
                           </div>
@@ -133,7 +153,7 @@ export default function Events() {
                 transition={{ delay: index * 0.05 }}
                 onClick={() => setSelectedEvent(event)}
               >
-                <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 overflow-hidden">
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden cursor-pointer hover:border-[#3210FC] transition-all">
                   {event.image_url && (
                     <div className="relative h-24 overflow-hidden">
                       <img src={event.image_url} alt={event.title} className="w-full h-full object-cover" />
@@ -144,7 +164,7 @@ export default function Events() {
                     </div>
                   )}
                   <div className="p-2">
-                    <p className="text-xs text-purple-300">
+                    <p className="text-xs text-[#727CFF]">
                       {format(new Date(event.date), "MMM d, yyyy")}
                     </p>
                   </div>
@@ -157,8 +177,8 @@ export default function Events() {
 
       {((showPast && pastEvents.length === 0) || (!showPast && upcomingEvents.length === 0)) && !isLoading && (
         <div className="text-center py-20">
-          <Calendar className="w-16 h-16 text-purple-400 mx-auto mb-4" />
-          <p className="text-xl text-purple-300">No events found</p>
+          <Calendar className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+          <p className="text-xl text-[#FEFEFE]">No events found</p>
         </div>
       )}
 
