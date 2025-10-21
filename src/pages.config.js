@@ -4,6 +4,10 @@ import Memberships from './pages/Memberships';
 import Journal from './pages/Journal';
 import ArticleView from './pages/ArticleView';
 import About from './pages/About';
+import Videos from './pages/Videos';
+import Community from './pages/Community';
+import Concierge from './pages/Concierge';
+import Profile from './pages/Profile';
 import Layout from './Layout.jsx';
 
 
@@ -14,6 +18,10 @@ export const PAGES = {
     "Journal": Journal,
     "ArticleView": ArticleView,
     "About": About,
+    "Videos": Videos,
+    "Community": Community,
+    "Concierge": Concierge,
+    "Profile": Profile,
 }
 
 export const pagesConfig = {
