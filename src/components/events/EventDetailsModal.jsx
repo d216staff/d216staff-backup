@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +17,12 @@ const typeColors = {
   district_house: "from-blue-500 to-cyan-600",
   marquee: "from-purple-500 to-pink-600",
   online: "from-indigo-500 to-purple-600"
+};
+
+const typeLabels = {
+  district_house: "The District House",
+  marquee: "Marquee Event",
+  online: "Online Event"
 };
 
 export default function EventDetailsModal({ event, user, onClose }) {
@@ -62,7 +69,7 @@ export default function EventDetailsModal({ event, user, onClose }) {
             <div className={`absolute inset-0 bg-gradient-to-br ${typeColors[event.event_type]} opacity-60`} />
             <div className="absolute bottom-4 left-4">
               <Badge className={`bg-gradient-to-r ${typeColors[event.event_type]} text-white border-0`}>
-                {event.event_type === 'district_house' ? 'The District House' : event.event_type === 'marquee' ? 'Marquee Event' : 'Online Event'}
+                {typeLabels[event.event_type]}
               </Badge>
             </div>
           </div>

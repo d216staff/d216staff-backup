@@ -1,18 +1,19 @@
 import React from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Check, Sparkles } from "lucide-react";
+import { Check, X, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function Memberships() {
   const tiers = [
     {
-      name: "Online",
+      name: "ONLINE",
+      subtitle: "Member",
       price: "$19.99",
-      period: "month",
-      color: "from-pink-500 to-purple-600",
-      image: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80",
-      benefits: [
+      yearlyPrice: "$199",
+      image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/c34167748_District216_Header_OnlineMember-1-1536x864.jpg",
+      description: "Online Community & Curriculum with the added benefit of discount codes to all District216 Events.",
+      features: [
         "Access to D216 Online Community",
         "District House Events (25% Off)",
         "Marquee Events (50% Off)",
@@ -22,12 +23,13 @@ export default function Memberships() {
     },
     {
       name: "TDH",
+      subtitle: "Member",
       price: "$64.99",
-      period: "month",
-      color: "from-blue-500 to-cyan-600",
-      image: "https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=800&q=80",
+      yearlyPrice: "$649",
+      image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/e22c00135_District216_Header_TDHMember-1-300x300.jpg",
+      description: "Select evenings at The District House, 50% off Marquee Events, and access the online community & curriculum.",
       popular: true,
-      benefits: [
+      features: [
         "Access to The District House (3 Events / Month)",
         "Guest Tickets to The District House (6 / Year)",
         "Marquee Events (50% Off)",
@@ -36,142 +38,208 @@ export default function Memberships() {
       ]
     },
     {
-      name: "Marquee",
+      name: "MARQUEE",
+      subtitle: "Member",
       price: "$140",
-      period: "month",
-      color: "from-purple-500 to-pink-600",
-      image: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=800&q=80",
-      benefits: [
-        "All Marquee Events, all evenings",
-        "The District House Events, co-create an evening",
-        "Access the online curriculum",
+      yearlyPrice: "$1,499",
+      image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/dacd0a8ec_District216_Header_MarqueeMember-1-300x300.jpg",
+      description: "All Marquee Events, all evenings The District House, co-create an evening, and access the online curriculum.",
+      features: [
         "Priority Attendance of Marquee Events",
-        "Guest Tickets to Marquee Events (4 guests / year)",
+        "Guest Tickets to Marquee Events (4 guests / Year)",
         "Unlimited Access to The District House",
         "Discount on Sponsorships (10%)",
         "Access to Online Curriculum"
       ]
     },
     {
-      name: "Business",
+      name: "BUSINESS",
+      subtitle: "Member",
       price: "$299",
-      period: "month",
-      color: "from-indigo-600 to-purple-700",
-      image: "https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?w=800&q=80",
-      benefits: [
-        "Access to all Marquee Events, evenings at the District House",
-        "Co-create an evening, bring guests and co-partners",
+      yearlyPrice: "$2,999",
+      image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/03d647ed1_District216_Header_BusinessMember-1-300x300.jpg",
+      description: "Access to all Marquee Events, evenings at The District House, co-create an evening, bring guests and be promoted!",
+      features: [
         "Priority Attendance of Marquee Events (+2 Representatives)",
         "Guest Tickets to Marquee Events (4 / Year)",
         "Unlimited Access to The District House (+2 Representatives)",
         "Guest Tickets to The District House (12 Guests / Year)",
         "Co-Created Evening (1 / Year)",
-        "Access to Online Curriculum"
+        "Featured Journal, Newsletter & Social Media Posts",
+        "Sponsorship Discount (30%)"
       ]
     }
   ];
 
+  const comparisonFeatures = [
+    { name: "Online Community", online: true, tdh: true, marquee: true, business: true },
+    { name: "Online Curriculum", online: true, tdh: true, marquee: true, business: true },
+    { name: "Concierge Service Discount", online: true, tdh: true, marquee: true, business: true },
+    { name: "Event Representatives", online: false, tdh: false, marquee: false, business: "3 People" },
+    { name: "The District House Events", online: "25% Discount", tdh: true, marquee: true, business: true },
+    { name: "The District House (Guest Tickets)", online: false, tdh: "6 / Year", marquee: "8 / Year", business: "12 / Year" },
+    { name: "Marquee Events", online: "50% Discount", tdh: "50% Discount", marquee: true, business: true },
+    { name: "Marquee Events (Guest Tickets)", online: "50% Discount", tdh: "50% Discount", marquee: "4 / Year", business: "4 / Year" },
+    { name: "Featured Journal & Social Media", online: false, tdh: false, marquee: false, business: true },
+    { name: "Sponsorship Discount", online: false, tdh: false, marquee: "10%", business: "30%" }
+  ];
+
   return (
-    <div className="min-h-screen py-12 px-4">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-16">
+    <div className="pb-6">
+      {/* Header */}
+      <div className="px-4 pt-6 pb-6 text-center">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <Sparkles className="w-12 h-12 text-purple-400 mx-auto mb-4" />
+          <h1 className="text-2xl md:text-3xl font-bold text-white mb-3">
+            Purchase A Membership
+          </h1>
+          <p className="text-purple-300 text-sm">
+            Choose the experience that aligns with your journey
+          </p>
+        </motion.div>
+      </div>
+
+      {/* Membership Cards */}
+      <div className="px-4 space-y-4 mb-8">
+        {tiers.map((tier, index) => (
           <motion.div
+            key={tier.name}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: index * 0.1 }}
           >
-            <Sparkles className="w-12 h-12 text-purple-400 mx-auto mb-4" />
-            <h1 className="text-5xl font-bold text-white mb-4">
-              Membership Tiers
-            </h1>
-            <p className="text-xl text-purple-300 max-w-2xl mx-auto">
-              Choose the experience that aligns with your journey of consciousness expansion
-            </p>
+            <Card className="relative overflow-hidden border-purple-700/50 bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm">
+              {tier.popular && (
+                <div className="absolute top-3 right-3 z-10">
+                  <div className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white text-xs font-bold px-3 py-1 rounded-full">
+                    POPULAR
+                  </div>
+                </div>
+              )}
+
+              {/* Header with Image */}
+              <div className="relative h-32 overflow-hidden">
+                <img 
+                  src={tier.image} 
+                  alt={`${tier.name} Member`}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0A0118] to-transparent" />
+                <div className="absolute bottom-3 left-3 right-3">
+                  <div className="text-white text-2xl font-bold">{tier.name}</div>
+                  <div className="text-white text-sm uppercase tracking-wider">{tier.subtitle}</div>
+                </div>
+              </div>
+
+              {/* Pricing */}
+              <div className="p-4 border-b border-purple-700/50">
+                <div className="flex items-baseline gap-2 mb-1">
+                  <span className="text-xs text-purple-400">FROM:</span>
+                  <span className="text-2xl font-bold text-white">{tier.price}</span>
+                  <span className="text-purple-300">/ month</span>
+                </div>
+                <div className="text-sm text-purple-400">
+                  or {tier.yearlyPrice} / year
+                </div>
+              </div>
+
+              {/* Description */}
+              <div className="p-4 border-b border-purple-700/50">
+                <p className="text-sm text-purple-200">{tier.description}</p>
+              </div>
+
+              {/* Features */}
+              <div className="p-4">
+                <ul className="space-y-3 mb-4">
+                  {tier.features.map((feature, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <Check className="w-4 h-4 text-green-400 flex-shrink-0 mt-0.5" />
+                      <span className="text-sm text-purple-200">{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <Button className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white">
+                  Select {tier.name}
+                </Button>
+              </div>
+            </Card>
           </motion.div>
-        </div>
+        ))}
+      </div>
 
-        {/* Membership Cards */}
-        <div className="grid md:grid-cols-2 gap-8">
-          {tiers.map((tier, index) => (
-            <motion.div
-              key={tier.name}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-            >
-              <Card className="relative overflow-hidden border-purple-700/50 bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm">
-                {tier.popular && (
-                  <div className="absolute top-4 right-4 z-10">
-                    <div className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white text-xs font-bold px-3 py-1 rounded-full">
-                      MOST POPULAR
-                    </div>
-                  </div>
-                )}
-
-                {/* Header with Image */}
-                <div className="relative h-56 overflow-hidden">
-                  <div className={`absolute inset-0 bg-gradient-to-br ${tier.color} opacity-70`} />
-                  <img 
-                    src={tier.image} 
-                    alt={tier.name}
-                    className="w-full h-full object-cover mix-blend-overlay"
-                  />
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <div className="text-white text-4xl font-bold mb-1">{tier.name}</div>
-                    <div className="text-white text-lg uppercase tracking-wider">Member</div>
-                  </div>
-                </div>
-
-                {/* Pricing */}
-                <div className="p-8 text-center border-b border-purple-700/50">
-                  <div className="flex items-baseline justify-center gap-2">
-                    <span className="text-sm text-purple-400">FROM</span>
-                    <span className="text-4xl font-bold text-white">{tier.price}</span>
-                    <span className="text-purple-300">/ {tier.period}</span>
-                  </div>
-                  {tier.period === "month" && (
-                    <div className="text-sm text-purple-400 mt-1">
-                      or ${(parseFloat(tier.price.replace('$', '')) * 12 * 0.9).toFixed(2)} / year
-                    </div>
-                  )}
-                </div>
-
-                {/* Benefits */}
-                <div className="p-8">
-                  <ul className="space-y-4">
-                    {tier.benefits.map((benefit, i) => (
-                      <li key={i} className="flex items-start gap-3">
-                        <Check className="w-5 h-5 text-green-400 flex-shrink-0 mt-0.5" />
-                        <span className="text-purple-200">{benefit}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <Button 
-                    className={`w-full mt-8 bg-gradient-to-r ${tier.color} hover:opacity-90 text-white text-lg py-6`}
-                  >
-                    Select {tier.name}
-                  </Button>
-                </div>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Additional Info */}
-        <div className="mt-16 text-center">
-          <div className="bg-gradient-to-r from-purple-900/60 to-blue-900/60 backdrop-blur-sm border border-purple-700/50 rounded-2xl p-8 max-w-3xl mx-auto">
-            <h3 className="text-2xl font-bold text-white mb-4">
-              Currently operating full-time in Santa Barbara, California
-            </h3>
-            <p className="text-purple-200 mb-2">
-              plus exclusive events in select communities nationwide.
-            </p>
-            <p className="text-purple-300 italic text-lg mt-6">
-              Healing for the 21st Century.
-            </p>
+      {/* Plan Comparison */}
+      <div className="px-4 mb-8">
+        <h2 className="text-2xl font-bold text-white mb-4 text-center">Plan Comparison</h2>
+        <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-purple-700/50">
+                  <th className="text-left p-3 text-purple-300 font-semibold"></th>
+                  <th className="p-3 text-white font-semibold text-center">Online</th>
+                  <th className="p-3 text-white font-semibold text-center">TDH</th>
+                  <th className="p-3 text-white font-semibold text-center">Marquee</th>
+                  <th className="p-3 text-white font-semibold text-center">Business</th>
+                </tr>
+              </thead>
+              <tbody>
+                {comparisonFeatures.map((feature, idx) => (
+                  <tr key={idx} className="border-b border-purple-700/30">
+                    <td className="p-3 text-purple-200">{feature.name}</td>
+                    <td className="p-3 text-center">
+                      {typeof feature.online === 'boolean' ? (
+                        feature.online ? (
+                          <Check className="w-5 h-5 text-green-400 mx-auto" />
+                        ) : (
+                          <X className="w-5 h-5 text-gray-600 mx-auto" />
+                        )
+                      ) : (
+                        <span className="text-purple-300 text-xs">{feature.online}</span>
+                      )}
+                    </td>
+                    <td className="p-3 text-center">
+                      {typeof feature.tdh === 'boolean' ? (
+                        feature.tdh ? (
+                          <Check className="w-5 h-5 text-green-400 mx-auto" />
+                        ) : (
+                          <X className="w-5 h-5 text-gray-600 mx-auto" />
+                        )
+                      ) : (
+                        <span className="text-purple-300 text-xs">{feature.tdh}</span>
+                      )}
+                    </td>
+                    <td className="p-3 text-center">
+                      {typeof feature.marquee === 'boolean' ? (
+                        feature.marquee ? (
+                          <Check className="w-5 h-5 text-green-400 mx-auto" />
+                        ) : (
+                          <X className="w-5 h-5 text-gray-600 mx-auto" />
+                        )
+                      ) : (
+                        <span className="text-purple-300 text-xs">{feature.marquee}</span>
+                      )}
+                    </td>
+                    <td className="p-3 text-center">
+                      {typeof feature.business === 'boolean' ? (
+                        feature.business ? (
+                          <Check className="w-5 h-5 text-green-400 mx-auto" />
+                        ) : (
+                          <X className="w-5 h-5 text-gray-600 mx-auto" />
+                        )
+                      ) : (
+                        <span className="text-purple-300 text-xs">{feature.business}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
+        </Card>
       </div>
     </div>
   );

@@ -37,6 +37,37 @@ export default function Home() {
     initialData: [],
   });
 
+  const membershipTiers = [
+    {
+      name: "Online",
+      price: "$19.99",
+      period: "month",
+      yearlyPrice: "$199",
+      image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/c34167748_District216_Header_OnlineMember-1-1536x864.jpg"
+    },
+    {
+      name: "TDH",
+      price: "$64.99",
+      period: "month",
+      yearlyPrice: "$649",
+      image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/e22c00135_District216_Header_TDHMember-1-300x300.jpg"
+    },
+    {
+      name: "Marquee",
+      price: "$140",
+      period: "month",
+      yearlyPrice: "$1,499",
+      image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/dacd0a8ec_District216_Header_MarqueeMember-1-300x300.jpg"
+    },
+    {
+      name: "Business",
+      price: "$299",
+      period: "month",
+      yearlyPrice: "$2,999",
+      image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/03d647ed1_District216_Header_BusinessMember-1-300x300.jpg"
+    }
+  ];
+
   return (
     <div className="pb-6">
       {/* Hero Section */}
@@ -46,11 +77,11 @@ export default function Home() {
           animate={{ opacity: 1, y: 0 }}
           className="text-center"
         >
-          <h1 className="text-3xl font-bold text-white mb-2">
-            Welcome to District216
+          <h1 className="text-2xl md:text-3xl font-bold text-white mb-3 leading-tight">
+            A Membership Driven<br/>Psychedelic Social Club<br/>for Thinkers, Creators<br/>& Trailblazers.
           </h1>
-          <p className="text-purple-300 mb-6">
-            Your gateway to insights, connection, and transformation
+          <p className="text-purple-300 text-sm mb-6 leading-relaxed">
+            Join our community dedicated to connection, healing, learning, and expanding consciousness through art, music, cannabis, and psychedelics.
           </p>
           
           {!user && (
@@ -82,6 +113,43 @@ export default function Home() {
           </Card>
         </div>
       </div>
+
+      {/* Purchase Membership */}
+      <section className="mb-8">
+        <div className="px-4 mb-4">
+          <h2 className="text-xl font-bold text-white mb-2">Purchase A Membership</h2>
+        </div>
+        
+        <div className="px-4 space-y-3">
+          {membershipTiers.map((tier, index) => (
+            <Link key={tier.name} to={createPageUrl("Memberships")}>
+              <motion.div
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.1 }}
+              >
+                <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 overflow-hidden">
+                  <div className="flex gap-3 p-3">
+                    <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0">
+                      <img src={tier.image} alt={`${tier.name} Member`} className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-bold text-white mb-1">{tier.name} Members</h3>
+                      <p className="text-xs text-purple-300 mb-2">
+                        FROM: {tier.price} / {tier.period}
+                      </p>
+                      <p className="text-xs text-purple-400">
+                        or {tier.yearlyPrice} / year
+                      </p>
+                    </div>
+                    <ArrowRight className="w-5 h-5 text-purple-400 self-center" />
+                  </div>
+                </Card>
+              </motion.div>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {/* Upcoming Events */}
       <section className="mb-8">
@@ -125,16 +193,14 @@ export default function Home() {
 
       {/* Change Your Lens Series */}
       <section className="mb-8">
-        <div className="flex justify-between items-center px-4 mb-4">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">
+        <div className="px-4 mb-4">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
             <PlayCircle className="w-5 h-5 text-purple-400" />
-            Change Your Lens
+            "Change Your Lens Series" Video Library
           </h2>
-          <Link to={createPageUrl("Videos")}>
-            <Button variant="ghost" size="sm" className="text-purple-300 text-sm">
-              View All
-            </Button>
-          </Link>
+          <p className="text-sm text-purple-300">
+            Explore dozens of full length interviews, presentations and discussion panels from both our evenings at The District House and our Marquee Events.
+          </p>
         </div>
         
         <div className="overflow-x-auto px-4">
@@ -164,18 +230,16 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Latest Articles */}
+      {/* Articles & Research */}
       <section className="mb-8">
-        <div className="flex justify-between items-center px-4 mb-4">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">
+        <div className="px-4 mb-4">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
             <BookOpen className="w-5 h-5 text-purple-400" />
-            Latest Articles
+            Articles & Research
           </h2>
-          <Link to={createPageUrl("Journal")}>
-            <Button variant="ghost" size="sm" className="text-purple-300 text-sm">
-              View All
-            </Button>
-          </Link>
+          <p className="text-sm text-purple-300">
+            Stay up to date with articles and research curated and shared by the community for the community.
+          </p>
         </div>
         
         <div className="px-4 space-y-3">
@@ -193,15 +257,15 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Concierge CTA */}
+      {/* Wellness Concierge */}
       <div className="px-4">
         <Card className="bg-gradient-to-r from-purple-900/60 to-blue-900/60 backdrop-blur-sm border-purple-700/50 p-6 text-center">
           <Sparkles className="w-10 h-10 text-purple-400 mx-auto mb-3" />
           <h3 className="text-lg font-bold text-white mb-2">
-            JourneyŌM Wellness Concierge
+            Wellness Concierge Service
           </h3>
           <p className="text-sm text-purple-200 mb-4">
-            Get personalized guidance from vetted practitioners
+            Connect to JourneyŌM for vetted guides, compassionate support, expert advice, and valuable insights to help you navigate your journey with confidence.
           </p>
           <Link to={createPageUrl("Concierge")}>
             <Button className="bg-white text-purple-900 hover:bg-purple-100 w-full">

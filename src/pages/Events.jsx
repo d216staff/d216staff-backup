@@ -3,11 +3,11 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card } from "@/components/ui/card";
 import { Calendar, MapPin, Users, Clock } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 
-import EventCard from "../components/events/EventCard";
 import EventDetailsModal from "../components/events/EventDetailsModal";
 
 export default function Events() {
@@ -35,91 +35,118 @@ export default function Events() {
   const pastEvents = filteredEvents.filter(e => new Date(e.date) < new Date());
 
   return (
-    <div className="min-h-screen py-12 px-4">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            <h1 className="text-5xl font-bold text-white mb-4">
-              Events
-            </h1>
-            <p className="text-xl text-purple-300">
-              Join us for consciousness-expanding experiences
-            </p>
-          </motion.div>
-        </div>
-
-        {/* Filter Tabs */}
-        <div className="flex justify-center mb-12">
-          <Tabs value={selectedType} onValueChange={setSelectedType}>
-            <TabsList className="bg-purple-900/30 border border-purple-700/50">
-              <TabsTrigger value="all" className="data-[state=active]:bg-purple-600">
-                All Events
-              </TabsTrigger>
-              <TabsTrigger value="district_house" className="data-[state=active]:bg-blue-600">
-                District House
-              </TabsTrigger>
-              <TabsTrigger value="marquee" className="data-[state=active]:bg-pink-600">
-                Marquee
-              </TabsTrigger>
-              <TabsTrigger value="online" className="data-[state=active]:bg-indigo-600">
-                Online
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
-
-        {/* Upcoming Events */}
-        {upcomingEvents.length > 0 && (
-          <section className="mb-16">
-            <h2 className="text-3xl font-bold text-white mb-8 flex items-center gap-3">
-              <Calendar className="w-8 h-8 text-purple-400" />
-              Upcoming Events
-            </h2>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {upcomingEvents.map((event, index) => (
-                <EventCard
-                  key={event.id}
-                  event={event}
-                  index={index}
-                  onClick={() => setSelectedEvent(event)}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Past Events */}
-        {pastEvents.length > 0 && (
-          <section>
-            <h2 className="text-3xl font-bold text-white mb-8 flex items-center gap-3">
-              <Clock className="w-8 h-8 text-purple-400" />
-              Past Events
-            </h2>
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {pastEvents.map((event, index) => (
-                <EventCard
-                  key={event.id}
-                  event={event}
-                  index={index}
-                  onClick={() => setSelectedEvent(event)}
-                  compact
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {filteredEvents.length === 0 && !isLoading && (
-          <div className="text-center py-20">
-            <Calendar className="w-16 h-16 text-purple-400 mx-auto mb-4" />
-            <p className="text-xl text-purple-300">No events found</p>
-          </div>
-        )}
+    <div className="pb-6">
+      {/* Header */}
+      <div className="px-4 pt-6 pb-4">
+        <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">
+          <Calendar className="w-7 h-7 text-purple-400" />
+          Events Calendar
+        </h1>
+        <p className="text-purple-300 text-sm">
+          Stay up to date on each of our evenings at The District House and our Marquee Events. See who is RSVPed, chat with them ahead of the event, and then meet them in person.
+        </p>
       </div>
+
+      {/* Filter Tabs */}
+      <div className="px-4 mb-6 overflow-x-auto">
+        <Tabs value={selectedType} onValueChange={setSelectedType}>
+          <TabsList className="bg-purple-900/30 border border-purple-700/50 w-full justify-start">
+            <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
+            <TabsTrigger value="district_house" className="text-xs">TDH</TabsTrigger>
+            <TabsTrigger value="marquee" className="text-xs">Marquee</TabsTrigger>
+            <TabsTrigger value="online" className="text-xs">Online</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      {/* Upcoming Events */}
+      {upcomingEvents.length > 0 && (
+        <section className="mb-8">
+          <div className="px-4 mb-4">
+            <h2 className="text-xl font-bold text-white">Upcoming</h2>
+          </div>
+          <div className="px-4 space-y-3">
+            {upcomingEvents.map((event, index) => (
+              <motion.div
+                key={event.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+                onClick={() => setSelectedEvent(event)}
+              >
+                <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 overflow-hidden">
+                  <div className="flex gap-3 p-3">
+                    {event.image_url && (
+                      <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0">
+                        <img src={event.image_url} alt={event.title} className="w-full h-full object-cover" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold text-white text-sm mb-2 line-clamp-2">{event.title}</h3>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-xs text-purple-300">
+                          <Calendar className="w-3 h-3" />
+                          {format(new Date(event.date), "MMM d • h:mm a")}
+                        </div>
+                        {event.location && (
+                          <div className="flex items-center gap-2 text-xs text-purple-300">
+                            <MapPin className="w-3 h-3" />
+                            {event.location}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Past Events */}
+      {pastEvents.length > 0 && (
+        <section>
+          <div className="px-4 mb-4">
+            <h2 className="text-xl font-bold text-white">Past Events</h2>
+          </div>
+          <div className="px-4 grid grid-cols-2 gap-3">
+            {pastEvents.map((event, index) => (
+              <motion.div
+                key={event.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+                onClick={() => setSelectedEvent(event)}
+              >
+                <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 overflow-hidden">
+                  {event.image_url && (
+                    <div className="relative h-24 overflow-hidden">
+                      <img src={event.image_url} alt={event.title} className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
+                      <div className="absolute bottom-2 left-2 right-2">
+                        <h3 className="font-semibold text-white text-xs line-clamp-2">{event.title}</h3>
+                      </div>
+                    </div>
+                  )}
+                  <div className="p-2">
+                    <p className="text-xs text-purple-300">
+                      {format(new Date(event.date), "MMM d, yyyy")}
+                    </p>
+                  </div>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {filteredEvents.length === 0 && !isLoading && (
+        <div className="text-center py-20">
+          <Calendar className="w-16 h-16 text-purple-400 mx-auto mb-4" />
+          <p className="text-xl text-purple-300">No events found</p>
+        </div>
+      )}
 
       {selectedEvent && (
         <EventDetailsModal
