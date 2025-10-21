@@ -36,14 +36,18 @@ export default function Layout({ children, currentPageName }) {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <div className="min-h-screen bg-[#0A0118] pb-20">
+    <div className="min-h-screen bg-[#20124D] pb-20">
       <style>{`
         @keyframes float {
           0%, 100% { transform: translateY(0px); }
           50% { transform: translateY(-20px); }
         }
+        @keyframes pulse-glow {
+          0%, 100% { opacity: 0.3; }
+          50% { opacity: 0.6; }
+        }
         .cosmic-bg {
-          background: linear-gradient(135deg, #0A0118 0%, #1a0b2e 50%, #2E1B5B 100%);
+          background: #20124D;
           position: relative;
           overflow: hidden;
         }
@@ -56,26 +60,47 @@ export default function Layout({ children, currentPageName }) {
             radial-gradient(2px 2px at 20% 30%, white, transparent),
             radial-gradient(2px 2px at 60% 70%, white, transparent),
             radial-gradient(1px 1px at 50% 50%, white, transparent),
-            radial-gradient(1px 1px at 80% 10%, white, transparent);
+            radial-gradient(1px 1px at 80% 10%, white, transparent),
+            radial-gradient(1px 1px at 90% 60%, #727CFF, transparent),
+            radial-gradient(2px 2px at 33% 50%, #3210FC, transparent);
           background-size: 200% 200%;
           animation: float 20s ease-in-out infinite;
-          opacity: 0.6;
+          opacity: 0.4;
         }
-        .glow-text {
-          text-shadow: 0 0 20px rgba(107, 138, 255, 0.5);
+        .brand-blue {
+          color: #3210FC;
+        }
+        .brand-purple {
+          color: #727CFF;
         }
         .app-header {
           backdrop-filter: blur(20px);
-          background: rgba(10, 1, 24, 0.8);
+          background: rgba(32, 18, 77, 0.95);
+          border-bottom: 1px solid rgba(50, 16, 252, 0.2);
         }
         .bottom-nav {
           backdrop-filter: blur(20px);
-          background: rgba(10, 1, 24, 0.95);
+          background: rgba(32, 18, 77, 0.98);
+          border-top: 1px solid rgba(50, 16, 252, 0.2);
+        }
+        .nav-item-active {
+          color: #3210FC;
+          filter: drop-shadow(0 0 8px rgba(50, 16, 252, 0.8));
+        }
+        .btn-primary {
+          background: linear-gradient(135deg, #3210FC 0%, #727CFF 100%);
+        }
+        .btn-primary:hover {
+          background: linear-gradient(135deg, #2808d4 0%, #5a6ce6 100%);
+        }
+        .card-gradient {
+          background: linear-gradient(135deg, rgba(50, 16, 252, 0.1) 0%, rgba(114, 124, 255, 0.05) 100%);
+          border: 1px solid rgba(50, 16, 252, 0.3);
         }
       `}</style>
 
       {/* Top Header */}
-      <header className="app-header border-b border-purple-900/30 sticky top-0 z-50">
+      <header className="app-header sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex justify-between items-center h-16">
             <Link to={createPageUrl("Home")} className="flex items-center gap-3">
@@ -93,7 +118,7 @@ export default function Layout({ children, currentPageName }) {
             
             <button 
               onClick={() => setMenuOpen(true)}
-              className="text-white p-2"
+              className="text-white p-2 hover:text-[#3210FC] transition-colors"
             >
               <Menu className="w-6 h-6" />
             </button>
@@ -109,18 +134,18 @@ export default function Layout({ children, currentPageName }) {
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "tween", duration: 0.3 }}
-            className="fixed inset-0 z-[100] bg-[#2E1B5B]"
+            className="fixed inset-0 z-[100] bg-[#20124D]"
           >
             <div className="flex flex-col h-full">
               {/* Menu Header */}
-              <div className="flex justify-between items-center p-4 border-b border-purple-700/30">
+              <div className="flex justify-between items-center p-4 border-b border-[#3210FC]/20">
                 <div className="flex items-center gap-3">
                   <img 
                     src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae526b554_LogoKitforDistrict216_Icon_White_111323.png"
                     alt="District 216"
                     className="h-8 w-8"
                   />
-                  <span className="text-white text-lg font-bold tracking-wider">D216</span>
+                  <span className="text-white text-lg font-bold tracking-wider">DISTRICT216</span>
                 </div>
                 <button onClick={() => setMenuOpen(false)} className="text-white p-2">
                   <X className="w-6 h-6" />
@@ -134,7 +159,7 @@ export default function Layout({ children, currentPageName }) {
                     key={item.title}
                     to={item.url}
                     onClick={() => setMenuOpen(false)}
-                    className="text-white text-2xl font-light hover:text-purple-300 transition-colors text-center"
+                    className="text-white text-2xl font-light hover:text-[#3210FC] transition-colors text-center"
                   >
                     {item.title}
                   </Link>
@@ -145,14 +170,14 @@ export default function Layout({ children, currentPageName }) {
                     <Link
                       to={createPageUrl("Admin")}
                       onClick={() => setMenuOpen(false)}
-                      className="text-purple-300 text-2xl font-light hover:text-white transition-colors text-center"
+                      className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
                     >
                       Admin Dashboard
                     </Link>
                     <Link
                       to={createPageUrl("MediaLibrary")}
                       onClick={() => setMenuOpen(false)}
-                      className="text-purple-300 text-2xl font-light hover:text-white transition-colors text-center"
+                      className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
                     >
                       Media Library
                     </Link>
@@ -163,7 +188,7 @@ export default function Layout({ children, currentPageName }) {
               {/* Become a Member Button */}
               <div className="p-6">
                 <Link to={createPageUrl("Memberships")} onClick={() => setMenuOpen(false)}>
-                  <Button className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white py-6 text-lg">
+                  <Button className="w-full btn-primary text-white py-6 text-lg font-semibold">
                     BECOME A MEMBER
                   </Button>
                 </Link>
@@ -179,7 +204,7 @@ export default function Layout({ children, currentPageName }) {
       </main>
 
       {/* Bottom Navigation */}
-      <nav className="bottom-nav fixed bottom-0 left-0 right-0 z-50 border-t border-purple-900/30">
+      <nav className="bottom-nav fixed bottom-0 left-0 right-0 z-50">
         <div className="flex justify-around items-center h-20 px-4">
           {navigationItems.map((item) => {
             const isActive = location.pathname === item.url;
@@ -196,14 +221,14 @@ export default function Layout({ children, currentPageName }) {
                 }`}>
                   <item.icon className={`w-6 h-6 ${
                     isActive 
-                      ? "text-white drop-shadow-[0_0_8px_rgba(147,51,234,0.8)]" 
-                      : "text-purple-400"
+                      ? "nav-item-active" 
+                      : "text-[#727CFF]"
                   }`} />
                 </div>
                 <span className={`text-xs font-medium ${
                   isActive 
-                    ? "text-white" 
-                    : "text-purple-400"
+                    ? "text-[#3210FC]" 
+                    : "text-[#727CFF]"
                 }`}>
                   {item.title}
                 </span>

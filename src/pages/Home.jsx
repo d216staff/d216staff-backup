@@ -98,13 +98,13 @@ export default function Home() {
           <h1 className="text-2xl md:text-3xl font-bold text-white mb-3 leading-tight">
             A Membership Driven<br/>Psychedelic Social Club<br/>for Thinkers, Creators<br/>& Trailblazers.
           </h1>
-          <p className="text-purple-300 text-sm mb-6 leading-relaxed">
+          <p className="text-[#727CFF] text-sm mb-6 leading-relaxed">
             Join our community dedicated to connection, healing, learning, and expanding consciousness through art, music, cannabis, and psychedelics.
           </p>
           
           {!user && (
             <Link to={createPageUrl("Memberships")}>
-              <Button className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white w-full max-w-xs">
+              <Button className="btn-primary text-white w-full max-w-xs font-semibold">
                 BECOME A MEMBER
               </Button>
             </Link>
@@ -114,20 +114,20 @@ export default function Home() {
 
       {/* Mission & Vision */}
       <section className="px-4 mb-8">
-        <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-6 mb-4">
-          <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-blue-500 inline-block pb-1">
+        <Card className="card-gradient backdrop-blur-sm p-6 mb-4">
+          <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-[#3210FC] inline-block pb-1">
             OUR MISSION
           </h2>
-          <p className="text-purple-200 leading-relaxed text-center">
+          <p className="text-[#FEFEFE] leading-relaxed text-center">
             Cultivate lively communities of psychedelics pioneers that exchange ideas, explore health innovations, author new policies, and grow the ecosystem into a mindful industry.
           </p>
         </Card>
 
-        <Card className="bg-gradient-to-br from-blue-900/40 to-transparent backdrop-blur-sm border-blue-700/50 p-6">
-          <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-blue-500 inline-block pb-1">
+        <Card className="card-gradient backdrop-blur-sm p-6">
+          <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-[#3210FC] inline-block pb-1">
             OUR VISION
           </h2>
-          <p className="text-purple-200 leading-relaxed text-center">
+          <p className="text-[#FEFEFE] leading-relaxed text-center">
             Advance the full legalization and normalization of healthy psychedelics use in our daily lives, worldwide.
           </p>
         </Card>
@@ -135,7 +135,7 @@ export default function Home() {
 
       {/* Why District216 */}
       <section className="mb-8">
-        <div className="bg-gradient-to-r from-blue-600 to-purple-600 py-8 px-4 mb-6">
+        <div className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] py-8 px-4 mb-6">
           <h2 className="text-3xl font-bold text-white text-center mb-6">
             WHY DISTRICT216?
           </h2>
@@ -145,16 +145,16 @@ export default function Home() {
             </p>
             <ul className="space-y-3 pl-4">
               <li className="flex items-start gap-2">
-                <span className="text-purple-200 mt-1">•</span>
+                <span className="text-[#FEFEFE] mt-1">•</span>
                 <span>We are a forward thinking space for such dialogue, information sharing, policy making, and futurism.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-purple-200 mt-1">•</span>
+                <span className="text-[#FEFEFE] mt-1">•</span>
                 <span>Meaningful relationships are the foundation of co-creation and rich community.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="text-purple-200 mt-1">•</span>
-                <span>And with over 25% of all professional jobs now being work-from-home, a deep sense of place and community is desired.</span>
+                <span className="text-[#FEFEFE] mt-1">•</span>
+                <span>And with over 25% of all professional jobs now being work-from-home, a deep  sense of place and community is desired.</span>
               </li>
             </ul>
             <p className="leading-relaxed font-medium pt-2">
@@ -165,57 +165,29 @@ export default function Home() {
       </section>
 
       {/* Member Benefits */}
-      <section className="bg-gradient-to-r from-purple-600 to-blue-600 py-8 px-4 mb-8">
+      <section className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] py-8 px-4 mb-8">
         <p className="text-white italic text-center mb-4">
           <span className="font-semibold">MEMBER BENEFITS:</span> Attend our Marquee Events • Meet World Class Speakers, Participate in Roundtable Conversations, Enjoy Film Screenings & Experience Workshops at The District House • Co-Create your own Event with our Members • Access Online Curriculum Globally
         </p>
       </section>
 
-      {/* District216 Manifesto */}
-      <section className="px-4 mb-8">
-        <div className="bg-[#2E1B5B] rounded-2xl p-6 mb-6">
-          <h2 className="text-3xl font-bold text-white text-center mb-6">
-            DISTRICT216 MANIFESTO
-          </h2>
-          <p className="text-purple-200 leading-relaxed mb-6">
-            Humans are in the midst of a confluence of paradigm shifts: political, technological, spiritual, and medical. The dogmatic systems that have ruled the land – dictating what to believe and how to behave on each of these fronts – are constraining our collective consciousness. Psychedelics are the key to break free from these old, ingrained patterns of thought. By altering our state of mind, we will craft new policies, unlock and integrate new technologies, and connect more fully to ourselves, our healing, and others. We will rediscover the properties of ancient medicinal plants and extrapolate to new pharmaceutical applications. It is time to unlock our potential and establish new paradigms for the next generation.
-          </p>
-          <p className="text-blue-400 leading-relaxed mb-6">
-            The District216 Manifesto lays out guideposts for our community as we come together to pursue these new pathways. It encourages us to surrender to the flow and bridge the gap between what has been and what will be.
-          </p>
-          
-          <div className="space-y-4">
-            {manifestoPoints.map((point, index) => (
-              <div key={index} className="border-l-4 border-purple-500 pl-4">
-                <h3 className="text-white font-bold text-lg mb-1">
-                  {index + 1}. {point.title}
-                </h3>
-                <p className="text-purple-200 text-sm leading-relaxed">
-                  {point.text}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Quick Stats */}
       <div className="px-4 mb-8">
         <div className="grid grid-cols-3 gap-3">
-          <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-4 text-center">
-            <PlayCircle className="w-6 h-6 text-purple-400 mx-auto mb-2" />
+          <Card className="card-gradient backdrop-blur-sm p-4 text-center">
+            <PlayCircle className="w-6 h-6 text-[#3210FC] mx-auto mb-2" />
             <div className="text-2xl font-bold text-white">100+</div>
-            <div className="text-xs text-purple-300">Videos</div>
+            <div className="text-xs text-[#727CFF]">Videos</div>
           </Card>
-          <Card className="bg-gradient-to-br from-blue-900/40 to-transparent backdrop-blur-sm border-blue-700/50 p-4 text-center">
-            <Calendar className="w-6 h-6 text-blue-400 mx-auto mb-2" />
+          <Card className="card-gradient backdrop-blur-sm p-4 text-center">
+            <Calendar className="w-6 h-6 text-[#3210FC] mx-auto mb-2" />
             <div className="text-2xl font-bold text-white">{upcomingEvents.length}</div>
-            <div className="text-xs text-blue-300">Events</div>
+            <div className="text-xs text-[#727CFF]">Events</div>
           </Card>
-          <Card className="bg-gradient-to-br from-pink-900/40 to-transparent backdrop-blur-sm border-pink-700/50 p-4 text-center">
-            <Users className="w-6 h-6 text-pink-400 mx-auto mb-2" />
+          <Card className="card-gradient backdrop-blur-sm p-4 text-center">
+            <Users className="w-6 h-6 text-[#3210FC] mx-auto mb-2" />
             <div className="text-2xl font-bold text-white">500+</div>
-            <div className="text-xs text-pink-300">Members</div>
+            <div className="text-xs text-[#727CFF]">Members</div>
           </Card>
         </div>
       </div>
@@ -234,21 +206,21 @@ export default function Home() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: index * 0.1 }}
               >
-                <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 overflow-hidden">
+                <Card className="card-gradient backdrop-blur-sm overflow-hidden">
                   <div className="flex gap-3 p-3">
                     <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0">
                       <img src={tier.image} alt={`${tier.name} Member`} className="w-full h-full object-cover" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <h3 className="font-bold text-white mb-1">{tier.name} Members</h3>
-                      <p className="text-xs text-purple-300 mb-2">
+                      <p className="text-xs text-[#727CFF] mb-2">
                         FROM: {tier.price} / {tier.period}
                       </p>
-                      <p className="text-xs text-purple-400">
+                      <p className="text-xs text-[#727CFF]">
                         or {tier.yearlyPrice} / year
                       </p>
                     </div>
-                    <ArrowRight className="w-5 h-5 text-purple-400 self-center" />
+                    <ArrowRight className="w-5 h-5 text-[#3210FC] self-center" />
                   </div>
                 </Card>
               </motion.div>
@@ -261,11 +233,11 @@ export default function Home() {
       <section className="mb-8">
         <div className="flex justify-between items-center px-4 mb-4">
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-purple-400" />
+            <Calendar className="w-5 h-5 text-[#3210FC]" />
             Upcoming Events
           </h2>
           <Link to={createPageUrl("Events")}>
-            <Button variant="ghost" size="sm" className="text-purple-300 text-sm">
+            <Button variant="ghost" size="sm" className="text-[#727CFF] text-sm">
               View All
             </Button>
           </Link>
@@ -274,7 +246,7 @@ export default function Home() {
         <div className="px-4 space-y-3">
           {upcomingEvents.slice(0, 2).map((event) => (
             <Link key={event.id} to={createPageUrl(`Events`)}>
-              <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 overflow-hidden">
+              <Card className="card-gradient backdrop-blur-sm overflow-hidden">
                 <div className="flex gap-3 p-3">
                   {event.image_url && (
                     <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0">
@@ -283,10 +255,10 @@ export default function Home() {
                   )}
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-white text-sm mb-1 line-clamp-2">{event.title}</h3>
-                    <p className="text-xs text-purple-300 mb-2">
+                    <p className="text-xs text-[#727CFF] mb-2">
                       {format(new Date(event.date), "MMM d • h:mm a")}
                     </p>
-                    <Badge className="text-xs bg-purple-600/50 text-white border-0">
+                    <Badge className="text-xs bg-[#3210FC]/50 text-white border-0">
                       {event.event_type === 'district_house' ? 'TDH' : event.event_type === 'marquee' ? 'Marquee' : 'Online'}
                     </Badge>
                   </div>
@@ -301,10 +273,10 @@ export default function Home() {
       <section className="mb-8">
         <div className="px-4 mb-4">
           <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
-            <PlayCircle className="w-5 h-5 text-purple-400" />
+            <PlayCircle className="w-5 h-5 text-[#3210FC]" />
             "Change Your Lens Series" Video Library
           </h2>
-          <p className="text-sm text-purple-300">
+          <p className="text-sm text-[#727CFF]">
             Explore dozens of full length interviews, presentations and discussion panels from both our evenings at The District House and our Marquee Events.
           </p>
         </div>
@@ -313,12 +285,12 @@ export default function Home() {
           <div className="flex gap-3 pb-2">
             {recentVideos.map((video) => (
               <Link key={video.id} to={createPageUrl(`Videos`)}>
-                <Card className="bg-gradient-to-br from-blue-900/40 to-transparent backdrop-blur-sm border-blue-700/50 overflow-hidden w-40 flex-shrink-0">
+                <Card className="card-gradient backdrop-blur-sm overflow-hidden w-40 flex-shrink-0">
                   <div className="relative h-24">
                     {video.thumbnail_url ? (
                       <img src={video.thumbnail_url} alt={video.title} className="w-full h-full object-cover" />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center">
+                      <div className="w-full h-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
                         <PlayCircle className="w-8 h-8 text-white" />
                       </div>
                     )}
@@ -340,10 +312,10 @@ export default function Home() {
       <section className="mb-8">
         <div className="px-4 mb-4">
           <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
-            <BookOpen className="w-5 h-5 text-purple-400" />
+            <BookOpen className="w-5 h-5 text-[#3210FC]" />
             Articles & Research
           </h2>
-          <p className="text-sm text-purple-300">
+          <p className="text-sm text-[#727CFF]">
             Stay up to date with articles and research curated and shared by the community for the community.
           </p>
         </div>
@@ -351,10 +323,10 @@ export default function Home() {
         <div className="px-4 space-y-3">
           {latestArticles.map((article) => (
             <Link key={article.id} to={createPageUrl(`ArticleView?id=${article.id}`)}>
-              <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-3">
+              <Card className="card-gradient backdrop-blur-sm p-3">
                 <h3 className="font-semibold text-white text-sm mb-2 line-clamp-2">{article.title}</h3>
-                <p className="text-xs text-purple-300 line-clamp-2 mb-2">{article.excerpt}</p>
-                <div className="flex items-center gap-2 text-xs text-purple-400">
+                <p className="text-xs text-[#727CFF] line-clamp-2 mb-2">{article.excerpt}</p>
+                <div className="flex items-center gap-2 text-xs text-[#727CFF]">
                   {article.published_date && format(new Date(article.published_date), "MMM d, yyyy")}
                 </div>
               </Card>
@@ -363,18 +335,46 @@ export default function Home() {
         </div>
       </section>
 
+      {/* District216 Manifesto */}
+      <section className="px-4 mb-8">
+        <div className="bg-[#20124D]/80 rounded-2xl p-6 mb-6 border border-[#3210FC]/30">
+          <h2 className="text-3xl font-bold text-white text-center mb-6">
+            DISTRICT216 MANIFESTO
+          </h2>
+          <p className="text-[#FEFEFE] leading-relaxed mb-6">
+            Humans are in the midst of a confluence of paradigm shifts: political, technological, spiritual, and medical. The dogmatic systems that have ruled the land – dictating what to believe and how to behave on each of these fronts – are constraining our collective consciousness. Psychedelics are the key to break free from these old, ingrained patterns of thought. By altering our state of mind, we will craft new policies, unlock and integrate new technologies, and connect more fully to ourselves, our healing, and others. We will rediscover the properties of ancient medicinal plants and extrapolate to new pharmaceutical applications. It is time to unlock our potential and establish new paradigms for the next generation.
+          </p>
+          <p className="text-[#727CFF] leading-relaxed mb-6">
+            The District216 Manifesto lays out guideposts for our community as we come together to pursue these new pathways. It encourages us to surrender to the flow and bridge the gap between what has been and what will be.
+          </p>
+          
+          <div className="space-y-4">
+            {manifestoPoints.map((point, index) => (
+              <div key={index} className="border-l-4 border-[#3210FC] pl-4">
+                <h3 className="text-white font-bold text-lg mb-1">
+                  {index + 1}. {point.title}
+                </h3>
+                <p className="text-[#727CFF] text-sm leading-relaxed">
+                  {point.text}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Wellness Concierge */}
       <div className="px-4">
-        <Card className="bg-gradient-to-r from-purple-900/60 to-blue-900/60 backdrop-blur-sm border-purple-700/50 p-6 text-center">
-          <Sparkles className="w-10 h-10 text-purple-400 mx-auto mb-3" />
+        <Card className="bg-gradient-to-r from-[#3210FC]/60 to-[#727CFF]/60 backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+          <Sparkles className="w-10 h-10 text-white mx-auto mb-3" />
           <h3 className="text-lg font-bold text-white mb-2">
             Wellness Concierge Service
           </h3>
-          <p className="text-sm text-purple-200 mb-4">
+          <p className="text-sm text-[#FEFEFE] mb-4">
             Connect to JourneyŌM for vetted guides, compassionate support, expert advice, and valuable insights to help you navigate your journey with confidence.
           </p>
           <Link to={createPageUrl("Concierge")}>
-            <Button className="bg-white text-purple-900 hover:bg-purple-100 w-full">
+            <Button className="bg-white text-[#20124D] hover:bg-[#FEFEFE] w-full font-semibold">
               Connect with Concierge
             </Button>
           </Link>
