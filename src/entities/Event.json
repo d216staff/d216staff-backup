@@ -1,0 +1,74 @@
+{
+  "name": "Event",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Event title"
+    },
+    "description": {
+      "type": "string",
+      "description": "Event description"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "district_house",
+        "marquee",
+        "online"
+      ],
+      "description": "Type of event"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "interview",
+        "roundtable",
+        "screening",
+        "workshop",
+        "panel",
+        "experience"
+      ],
+      "description": "Event category"
+    },
+    "date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Event date and time"
+    },
+    "location": {
+      "type": "string",
+      "description": "Event location"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Event poster/image"
+    },
+    "speaker_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Featured speakers"
+    },
+    "max_attendees": {
+      "type": "number",
+      "description": "Maximum number of attendees"
+    },
+    "required_tier": {
+      "type": "string",
+      "enum": [
+        "online",
+        "tdh",
+        "marquee",
+        "business"
+      ],
+      "description": "Minimum membership tier required"
+    }
+  },
+  "required": [
+    "title",
+    "event_type",
+    "date"
+  ]
+}

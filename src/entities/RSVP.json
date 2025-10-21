@@ -1,0 +1,33 @@
+{
+  "name": "RSVP",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "description": "Event ID"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "User email who RSVPed"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "going",
+        "maybe",
+        "not_going"
+      ],
+      "default": "going",
+      "description": "RSVP status"
+    },
+    "guest_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of additional guests"
+    }
+  },
+  "required": [
+    "event_id",
+    "user_email"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "Member",
+  "type": "object",
+  "properties": {
+    "membership_tier": {
+      "type": "string",
+      "enum": [
+        "online",
+        "tdh",
+        "marquee",
+        "business"
+      ],
+      "description": "Membership tier level"
+    },
+    "bio": {
+      "type": "string",
+      "description": "Member biography"
+    },
+    "interests": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Member interests and focus areas"
+    },
+    "avatar_url": {
+      "type": "string",
+      "description": "Profile picture URL"
+    },
+    "joined_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date joined District 216"
+    }
+  },
+  "required": []
+}
