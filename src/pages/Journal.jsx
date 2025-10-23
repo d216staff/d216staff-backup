@@ -1,5 +1,4 @@
-
-import React, { useState, useCallback, useRef } from "react";
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -10,115 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label"; // New import for ImageUpload component
-import { BookOpen, Calendar, User, Plus, Edit, Trash2, UploadCloud, X, Loader2 } from "lucide-react"; // Added UploadCloud, X, Loader2
+import { BookOpen, Calendar, User, Plus, Edit, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { toast } from "sonner";
-
-// ImageUpload Component
-interface ImageUploadProps {
-  value: string;
-  onChange: (url: string) => void;
-  label?: string;
-}
-
-const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, label = "Image" }) => {
-  const [isUploading, setIsUploading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleFileChange = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      toast.error("Please upload an image file (e.g., JPG, PNG, GIF).");
-      return;
-    }
-
-    setIsUploading(true);
-    try {
-      const uploadedFile = await base44.files.upload(file); // Assuming base44.files.upload returns { url: string }
-      onChange(uploadedFile.url);
-      toast.success("Image uploaded successfully!");
-    } catch (error) {
-      console.error("Image upload failed:", error);
-      toast.error("Image upload failed. Please try again.");
-    } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ""; // Reset the file input to allow re-uploading the same file
-      }
-    }
-  }, [onChange]);
-
-  const handleRemoveImage = useCallback(() => {
-    onChange("");
-  }, [onChange]);
-
-  return (
-    <div>
-      <Label className="block text-sm text-[#727CFF] mb-2">{label}</Label>
-      {value ? (
-        <div className="relative w-full h-48 rounded-md overflow-hidden group">
-          <img src={value} alt={label} className="w-full h-full object-cover" />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={handleRemoveImage}
-            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10 text-red-400 hover:bg-red-500/10"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      ) : (
-        <div className="flex items-center justify-center w-full">
-          <label
-            htmlFor="dropzone-file"
-            className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed rounded-lg cursor-pointer bg-[#3210FC]/20 border-[#3210FC]/50 hover:bg-[#3210FC]/30 transition-colors"
-          >
-            {isUploading ? (
-              <Loader2 className="w-8 h-8 text-[#727CFF] animate-spin" />
-            ) : (
-              <>
-                <UploadCloud className="w-8 h-8 mb-3 text-[#727CFF]" />
-                <p className="mb-2 text-sm text-[#727CFF]">
-                  <span className="font-semibold">Click to upload</span> or drag and drop
-                </p>
-                <p className="text-xs text-[#727CFF]">SVG, PNG, JPG or GIF</p>
-              </>
-            )}
-            <input
-              id="dropzone-file"
-              type="file"
-              className="hidden"
-              onChange={handleFileChange}
-              ref={fileInputRef}
-              accept="image/*"
-              disabled={isUploading}
-            />
-          </label>
-        </div>
-      )}
-      {/* Fallback to direct URL input if no image is uploaded and not currently uploading */}
-      {!value && !isUploading && (
-        <div className="mt-2">
-            <Input
-              type="text"
-              value={value}
-              onChange={(e) => onChange(e.target.value)}
-              placeholder="Or paste image URL here"
-              className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
-            />
-        </div>
-      )}
-    </div>
-  );
-};
-
+import ImageUpload from "../components/shared/ImageUpload";
 
 export default function Journal() {
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -317,7 +214,7 @@ export default function Journal() {
               </Button>
               <Button
                 type="submit"
-                disabled={createArticleMutation.isPending || updateArticleMutation.isPending || isUploading}
+                disabled={createArticleMutation.isPending || updateArticleMutation.isPending}
                 className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
                 {editingArticle ? 'Update Article' : 'Create Article'}

@@ -1,5 +1,4 @@
-
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -9,106 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, PlayCircle, Clock, Shield, Plus, Edit, Trash2, Loader2, UploadCloud, X } from "lucide-react";
+import { Search, PlayCircle, Clock, Shield, Plus, Edit, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { toast } from "sonner";
-
-// ImageUpload component
-const ImageUpload = ({ value, onChange, label, className }) => {
-  const [isUploading, setIsUploading] = useState(false);
-  const fileInputRef = useRef(null);
-
-  const handleFileChange = async (event) => {
-    const file = event.target.files[0];
-    if (file) {
-      await uploadImage(file);
-    }
-  };
-
-  const handleDrop = async (event) => {
-    event.preventDefault();
-    const file = event.dataTransfer.files[0];
-    if (file) {
-      await uploadImage(file);
-    }
-  };
-
-  const uploadImage = async (file) => {
-    setIsUploading(true);
-    try {
-      const response = await base44.upload.image(file);
-      if (response.url) {
-        onChange(response.url);
-        toast.success("Image uploaded successfully!");
-      } else {
-        toast.error("Failed to upload image. Please try again.");
-      }
-    } catch (error) {
-      console.error("Error uploading image:", error);
-      toast.error("Error uploading image. " + error.message);
-    } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ""; // Reset file input
-      }
-    }
-  };
-
-  const handleDragOver = (event) => {
-    event.preventDefault(); // Prevent default to allow drop
-  };
-
-  const handleRemoveImage = () => {
-    onChange(''); // Clear the image URL
-  };
-
-  return (
-    <div className={`space-y-2 ${className}`}>
-      {label && <label className="block text-sm text-[#727CFF] mb-2">{label}</label>}
-      {value ? (
-        <div className="relative w-full h-48 rounded-lg overflow-hidden border border-[#3210FC]/50 group">
-          <img src={value} alt="Uploaded" className="w-full h-full object-cover" />
-          <button
-            type="button"
-            onClick={handleRemoveImage}
-            className="absolute top-2 right-2 bg-red-500/80 hover:bg-red-600 p-1 rounded-full text-white transition-opacity opacity-0 group-hover:opacity-100"
-            aria-label="Remove image"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      ) : (
-        <div
-          className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-[#3210FC]/50 rounded-lg cursor-pointer bg-[#3210FC]/10 hover:bg-[#3210FC]/20 transition-colors"
-          onClick={() => fileInputRef.current?.click()}
-          onDrop={handleDrop}
-          onDragOver={handleDragOver}
-        >
-          {isUploading ? (
-            <Loader2 className="h-8 w-8 text-[#727CFF] animate-spin" />
-          ) : (
-            <>
-              <UploadCloud className="h-8 w-8 text-[#727CFF]" />
-              <p className="mt-2 text-sm text-[#727CFF]">Drag 'n' drop or click to upload</p>
-              <p className="text-xs text-[#FEFEFE]/70">(Max 5MB)</p>
-            </>
-          )}
-          <input
-            id="file-upload"
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            className="hidden"
-            accept="image/*"
-          />
-        </div>
-      )}
-    </div>
-  );
-};
-
+import ImageUpload from "../components/shared/ImageUpload";
 
 export default function Videos() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -137,9 +42,6 @@ export default function Videos() {
       setEditingVideo(null);
       toast.success('Video added!');
     },
-    onError: (error) => {
-      toast.error(`Failed to add video: ${error.message || 'Unknown error'}`);
-    }
   });
 
   const updateVideoMutation = useMutation({
@@ -150,9 +52,6 @@ export default function Videos() {
       setEditingVideo(null);
       toast.success('Video updated!');
     },
-    onError: (error) => {
-      toast.error(`Failed to update video: ${error.message || 'Unknown error'}`);
-    }
   });
 
   const deleteVideoMutation = useMutation({
@@ -161,9 +60,6 @@ export default function Videos() {
       queryClient.invalidateQueries({ queryKey: ['videos'] });
       toast.success('Video deleted!');
     },
-    onError: (error) => {
-      toast.error(`Failed to delete video: ${error.message || 'Unknown error'}`);
-    }
   });
 
   const hasAccess = !!user;
