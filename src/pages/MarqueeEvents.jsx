@@ -157,86 +157,7 @@ export default function MarqueeEvents() {
         </section>
       )}
 
-      {/* Newsletter Section (Dark Purple) */}
-      <section className="py-20 px-4 bg-[#2b1e5c]">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col lg:flex-row justify-between items-start gap-12">
-            {/* Newsletter */}
-            <div className="flex-1">
-              <h2 className="text-4xl md:text-5xl font-light text-white mb-4">
-                D216 NEWSLETTER
-              </h2>
-              <p className="text-lg text-white/90 mb-8">
-                Weekly events, updates, recaps & offers.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4">
-                <input
-                  type="email"
-                  placeholder="Email Address"
-                  className="flex-1 px-6 py-3 rounded-md bg-white text-gray-900 placeholder-gray-500"
-                />
-                <Button className="bg-[#6b7aff] hover:bg-[#5a6ce6] text-white px-8 py-3 rounded-md">
-                  Subscribe
-                </Button>
-              </div>
-            </div>
-
-            {/* Contact Info */}
-            <div className="text-white">
-              <h3 className="text-3xl font-light mb-6">District216</h3>
-              <p className="text-white/80 mb-2">216 E. Gutierrez Street</p>
-              <p className="text-white/80 mb-4">Santa Barbara, CA 93101</p>
-              <p className="text-white/80 mb-8">(805) 360-5210</p>
-              
-              <div className="flex gap-3">
-                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
-                  <Instagram className="w-4 h-4 text-[#2b1e5c]" />
-                </a>
-                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
-                  <Facebook className="w-4 h-4 text-[#2b1e5c]" />
-                </a>
-                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
-                  <Twitter className="w-4 h-4 text-[#2b1e5c]" />
-                </a>
-                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
-                  <Youtube className="w-4 h-4 text-[#2b1e5c]" />
-                </a>
-                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
-                  <Linkedin className="w-4 h-4 text-[#2b1e5c]" />
-                </a>
-                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
-                  <Music className="w-4 h-4 text-[#2b1e5c]" />
-                </a>
-              </div>
-            </div>
-          </div>
-
-          {/* Footer Links */}
-          <div className="mt-12 pt-8 border-t border-white/20">
-            <div className="flex flex-wrap justify-center gap-4 text-sm text-white/70 mb-4">
-              <Link to={createPageUrl("About")} className="hover:text-white">D216 Manifesto</Link>
-              <span>·</span>
-              <a href="#" className="hover:text-white">Community Guidelines</a>
-              <span>·</span>
-              <a href="#" className="hover:text-white">TDH FAQs</a>
-              <span>·</span>
-              <a href="#" className="hover:text-white">Speaker Submissions</a>
-              <span>·</span>
-              <a href="#" className="hover:text-white">Sponsor Submissions</a>
-              <span>·</span>
-              <a href="#" className="hover:text-white">Contact</a>
-            </div>
-            <p className="text-center text-white/60 text-sm italic mb-2">
-              "The trick was to surrender to the flow"
-            </p>
-            <p className="text-center text-white/60 text-xs">
-              All Rights Reserved · © 2025 District216 · Website by <a href="#" className="text-[#6b7aff] hover:underline">Ourrecom</a>
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Past Marquee Events by Year (Light Purple Background) */}
+      {/* Past Marquee Events by Year */}
       {years.map((year, yearIndex) => (
         <section 
           key={year} 
@@ -333,24 +254,81 @@ export default function MarqueeEvents() {
         </section>
       )}
 
-      {/* Final Newsletter Section */}
+      {/* Newsletter and Footer Section */}
       <section className="py-20 px-4 bg-[#2b1e5c]">
-        <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-4xl md:text-5xl font-light text-white mb-6">
-            D216 NEWSLETTER
-          </h2>
-          <p className="text-xl text-white/90 mb-10">
-            Weekly events, updates, recaps & offers.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 max-w-2xl mx-auto">
-            <input
-              type="email"
-              placeholder="Email Address"
-              className="flex-1 px-6 py-4 rounded-md bg-white text-gray-900 placeholder-gray-500 text-lg"
-            />
-            <Button className="bg-[#6b7aff] hover:bg-[#5a6ce6] text-white px-12 py-4 text-lg rounded-md">
-              Subscribe
-            </Button>
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col lg:flex-row justify-between items-start gap-12 mb-16">
+            {/* Newsletter */}
+            <div className="flex-1">
+              <h2 className="text-4xl md:text-5xl font-light text-white mb-4">
+                D216 NEWSLETTER
+              </h2>
+              <p className="text-lg text-white/90 mb-8">
+                Weekly events, updates, recaps & offers.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <input
+                  type="email"
+                  placeholder="Email Address"
+                  className="flex-1 px-6 py-3 rounded-md bg-white text-gray-900 placeholder-gray-500"
+                />
+                <Button className="bg-[#6b7aff] hover:bg-[#5a6ce6] text-white px-8 py-3 rounded-md">
+                  Subscribe
+                </Button>
+              </div>
+            </div>
+
+            {/* Contact Info */}
+            <div className="text-white">
+              <h3 className="text-3xl font-light mb-6">District216</h3>
+              <p className="text-white/80 mb-2">216 E. Gutierrez Street</p>
+              <p className="text-white/80 mb-4">Santa Barbara, CA 93101</p>
+              <p className="text-white/80 mb-8">(805) 360-5210</p>
+              
+              <div className="flex gap-3">
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Instagram className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Facebook className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Twitter className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Youtube className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Linkedin className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Music className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer Links */}
+          <div className="pt-8 border-t border-white/20">
+            <div className="flex flex-wrap justify-center gap-4 text-sm text-white/70 mb-4">
+              <Link to={createPageUrl("About")} className="hover:text-white">D216 Manifesto</Link>
+              <span>·</span>
+              <a href="#" className="hover:text-white">Community Guidelines</a>
+              <span>·</span>
+              <a href="#" className="hover:text-white">TDH FAQs</a>
+              <span>·</span>
+              <a href="#" className="hover:text-white">Speaker Submissions</a>
+              <span>·</span>
+              <a href="#" className="hover:text-white">Sponsor Submissions</a>
+              <span>·</span>
+              <a href="#" className="hover:text-white">Contact</a>
+            </div>
+            <p className="text-center text-white/60 text-sm italic mb-2">
+              "The trick was to surrender to the flow"
+            </p>
+            <p className="text-center text-white/60 text-xs">
+              All Rights Reserved · © 2025 District216 · Website by <a href="#" className="text-[#6b7aff] hover:underline">Ourrecom</a>
+            </p>
           </div>
         </div>
       </section>
