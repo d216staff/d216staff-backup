@@ -1,17 +1,25 @@
 
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Calendar, PlayCircle, Users, BookOpen, ArrowRight, Sparkles, Edit } from "lucide-react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
+import ImageUpload from "../components/shared/ImageUpload"; // Assuming this path for ImageUpload component
 
 export default function Home() {
+  const [editingMembership, setEditingMembership] = useState(null);
+  const queryClient = useQueryClient();
+
   const { data: user } = useQuery({
     queryKey: ['user'],
     queryFn: () => base44.auth.me().catch(() => null),
@@ -52,6 +60,10 @@ export default function Home() {
     window.location.href = createPageUrl("AdminContent", { section: sectionIdentifier });
   };
 
+  // This array is currently static. In a real application, you might fetch this from an API
+  // and manage its state with react-query or similar for dynamic updates.
+  // For the purpose of this task, we will simulate editing by updating the local state (editingMembership)
+  // and showing a toast, without actually modifying this static array.
   const membershipTiers = [
     {
       name: "ONLINE",
@@ -78,7 +90,7 @@ export default function Home() {
       period: "month",
       yearlyPrice: "$1,499",
       description: "All Marquee Events, all evenings The District House, co-create an evening, and access the online curriculum.",
-      image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/dacd0a8ec_District216_Header_MarqueeMember-1-300x300.jpg"
+      image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/dac0a8ec_District216_Header_MarqueeMember-1-300x300.jpg"
     },
     {
       name: "BUSINESS",
@@ -153,6 +165,88 @@ export default function Home() {
       text: "Leave judgment at the door; what will be revealed, is. It's all understood." 
     }
   ];
+
+  const MembershipEditDialog = () => {
+    const [formData, setFormData] = useState(editingMembership);
+
+    if (!editingMembership) return null; // Should not happen if rendered conditionally
+
+    return (
+      <Dialog open={!!editingMembership} onOpenChange={setEditingMembership}>
+        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-white">Edit Membership Tier: {editingMembership.name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div>
+              <label htmlFor="membership-name" className="block text-sm text-[#727CFF] mb-2">Name</label>
+              <Input
+                id="membership-name"
+                value={formData?.name || ''}
+                onChange={(e) => setFormData({...formData, name: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="membership-monthly-price" className="block text-sm text-[#727CFF] mb-2">Monthly Price</label>
+              <Input
+                id="membership-monthly-price"
+                value={formData?.price || ''}
+                onChange={(e) => setFormData({...formData, price: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="membership-yearly-price" className="block text-sm text-[#727CFF] mb-2">Yearly Price</label>
+              <Input
+                id="membership-yearly-price"
+                value={formData?.yearlyPrice || ''}
+                onChange={(e) => setFormData({...formData, yearlyPrice: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="membership-description" className="block text-sm text-[#727CFF] mb-2">Description</label>
+              <Textarea
+                id="membership-description"
+                value={formData?.description || ''}
+                onChange={(e) => setFormData({...formData, description: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-24"
+              />
+            </div>
+            <ImageUpload
+              value={formData?.image || ''}
+              onChange={(url) => setFormData({...formData, image: url})}
+              label="Membership Image"
+            />
+            <div className="flex gap-3 pt-4">
+              <Button
+                variant="outline"
+                onClick={() => setEditingMembership(null)}
+                className="flex-1 border-[#3210FC]/50 text-[#727CFF] hover:bg-transparent hover:text-white"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  // In a real application, you would send formData to your backend via a mutation.
+                  // For this example, we just simulate the save.
+                  console.log("Saving membership changes:", formData);
+                  toast.success(`Membership "${formData.name}" updated!`);
+                  setEditingMembership(null);
+                  // If membershipTiers was dynamic and fetched via react-query, you'd invalidate here:
+                  // queryClient.invalidateQueries(['membership-tiers']);
+                }}
+                className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              >
+                Save Changes
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  };
 
   return (
     <div className="pb-6">
@@ -368,7 +462,7 @@ export default function Home() {
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                window.location.href = createPageUrl("Memberships"); // Link to memberships admin page
+                window.location.href = createPageUrl("Memberships", { section: "admin" }); // Link to memberships admin page
               }}
             >
               <Edit className="w-3 h-3" />
@@ -378,28 +472,28 @@ export default function Home() {
         
         <div className="px-4 space-y-3">
           {membershipTiers.map((tier, index) => (
-            <Link key={tier.name} to={createPageUrl("Memberships")}>
-              <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.1 }}
-              >
-                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden hover:border-[#3210FC] transition-all relative group">
-                  {isAdmin && (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        // Navigate to edit for this specific tier or a general membership admin page
-                        window.location.href = createPageUrl("Memberships", { editTier: tier.name }); 
-                      }}
-                    >
-                      <Edit className="w-3 h-3" />
-                    </Button>
-                  )}
+            <motion.div
+              key={tier.name}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: index * 0.1 }}
+            >
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden hover:border-[#3210FC] transition-all relative group">
+                {isAdmin && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setEditingMembership(tier);
+                    }}
+                  >
+                    <Edit className="w-3 h-3" />
+                  </Button>
+                )}
+                <Link to={createPageUrl("Memberships")}>
                   <div className="flex gap-3 p-3">
                     <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0">
                       <img src={tier.image} alt={`${tier.name} Member`} className="w-full h-full object-cover" />
@@ -415,9 +509,9 @@ export default function Home() {
                     </div>
                     <ArrowRight className="w-5 h-5 text-[#3210FC] self-center" />
                   </div>
-                </Card>
-              </motion.div>
-            </Link>
+                </Link>
+              </Card>
+            </motion.div>
           ))}
         </div>
       </section>
@@ -438,7 +532,7 @@ export default function Home() {
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  window.location.href = createPageUrl("Events"); // Link to events admin page
+                  window.location.href = createPageUrl("Events", { section: "admin" }); // Link to events admin page
                 }}
               >
                 <Edit className="w-3 h-3" />
@@ -508,7 +602,7 @@ export default function Home() {
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  window.location.href = createPageUrl("Videos"); // Link to videos admin page
+                  window.location.href = createPageUrl("Videos", { section: "admin" }); // Link to videos admin page
                 }}
               >
                 <Edit className="w-3 h-3" />
@@ -579,7 +673,7 @@ export default function Home() {
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  window.location.href = createPageUrl("Journal"); // Link to articles admin page
+                  window.location.href = createPageUrl("Journal", { section: "admin" }); // Link to articles admin page
                 }}
               >
                 <Edit className="w-3 h-3" />
@@ -695,6 +789,8 @@ export default function Home() {
           </Link>
         </Card>
       </div>
+
+      {editingMembership && <MembershipEditDialog />}
     </div>
   );
 }

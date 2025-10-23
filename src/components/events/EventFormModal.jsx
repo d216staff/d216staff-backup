@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import ImageUpload from "../shared/ImageUpload";
 
 export default function EventFormModal({ event, onClose }) {
   const queryClient = useQueryClient();
@@ -44,6 +45,7 @@ export default function EventFormModal({ event, onClose }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['marquee-events'] });
       toast.success(event ? 'Event updated!' : 'Event created!');
       onClose();
     },
@@ -137,15 +139,11 @@ export default function EventFormModal({ event, onClose }) {
             />
           </div>
 
-          <div>
-            <label className="block text-sm text-[#727CFF] mb-2">Image URL</label>
-            <Input
-              value={formData.image_url}
-              onChange={(e) => setFormData({...formData, image_url: e.target.value})}
-              className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
-              placeholder="https://..."
-            />
-          </div>
+          <ImageUpload
+            value={formData.image_url}
+            onChange={(url) => setFormData({...formData, image_url: url})}
+            label="Event Image"
+          />
 
           <div>
             <label className="block text-sm text-[#727CFF] mb-2">Speakers (comma separated)</label>
