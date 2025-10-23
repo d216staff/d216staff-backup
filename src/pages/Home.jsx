@@ -1,3 +1,4 @@
+
 import React from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -6,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, PlayCircle, Users, BookOpen, ArrowRight, Sparkles } from "lucide-react";
+import { Calendar, PlayCircle, Users, BookOpen, ArrowRight, Sparkles, Edit } from "lucide-react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
 
@@ -36,6 +37,20 @@ export default function Home() {
     queryFn: () => base44.entities.Article.list("-published_date", 3),
     initialData: [],
   });
+
+  const isAdmin = user?.role === 'admin';
+
+  // Helper function for static content editing, navigating to a generic admin content page
+  const handleEditStaticContent = (e, sectionIdentifier) => {
+    e.preventDefault();
+    e.stopPropagation(); // Prevent parent link/event from firing
+    // In a real application, this would navigate to a CMS/admin page
+    // tailored for editing the specific static content.
+    // For this example, we'll navigate to a conceptual 'AdminContent' page
+    // and log the identifier.
+    console.log(`Admin clicked edit on static content: ${sectionIdentifier}. Navigating to /admin/content`);
+    window.location.href = createPageUrl("AdminContent", { section: sectionIdentifier });
+  };
 
   const membershipTiers = [
     {
@@ -148,12 +163,39 @@ export default function Home() {
           animate={{ opacity: 1, y: 0 }}
           className="text-center"
         >
-          <h1 className="text-2xl md:text-3xl font-bold text-white mb-3 leading-tight">
-            A Membership Driven<br/>Psychedelic Social Club<br/>for Thinkers, Creators<br/>& Trailblazers.
-          </h1>
-          <p className="text-[#FEFEFE] text-sm mb-6 leading-relaxed">
-            Join our community dedicated to connection, healing, learning, and expanding consciousness through art, music, cannabis, and psychedelics.
-          </p>
+          {/* Hero Title */}
+          <div className="relative inline-block group">
+            <h1 className="text-2xl md:text-3xl font-bold text-white mb-3 leading-tight">
+              A Membership Driven<br/>Psychedelic Social Club<br/>for Thinkers, Creators<br/>& Trailblazers.
+            </h1>
+            {isAdmin && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute -top-2 right-0 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                onClick={(e) => handleEditStaticContent(e, "hero-title")}
+              >
+                <Edit className="w-3 h-3" />
+              </Button>
+            )}
+          </div>
+
+          {/* Hero Description */}
+          <div className="relative inline-block group">
+            <p className="text-[#FEFEFE] text-sm mb-6 leading-relaxed">
+              Join our community dedicated to connection, healing, learning, and expanding consciousness through art, music, cannabis, and psychedelics.
+            </p>
+            {isAdmin && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute -top-2 right-0 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                onClick={(e) => handleEditStaticContent(e, "hero-description")}
+              >
+                <Edit className="w-3 h-3" />
+              </Button>
+            )}
+          </div>
           
           {!user && (
             <Link to={createPageUrl("Memberships")}>
@@ -169,27 +211,85 @@ export default function Home() {
       {/* Mission & Vision */}
       <section className="px-4 mb-8">
         <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-6 mb-4">
-          <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-[#3210FC] inline-block pb-1">
-            OUR MISSION
-          </h2>
-          <p className="text-[#FEFEFE] leading-relaxed text-center mt-4">
-            Cultivate lively communities of psychedelics pioneers that exchange ideas, explore health innovations, author new policies, and grow the ecosystem into a mindful industry.
-          </p>
+          <div className="relative inline-block group">
+            <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-[#3210FC] inline-block pb-1">
+              OUR MISSION
+            </h2>
+            {isAdmin && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute -top-2 right-0 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                onClick={(e) => handleEditStaticContent(e, "mission-title")}
+              >
+                <Edit className="w-3 h-3" />
+              </Button>
+            )}
+          </div>
+          <div className="relative inline-block group">
+            <p className="text-[#FEFEFE] leading-relaxed text-center mt-4">
+              Cultivate lively communities of psychedelics pioneers that exchange ideas, explore health innovations, author new policies, and grow the ecosystem into a mindful industry.
+            </p>
+            {isAdmin && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute -top-2 right-0 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                onClick={(e) => handleEditStaticContent(e, "mission-text")}
+              >
+                <Edit className="w-3 h-3" />
+              </Button>
+            )}
+          </div>
         </Card>
 
         <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-6">
-          <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-[#3210FC] inline-block pb-1">
-            OUR VISION
-          </h2>
-          <p className="text-[#FEFEFE] leading-relaxed text-center mt-4">
-            Advance the full legalization and normalization of healthy psychedelics use in our daily lives, worldwide.
-          </p>
+          <div className="relative inline-block group">
+            <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-[#3210FC] inline-block pb-1">
+              OUR VISION
+            </h2>
+            {isAdmin && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute -top-2 right-0 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                onClick={(e) => handleEditStaticContent(e, "vision-title")}
+              >
+                <Edit className="w-3 h-3" />
+              </Button>
+            )}
+          </div>
+          <div className="relative inline-block group">
+            <p className="text-[#FEFEFE] leading-relaxed text-center mt-4">
+              Advance the full legalization and normalization of healthy psychedelics use in our daily lives, worldwide.
+            </p>
+            {isAdmin && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute -top-2 right-0 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                onClick={(e) => handleEditStaticContent(e, "vision-text")}
+              >
+                <Edit className="w-3 h-3" />
+              </Button>
+            )}
+          </div>
         </Card>
       </section>
 
       {/* Why District216 */}
       <section className="mb-8">
-        <div className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] py-8 px-4 mb-6">
+        <div className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] py-8 px-4 mb-6 relative group">
+          {isAdmin && ( // Edit button for the whole 'Why District216' section text
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+              onClick={(e) => handleEditStaticContent(e, "why-district216-section")}
+            >
+              <Edit className="w-3 h-3" />
+            </Button>
+          )}
           <h2 className="text-3xl font-bold text-white text-center mb-6">
             WHY DISTRICT216?
           </h2>
@@ -219,13 +319,23 @@ export default function Home() {
       </section>
 
       {/* Member Benefits */}
-      <section className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] py-8 px-4 mb-8">
+      <section className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] py-8 px-4 mb-8 relative group">
+        {isAdmin && ( // Edit button for Member Benefits text
+          <Button
+            size="icon"
+            variant="ghost"
+            className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+            onClick={(e) => handleEditStaticContent(e, "member-benefits-text")}
+          >
+            <Edit className="w-3 h-3" />
+          </Button>
+        )}
         <p className="text-white italic text-center mb-4">
           <span className="font-semibold">MEMBER BENEFITS:</span> Attend our Marquee Events • Meet World Class Speakers, Participate in Roundtable Conversations, Enjoy Film Screenings & Experience Workshops at The District House • Co-Create your own Event with our Members • Access Online Curriculum Globally
         </p>
       </section>
 
-      {/* Quick Stats */}
+      {/* Quick Stats - No edit icon needed as these are dynamic counts */}
       <div className="px-4 mb-8">
         <div className="grid grid-cols-3 gap-3">
           <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-4 text-center">
@@ -248,8 +358,22 @@ export default function Home() {
 
       {/* Purchase Membership */}
       <section className="mb-8">
-        <div className="px-4 mb-4">
+        <div className="px-4 mb-4 relative group">
           <h2 className="text-xl font-bold text-white mb-2">Purchase A Membership</h2>
+          {isAdmin && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute top-0 right-0 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.location.href = createPageUrl("Memberships"); // Link to memberships admin page
+              }}
+            >
+              <Edit className="w-3 h-3" />
+            </Button>
+          )}
         </div>
         
         <div className="px-4 space-y-3">
@@ -260,7 +384,22 @@ export default function Home() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: index * 0.1 }}
               >
-                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden hover:border-[#3210FC] transition-all">
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden hover:border-[#3210FC] transition-all relative group">
+                  {isAdmin && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        // Navigate to edit for this specific tier or a general membership admin page
+                        window.location.href = createPageUrl("Memberships", { editTier: tier.name }); 
+                      }}
+                    >
+                      <Edit className="w-3 h-3" />
+                    </Button>
+                  )}
                   <div className="flex gap-3 p-3">
                     <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0">
                       <img src={tier.image} alt={`${tier.name} Member`} className="w-full h-full object-cover" />
@@ -286,11 +425,25 @@ export default function Home() {
       {/* Upcoming Events */}
       {upcomingEvents.length > 0 && (
         <section className="mb-8">
-          <div className="flex justify-between items-center px-4 mb-4">
+          <div className="flex justify-between items-center px-4 mb-4 relative group">
             <h2 className="text-xl font-bold text-white flex items-center gap-2">
               <Calendar className="w-5 h-5 text-[#3210FC]" />
               Upcoming Events
             </h2>
+            {isAdmin && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute top-0 right-[7.5rem] z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7" // Adjusted right position to not overlap "View All" button
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  window.location.href = createPageUrl("Events"); // Link to events admin page
+                }}
+              >
+                <Edit className="w-3 h-3" />
+              </Button>
+            )}
             <Link to={createPageUrl("Events")}>
               <Button variant="ghost" size="sm" className="text-[#727CFF] text-sm">
                 View All
@@ -301,7 +454,21 @@ export default function Home() {
           <div className="px-4 space-y-3">
             {upcomingEvents.slice(0, 2).map((event) => (
               <Link key={event.id} to={createPageUrl("Events")}>
-                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden hover:border-[#3210FC] transition-all">
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden hover:border-[#3210FC] transition-all relative group">
+                  {isAdmin && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        window.location.href = createPageUrl("Events", { editId: event.id }); // Link to edit specific event
+                      }}
+                    >
+                      <Edit className="w-3 h-3" />
+                    </Button>
+                  )}
                   <div className="flex gap-3 p-3">
                     {event.image_url && (
                       <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0">
@@ -328,11 +495,25 @@ export default function Home() {
       {/* Change Your Lens Series */}
       {recentVideos.length > 0 && (
         <section className="mb-8">
-          <div className="px-4 mb-4">
+          <div className="px-4 mb-4 relative group">
             <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
               <PlayCircle className="w-5 h-5 text-[#3210FC]" />
               "Change Your Lens Series" Video Library
             </h2>
+            {isAdmin && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute top-0 right-0 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  window.location.href = createPageUrl("Videos"); // Link to videos admin page
+                }}
+              >
+                <Edit className="w-3 h-3" />
+              </Button>
+            )}
             <p className="text-sm text-[#727CFF]">
               Explore dozens of full length interviews, presentations and discussion panels from both our evenings at The District House and our Marquee Events.
             </p>
@@ -342,7 +523,21 @@ export default function Home() {
             <div className="flex gap-3 pb-2">
               {recentVideos.map((video) => (
                 <Link key={video.id} to={createPageUrl("Videos")}>
-                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden w-40 flex-shrink-0 hover:border-[#3210FC] transition-all">
+                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden w-40 flex-shrink-0 hover:border-[#3210FC] transition-all relative group">
+                    {isAdmin && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="absolute top-1 right-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          window.location.href = createPageUrl("Videos", { editId: video.id }); // Link to edit specific video
+                        }}
+                      >
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    )}
                     <div className="relative h-24">
                       {video.thumbnail_url ? (
                         <img src={video.thumbnail_url} alt={video.title} className="w-full h-full object-cover" />
@@ -371,11 +566,25 @@ export default function Home() {
       {/* Articles & Research */}
       {latestArticles.length > 0 && (
         <section className="mb-8">
-          <div className="px-4 mb-4">
+          <div className="px-4 mb-4 relative group">
             <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
               <BookOpen className="w-5 h-5 text-[#3210FC]" />
               Articles & Research
             </h2>
+            {isAdmin && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute top-0 right-0 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  window.location.href = createPageUrl("Journal"); // Link to articles admin page
+                }}
+              >
+                <Edit className="w-3 h-3" />
+              </Button>
+            )}
             <p className="text-sm text-[#727CFF]">
               Stay up to date with articles and research curated and shared by the community for the community.
             </p>
@@ -384,7 +593,21 @@ export default function Home() {
           <div className="px-4 space-y-3">
             {latestArticles.map((article) => (
               <Link key={article.id} to={createPageUrl(`ArticleView?id=${article.id}`)}>
-                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-3 hover:border-[#3210FC] transition-all">
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-3 hover:border-[#3210FC] transition-all relative group">
+                  {isAdmin && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        window.location.href = createPageUrl("Journal", { editId: article.id }); // Link to edit specific article
+                      }}
+                    >
+                      <Edit className="w-3 h-3" />
+                    </Button>
+                  )}
                   <h3 className="font-semibold text-white text-sm mb-2 line-clamp-2">{article.title}</h3>
                   <p className="text-xs text-[#727CFF] line-clamp-2 mb-2">{article.excerpt}</p>
                   <div className="flex items-center gap-2 text-xs text-[#727CFF]">
@@ -399,7 +622,17 @@ export default function Home() {
 
       {/* District216 Manifesto */}
       <section className="px-4 mb-8">
-        <div className="bg-[#20124D]/80 rounded-2xl p-6 mb-6 border border-[#3210FC]/30">
+        <div className="bg-[#20124D]/80 rounded-2xl p-6 mb-6 border border-[#3210FC]/30 relative group">
+          {isAdmin && ( // Edit button for the whole Manifesto section text
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+              onClick={(e) => handleEditStaticContent(e, "manifesto-section")}
+            >
+              <Edit className="w-3 h-3" />
+            </Button>
+          )}
           <h2 className="text-3xl font-bold text-white text-center mb-6">
             DISTRICT216 MANIFESTO
           </h2>
@@ -412,7 +645,17 @@ export default function Home() {
           
           <div className="space-y-4">
             {manifestoPoints.map((point, index) => (
-              <div key={index} className="border-l-4 border-[#3210FC] pl-4">
+              <div key={index} className="border-l-4 border-[#3210FC] pl-4 relative group">
+                {isAdmin && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="absolute -top-2 right-0 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+                    onClick={(e) => handleEditStaticContent(e, `manifesto-point-${index}`)}
+                  >
+                    <Edit className="w-3 h-3" />
+                  </Button>
+                )}
                 <h3 className="text-white font-bold text-lg mb-1">
                   {index + 1}. {point.title}
                 </h3>
@@ -427,7 +670,17 @@ export default function Home() {
 
       {/* Wellness Concierge */}
       <div className="px-4">
-        <Card className="bg-gradient-to-r from-[#3210FC]/60 to-[#727CFF]/60 backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+        <Card className="bg-gradient-to-r from-[#3210FC]/60 to-[#727CFF]/60 backdrop-blur-sm border-[#3210FC]/50 p-6 text-center relative group">
+          {isAdmin && ( // Edit button for Wellness Concierge text
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-black/50 hover:bg-black/70 text-white h-7 w-7"
+              onClick={(e) => handleEditStaticContent(e, "wellness-concierge-section")}
+            >
+              <Edit className="w-3 h-3" />
+            </Button>
+          )}
           <Sparkles className="w-10 h-10 text-white mx-auto mb-3" />
           <h3 className="text-lg font-bold text-white mb-2">
             Wellness Concierge Service
