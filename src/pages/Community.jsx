@@ -60,22 +60,22 @@ export default function Community() {
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-8 text-center max-w-md">
-          <Shield className="w-16 h-16 text-purple-400 mx-auto mb-4" />
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-8 text-center max-w-md">
+          <Shield className="w-16 h-16 text-[#3210FC] mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-white mb-2">Members Only</h1>
-          <p className="text-purple-300 mb-6">
+          <p className="text-[#727CFF] mb-6">
             Join the private District216 community to participate in members-only discussions, forums, and Q&As.
           </p>
           <div className="space-y-3">
             <button
               onClick={() => base44.auth.redirectToLogin(window.location.pathname)}
-              className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white py-3 rounded-lg font-medium"
+              className="w-full bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white py-3 rounded-lg font-medium transition-all"
             >
               Sign In
             </button>
             <button
               onClick={() => navigate(createPageUrl("Memberships"))}
-              className="w-full border border-purple-700 text-purple-300 hover:bg-purple-900/30 py-3 rounded-lg font-medium"
+              className="w-full border border-[#3210FC] text-[#727CFF] hover:bg-[#3210FC]/10 py-3 rounded-lg font-medium transition-all"
             >
               Become a Member
             </button>
@@ -90,10 +90,10 @@ export default function Community() {
       {/* Header */}
       <div className="px-4 pt-6 pb-4 flex-shrink-0">
         <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">
-          <MessageCircle className="w-7 h-7 text-purple-400" />
+          <MessageCircle className="w-7 h-7 text-[#3210FC]" />
           Community Chat
         </h1>
-        <p className="text-purple-300 text-sm">
+        <p className="text-[#FEFEFE] text-sm">
           Connect with fellow members
         </p>
       </div>
@@ -101,9 +101,13 @@ export default function Community() {
       {/* Channel Selector */}
       <div className="px-4 mb-4 flex-shrink-0 overflow-x-auto">
         <Tabs value={selectedChannel} onValueChange={setSelectedChannel}>
-          <TabsList className="bg-purple-900/30 border border-purple-700/50 w-full justify-start">
+          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 w-full justify-start">
             {channels.map(channel => (
-              <TabsTrigger key={channel.id} value={channel.id} className="text-xs flex items-center gap-1">
+              <TabsTrigger 
+                key={channel.id} 
+                value={channel.id} 
+                className="text-xs flex items-center gap-1 data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+              >
                 <channel.icon className="w-3 h-3" />
                 {channel.name}
               </TabsTrigger>
@@ -121,9 +125,9 @@ export default function Community() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.02 }}
           >
-            <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-3">
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-3">
               <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center flex-shrink-0">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center flex-shrink-0">
                   <span className="text-white text-xs font-bold">
                     {message.user_name?.charAt(0).toUpperCase()}
                   </span>
@@ -131,11 +135,11 @@ export default function Community() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline gap-2 mb-1">
                     <span className="font-semibold text-white text-sm">{message.user_name}</span>
-                    <span className="text-xs text-purple-400">
+                    <span className="text-xs text-[#727CFF]">
                       {format(new Date(message.created_date), "h:mm a")}
                     </span>
                   </div>
-                  <p className="text-sm text-purple-200 break-words">{message.message}</p>
+                  <p className="text-sm text-[#FEFEFE] break-words">{message.message}</p>
                 </div>
               </div>
             </Card>
@@ -144,8 +148,8 @@ export default function Community() {
 
         {messages.length === 0 && !isLoading && (
           <div className="text-center py-20">
-            <MessageCircle className="w-16 h-16 text-purple-400 mx-auto mb-4" />
-            <p className="text-purple-300">No messages yet. Start the conversation!</p>
+            <MessageCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+            <p className="text-[#FEFEFE]">No messages yet. Start the conversation!</p>
           </div>
         )}
       </div>
@@ -158,12 +162,12 @@ export default function Community() {
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-            className="bg-purple-900/30 border-purple-700/50 text-white placeholder:text-purple-400"
+            className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
           />
           <Button
             onClick={handleSendMessage}
             disabled={!newMessage.trim() || sendMessageMutation.isPending}
-            className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700"
+            className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6]"
           >
             <Send className="w-4 h-4" />
           </Button>

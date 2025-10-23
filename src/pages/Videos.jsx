@@ -25,7 +25,6 @@ export default function Videos() {
     initialData: [],
   });
 
-  // Check if user has access (must be logged in for video library)
   const hasAccess = !!user;
 
   const filteredVideos = videos.filter(video => {
@@ -38,22 +37,22 @@ export default function Videos() {
   if (!hasAccess) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 p-8 text-center max-w-md">
-          <Shield className="w-16 h-16 text-purple-400 mx-auto mb-4" />
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-8 text-center max-w-md">
+          <Shield className="w-16 h-16 text-[#3210FC] mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-white mb-2">Members Only</h1>
-          <p className="text-purple-300 mb-6">
+          <p className="text-[#727CFF] mb-6">
             Access to our "Change Your Lens Series" video library is exclusive to District 216 members.
           </p>
           <div className="space-y-3">
             <button
               onClick={() => base44.auth.redirectToLogin(window.location.pathname)}
-              className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white py-3 rounded-lg font-medium"
+              className="w-full bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white py-3 rounded-lg font-medium transition-all"
             >
               Sign In
             </button>
             <button
               onClick={() => navigate(createPageUrl("Memberships"))}
-              className="w-full border border-purple-700 text-purple-300 hover:bg-purple-900/30 py-3 rounded-lg font-medium"
+              className="w-full border border-[#3210FC] text-[#727CFF] hover:bg-[#3210FC]/10 py-3 rounded-lg font-medium transition-all"
             >
               Become a Member
             </button>
@@ -68,10 +67,10 @@ export default function Videos() {
       {/* Header */}
       <div className="px-4 pt-6 pb-4">
         <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">
-          <PlayCircle className="w-7 h-7 text-purple-400" />
+          <PlayCircle className="w-7 h-7 text-[#3210FC]" />
           Change Your Lens Series
         </h1>
-        <p className="text-purple-300 text-sm">
+        <p className="text-[#FEFEFE] text-sm">
           Explore dozens of full length interviews, presentations and discussion panels from both our evenings at The District House and our Marquee Events.
         </p>
       </div>
@@ -79,12 +78,12 @@ export default function Videos() {
       {/* Search */}
       <div className="px-4 mb-4">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-purple-400" />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#727CFF]" />
           <Input
             placeholder="Search videos..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 bg-purple-900/30 border-purple-700/50 text-white placeholder:text-purple-400"
+            className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
           />
         </div>
       </div>
@@ -92,12 +91,12 @@ export default function Videos() {
       {/* Category Filter */}
       <div className="px-4 mb-6 overflow-x-auto">
         <Tabs value={selectedCategory} onValueChange={setSelectedCategory}>
-          <TabsList className="bg-purple-900/30 border border-purple-700/50 w-full justify-start">
-            <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
-            <TabsTrigger value="interview" className="text-xs">Interviews</TabsTrigger>
-            <TabsTrigger value="workshop" className="text-xs">Workshops</TabsTrigger>
-            <TabsTrigger value="panel" className="text-xs">Panels</TabsTrigger>
-            <TabsTrigger value="marquee_event" className="text-xs">Marquee</TabsTrigger>
+          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 w-full justify-start">
+            <TabsTrigger value="all" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">All</TabsTrigger>
+            <TabsTrigger value="interview" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">Interviews</TabsTrigger>
+            <TabsTrigger value="workshop" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">Workshops</TabsTrigger>
+            <TabsTrigger value="panel" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">Panels</TabsTrigger>
+            <TabsTrigger value="marquee_event" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">Marquee</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
@@ -112,12 +111,12 @@ export default function Videos() {
             transition={{ delay: index * 0.05 }}
           >
             <a href={video.video_url} target="_blank" rel="noopener noreferrer">
-              <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 overflow-hidden">
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden hover:border-[#3210FC] transition-all">
                 <div className="relative h-48">
                   {video.thumbnail_url ? (
                     <img src={video.thumbnail_url} alt={video.title} className="w-full h-full object-cover" />
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center">
+                    <div className="w-full h-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
                       <PlayCircle className="w-16 h-16 text-white opacity-70" />
                     </div>
                   )}
@@ -134,9 +133,9 @@ export default function Videos() {
                 </div>
                 <div className="p-3">
                   {video.speaker_name && (
-                    <p className="text-sm text-purple-300 mb-2">{video.speaker_name}</p>
+                    <p className="text-sm text-[#727CFF] mb-2">{video.speaker_name}</p>
                   )}
-                  <p className="text-xs text-purple-400 line-clamp-2">{video.description}</p>
+                  <p className="text-xs text-[#FEFEFE] line-clamp-2">{video.description}</p>
                 </div>
               </Card>
             </a>
@@ -146,8 +145,8 @@ export default function Videos() {
 
       {filteredVideos.length === 0 && !isLoading && (
         <div className="text-center py-20">
-          <PlayCircle className="w-16 h-16 text-purple-400 mx-auto mb-4" />
-          <p className="text-purple-300">No videos found</p>
+          <PlayCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+          <p className="text-[#FEFEFE]">No videos found</p>
         </div>
       )}
     </div>

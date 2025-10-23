@@ -26,7 +26,7 @@ export default function ArticleView() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="text-purple-300">Loading...</div>
+        <div className="text-[#FEFEFE]">Loading...</div>
       </div>
     );
   }
@@ -34,14 +34,14 @@ export default function ArticleView() {
   if (!article) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="text-purple-300">Article not found</div>
+        <div className="text-[#FEFEFE]">Article not found</div>
       </div>
     );
   }
 
   const categoryColors = {
     research: "bg-blue-600",
-    community: "bg-purple-600",
+    community: "bg-[#3210FC]",
     healing: "bg-green-600",
     policy: "bg-orange-600",
     culture: "bg-pink-600",
@@ -49,92 +49,94 @@ export default function ArticleView() {
   };
 
   return (
-    <div className="min-h-screen py-12 px-4">
-      <div className="max-w-4xl mx-auto">
+    <div className="pb-6">
+      <div className="px-4 pt-6">
         <Button
           variant="ghost"
           onClick={() => navigate(createPageUrl("Journal"))}
-          className="text-purple-300 hover:text-white mb-8"
+          className="text-[#727CFF] hover:text-white mb-6 hover:bg-[#3210FC]/10"
         >
           <ArrowLeft className="w-4 h-4 mr-2" />
           Back to Journal
         </Button>
 
         {article.cover_image_url && (
-          <div className="relative h-96 rounded-2xl overflow-hidden mb-8">
+          <div className="relative h-64 md:h-96 rounded-2xl overflow-hidden mb-8">
             <img 
               src={article.cover_image_url}
               alt={article.title}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0A0118] via-transparent to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] via-transparent to-transparent" />
           </div>
         )}
 
-        <div className="mb-6">
-          {article.category && (
-            <Badge className={`${categoryColors[article.category]} text-white border-0 mb-4`}>
-              {article.category}
-            </Badge>
-          )}
-          
-          <h1 className="text-4xl md:text-5xl font-bold text-white mb-6">
-            {article.title}
-          </h1>
-
-          <div className="flex flex-wrap items-center gap-4 text-sm text-purple-400">
-            {article.author_name && (
-              <div className="flex items-center gap-2">
-                <User className="w-4 h-4" />
-                {article.author_name}
-              </div>
+        <div className="max-w-3xl mx-auto">
+          <div className="mb-6">
+            {article.category && (
+              <Badge className={`${categoryColors[article.category]} text-white border-0 mb-4`}>
+                {article.category}
+              </Badge>
             )}
-            {article.published_date && (
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4" />
-                {format(new Date(article.published_date), "MMMM d, yyyy")}
-              </div>
-            )}
-          </div>
-        </div>
+            
+            <h1 className="text-3xl md:text-4xl font-bold text-white mb-6">
+              {article.title}
+            </h1>
 
-        <div className="prose prose-invert prose-purple max-w-none">
-          <ReactMarkdown
-            className="text-purple-200 leading-relaxed"
-            components={{
-              h1: ({children}) => <h1 className="text-3xl font-bold text-white mt-8 mb-4">{children}</h1>,
-              h2: ({children}) => <h2 className="text-2xl font-bold text-white mt-6 mb-3">{children}</h2>,
-              h3: ({children}) => <h3 className="text-xl font-bold text-white mt-4 mb-2">{children}</h3>,
-              p: ({children}) => <p className="text-purple-200 mb-4 leading-relaxed">{children}</p>,
-              a: ({children, ...props}) => (
-                <a {...props} className="text-purple-400 hover:text-purple-300 underline" target="_blank" rel="noopener noreferrer">
-                  {children}
-                </a>
-              ),
-              ul: ({children}) => <ul className="list-disc list-inside mb-4 text-purple-200">{children}</ul>,
-              ol: ({children}) => <ol className="list-decimal list-inside mb-4 text-purple-200">{children}</ol>,
-              blockquote: ({children}) => (
-                <blockquote className="border-l-4 border-purple-600 pl-4 my-4 italic text-purple-300">
-                  {children}
-                </blockquote>
-              ),
-            }}
-          >
-            {article.content}
-          </ReactMarkdown>
-        </div>
-
-        {article.tags && article.tags.length > 0 && (
-          <div className="mt-12 pt-8 border-t border-purple-700/50">
-            <div className="flex flex-wrap gap-2">
-              {article.tags.map(tag => (
-                <Badge key={tag} variant="outline" className="border-purple-600 text-purple-300">
-                  {tag}
-                </Badge>
-              ))}
+            <div className="flex flex-wrap items-center gap-4 text-sm text-[#727CFF]">
+              {article.author_name && (
+                <div className="flex items-center gap-2">
+                  <User className="w-4 h-4" />
+                  {article.author_name}
+                </div>
+              )}
+              {article.published_date && (
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4" />
+                  {format(new Date(article.published_date), "MMMM d, yyyy")}
+                </div>
+              )}
             </div>
           </div>
-        )}
+
+          <div className="prose prose-invert prose-lg max-w-none">
+            <ReactMarkdown
+              className="text-[#FEFEFE] leading-relaxed"
+              components={{
+                h1: ({children}) => <h1 className="text-3xl font-bold text-white mt-8 mb-4">{children}</h1>,
+                h2: ({children}) => <h2 className="text-2xl font-bold text-white mt-6 mb-3">{children}</h2>,
+                h3: ({children}) => <h3 className="text-xl font-bold text-white mt-4 mb-2">{children}</h3>,
+                p: ({children}) => <p className="text-[#FEFEFE] mb-4 leading-relaxed">{children}</p>,
+                a: ({children, ...props}) => (
+                  <a {...props} className="text-[#3210FC] hover:text-[#727CFF] underline" target="_blank" rel="noopener noreferrer">
+                    {children}
+                  </a>
+                ),
+                ul: ({children}) => <ul className="list-disc list-inside mb-4 text-[#FEFEFE] space-y-2">{children}</ul>,
+                ol: ({children}) => <ol className="list-decimal list-inside mb-4 text-[#FEFEFE] space-y-2">{children}</ol>,
+                blockquote: ({children}) => (
+                  <blockquote className="border-l-4 border-[#3210FC] pl-4 my-4 italic text-[#727CFF]">
+                    {children}
+                  </blockquote>
+                ),
+              }}
+            >
+              {article.content}
+            </ReactMarkdown>
+          </div>
+
+          {article.tags && article.tags.length > 0 && (
+            <div className="mt-12 pt-8 border-t border-[#3210FC]/50">
+              <div className="flex flex-wrap gap-2">
+                {article.tags.map(tag => (
+                  <Badge key={tag} variant="outline" className="border-[#3210FC] text-[#727CFF]">
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
