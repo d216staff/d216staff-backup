@@ -9,9 +9,11 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Users, Clock, CheckCircle, X, QrCode } from "lucide-react";
+import { Calendar, MapPin, Users, Clock, CheckCircle, X, QrCode, Edit, Trash2 } from "lucide-react";
 import { format, isPast, isToday } from "date-fns";
 import { toast } from "sonner";
+
+import EventFormModal from "./EventFormModal";
 
 const typeColors = {
   district_house: "from-blue-500 to-cyan-600",
@@ -25,8 +27,9 @@ const typeLabels = {
   online: "Online Event"
 };
 
-export default function EventDetailsModal({ event, user, onClose }) {
+export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
   const queryClient = useQueryClient();
+  const [showEditForm, setShowEditForm] = useState(false);
   
   const { data: rsvps } = useQuery({
     queryKey: ['rsvps', event.id],
@@ -83,12 +86,33 @@ export default function EventDetailsModal({ event, user, onClose }) {
     },
   });
 
+  const deleteEventMutation = useMutation({
+    mutationFn: () => base44.entities.Event.delete(event.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      toast.success('Event deleted');
+      onClose();
+    },
+  });
+
+  if (showEditForm) {
+    return (
+      <EventFormModal
+        event={event}
+        onClose={() => {
+          setShowEditForm(false);
+          onClose();
+        }}
+      />
+    );
+  }
+
   return (
     <Dialog open={true} onOpenChange={onClose}>
       <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-3xl max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100"
+          className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 z-50"
         >
           <X className="h-4 w-4 text-white" />
         </button>
@@ -103,10 +127,33 @@ export default function EventDetailsModal({ event, user, onClose }) {
               />
             )}
             <div className={`absolute inset-0 bg-gradient-to-br ${typeColors[event.event_type]} opacity-60`} />
-            <div className="absolute bottom-4 left-4">
+            <div className="absolute bottom-4 left-4 flex gap-2">
               <Badge className={`bg-gradient-to-r ${typeColors[event.event_type]} text-white border-0`}>
                 {typeLabels[event.event_type]}
               </Badge>
+              {isAdmin && (
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setShowEditForm(true)}
+                  >
+                    <Edit className="w-3 h-3 mr-1" />
+                    Edit
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => {
+                      if (confirm('Delete this event?')) {
+                        deleteEventMutation.mutate();
+                      }
+                    }}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
           <DialogTitle className="text-3xl font-bold text-white">{event.title}</DialogTitle>
@@ -215,6 +262,15 @@ export default function EventDetailsModal({ event, user, onClose }) {
                 </Button>
               )}
             </div>
+          )}
+
+          {!user && !isPast(eventDate) && (
+            <Button 
+              onClick={() => base44.auth.redirectToLogin(window.location.pathname)}
+              className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+            >
+              Sign In to RSVP
+            </Button>
           )}
         </div>
       </DialogContent>

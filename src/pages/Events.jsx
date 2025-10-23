@@ -1,21 +1,24 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import { Calendar, MapPin, Users, Clock } from "lucide-react";
+import { Calendar, MapPin, Plus } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 
 import EventDetailsModal from "../components/events/EventDetailsModal";
+import EventFormModal from "../components/events/EventFormModal";
 
 export default function Events() {
   const [selectedType, setSelectedType] = useState("all");
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [showPast, setShowPast] = useState(false);
-  
-  const queryClient = useQueryClient();
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const navigate = useNavigate();
 
   const { data: events, isLoading } = useQuery({
     queryKey: ['events'],
@@ -28,6 +31,8 @@ export default function Events() {
     queryFn: () => base44.auth.me().catch(() => null),
   });
 
+  const isAdmin = user?.role === 'admin';
+
   const filteredEvents = selectedType === "all" 
     ? events 
     : events.filter(event => event.event_type === selectedType);
@@ -39,13 +44,27 @@ export default function Events() {
     <div className="pb-6">
       {/* Header */}
       <div className="px-4 pt-6 pb-4">
-        <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">
-          <Calendar className="w-7 h-7 text-[#3210FC]" />
-          Events Calendar
-        </h1>
-        <p className="text-[#FEFEFE] text-sm">
-          Stay up to date on each of our evenings at The District House and our Marquee Events. See who is RSVPed, chat with them ahead of the event, and then meet them in person.
-        </p>
+        <div className="flex justify-between items-start">
+          <div>
+            <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">
+              <Calendar className="w-7 h-7 text-[#3210FC]" />
+              Events Calendar
+            </h1>
+            <p className="text-[#FEFEFE] text-sm">
+              Stay up to date on each of our evenings at The District House and our Marquee Events.
+            </p>
+          </div>
+          {isAdmin && (
+            <Button
+              onClick={() => setShowCreateForm(true)}
+              className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              size="sm"
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Create
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Filter Tabs */}
@@ -187,6 +206,13 @@ export default function Events() {
           event={selectedEvent}
           user={user}
           onClose={() => setSelectedEvent(null)}
+          isAdmin={isAdmin}
+        />
+      )}
+
+      {showCreateForm && (
+        <EventFormModal
+          onClose={() => setShowCreateForm(false)}
         />
       )}
     </div>

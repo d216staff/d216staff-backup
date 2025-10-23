@@ -7,9 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   User, Calendar, Video, MessageCircle, LogOut, Sparkles, Crown, 
-  Edit, Mail, Shield, ShoppingBag, CreditCard, MapPin, FileText, Download, Settings 
+  Edit, Mail, Shield, ShoppingBag, CreditCard, MapPin, FileText, Download, Settings, Plus, Trash2 
 } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
@@ -21,6 +22,9 @@ export default function Profile() {
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileData, setProfileData] = useState(null);
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [addingAddress, setAddingAddress] = useState(false);
+  const [addingPayment, setAddingPayment] = useState(false);
+  
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -97,6 +101,15 @@ export default function Profile() {
     enabled: !!user,
   });
 
+  const { data: events } = useQuery({
+    queryKey: ['events-for-rsvps'],
+    queryFn: () => base44.entities.Event.list(),
+    initialData: [],
+    enabled: rsvps.length > 0,
+  });
+
+  const myEvents = events.filter(e => rsvps.some(r => r.event_id === e.id));
+
   const updateProfileMutation = useMutation({
     mutationFn: (data) => base44.auth.updateMe(data),
     onSuccess: () => {
@@ -118,6 +131,40 @@ export default function Profile() {
       queryClient.invalidateQueries({ queryKey: ['member-data'] });
       setEditingProfile(false);
       toast.success('Profile updated successfully');
+    },
+  });
+
+  const createAddressMutation = useMutation({
+    mutationFn: (data) => base44.entities.Address.create({ ...data, user_email: user.email }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['addresses'] });
+      setAddingAddress(false);
+      toast.success('Address added');
+    },
+  });
+
+  const deleteAddressMutation = useMutation({
+    mutationFn: (id) => base44.entities.Address.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['addresses'] });
+      toast.success('Address deleted');
+    },
+  });
+
+  const createPaymentMutation = useMutation({
+    mutationFn: (data) => base44.entities.PaymentMethod.create({ ...data, user_email: user.email }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payment-methods'] });
+      setAddingPayment(false);
+      toast.success('Payment method added');
+    },
+  });
+
+  const deletePaymentMutation = useMutation({
+    mutationFn: (id) => base44.entities.PaymentMethod.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payment-methods'] });
+      toast.success('Payment method deleted');
     },
   });
 
@@ -170,6 +217,9 @@ export default function Profile() {
     { id: "dashboard", label: "Dashboard", icon: User },
     { id: "subscriptions", label: "Subscription", icon: Crown },
     { id: "orders", label: "Orders", icon: ShoppingBag },
+    { id: "downloads", label: "Downloads", icon: Download },
+    { id: "addresses", label: "Addresses", icon: MapPin },
+    { id: "payments", label: "Payments", icon: CreditCard },
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
@@ -238,7 +288,7 @@ export default function Profile() {
             <div className="grid grid-cols-3 gap-3">
               <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4 text-center">
                 <Calendar className="w-5 h-5 text-[#3210FC] mx-auto mb-2" />
-                <div className="text-xl font-bold text-white">{rsvps.length}</div>
+                <div className="text-xl font-bold text-white">{myEvents.length}</div>
                 <div className="text-xs text-[#727CFF]">Events</div>
               </Card>
               <Card className="bg-gradient-to-br from-blue-900/40 to-transparent backdrop-blur-sm border-blue-700/50 p-4 text-center">
@@ -252,6 +302,21 @@ export default function Profile() {
                 <div className="text-xs text-pink-300">Messages</div>
               </Card>
             </div>
+
+            {/* My Events */}
+            {myEvents.length > 0 && (
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+                <h2 className="text-lg font-bold text-white mb-3">My Upcoming Events</h2>
+                <div className="space-y-2">
+                  {myEvents.slice(0, 3).map((event) => (
+                    <div key={event.id} className="text-sm p-2 bg-[#3210FC]/10 rounded">
+                      <p className="text-white font-medium">{event.title}</p>
+                      <p className="text-[#727CFF]">{format(new Date(event.date), "MMM d, yyyy • h:mm a")}</p>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
 
             {/* Account Details */}
             <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
@@ -396,77 +461,120 @@ export default function Profile() {
           </div>
         )}
 
+        {/* Downloads Tab */}
+        {activeTab === "downloads" && (
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+            <Download className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
+            <p className="text-[#FEFEFE]">No downloads available</p>
+          </Card>
+        )}
+
+        {/* Addresses Tab */}
+        {activeTab === "addresses" && (
+          <div className="space-y-4">
+            <Button 
+              onClick={() => setAddingAddress(true)}
+              className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Address
+            </Button>
+            
+            {addresses.length > 0 ? (
+              addresses.map((addr) => (
+                <Card key={addr.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <p className="text-white font-medium capitalize">{addr.type} Address</p>
+                      <p className="text-[#727CFF] text-sm">{addr.street_address}</p>
+                      <p className="text-[#727CFF] text-sm">{addr.city}, {addr.state} {addr.zip_code}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => deleteAddressMutation.mutate(addr.id)}
+                      className="text-red-400 hover:text-red-300"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  {addr.is_default && <Badge className="bg-[#3210FC]">Default</Badge>}
+                </Card>
+              ))
+            ) : (
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+                <MapPin className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
+                <p className="text-[#FEFEFE]">No addresses saved</p>
+              </Card>
+            )}
+          </div>
+        )}
+
+        {/* Payments Tab */}
+        {activeTab === "payments" && (
+          <div className="space-y-4">
+            <Button 
+              onClick={() => setAddingPayment(true)}
+              className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Payment Method
+            </Button>
+            
+            {paymentMethods.length > 0 ? (
+              paymentMethods.map((pm) => (
+                <Card key={pm.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <p className="text-white font-medium capitalize">{pm.brand} {pm.type}</p>
+                      <p className="text-[#727CFF] text-sm">•••• {pm.last_four}</p>
+                      {pm.expiry_month && pm.expiry_year && (
+                        <p className="text-[#727CFF] text-xs">Expires {pm.expiry_month}/{pm.expiry_year}</p>
+                      )}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => deletePaymentMutation.mutate(pm.id)}
+                      className="text-red-400 hover:text-red-300"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  {pm.is_default && <Badge className="bg-[#3210FC]">Default</Badge>}
+                </Card>
+              ))
+            ) : (
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+                <CreditCard className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
+                <p className="text-[#FEFEFE]">No payment methods saved</p>
+              </Card>
+            )}
+          </div>
+        )}
+
         {/* Settings Tab */}
         {activeTab === "settings" && (
           <div className="space-y-4">
-            {/* Addresses */}
             <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
-              <div className="flex justify-between items-center mb-3">
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <MapPin className="w-5 h-5" />
-                  Addresses
-                </h3>
-                <Button size="sm" variant="outline" className="border-[#3210FC]/50 text-[#727CFF]">Add</Button>
-              </div>
-              {addresses.length > 0 ? (
-                <div className="space-y-2">
-                  {addresses.map((addr) => (
-                    <div key={addr.id} className="text-sm p-2 bg-[#3210FC]/10 rounded">
-                      <p className="text-white font-medium capitalize">{addr.type} Address</p>
-                      <p className="text-[#727CFF]">{addr.street_address}</p>
-                      <p className="text-[#727CFF]">{addr.city}, {addr.state} {addr.zip_code}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[#727CFF] text-sm">No addresses saved</p>
-              )}
+              <h3 className="text-lg font-bold text-white mb-4">Account Settings</h3>
+              <Button 
+                variant="outline" 
+                className="w-full border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10 mb-3"
+                onClick={handleEditProfile}
+              >
+                <Edit className="w-4 h-4 mr-2" />
+                Edit Profile
+              </Button>
+              <Button 
+                variant="outline" 
+                className="w-full border-red-700 text-red-400 hover:bg-red-900/30"
+                onClick={handleLogout}
+              >
+                <LogOut className="w-4 h-4 mr-2" />
+                Sign Out
+              </Button>
             </Card>
-
-            {/* Payment Methods */}
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
-              <div className="flex justify-between items-center mb-3">
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <CreditCard className="w-5 h-5" />
-                  Payment Methods
-                </h3>
-                <Button size="sm" variant="outline" className="border-[#3210FC]/50 text-[#727CFF]">Add</Button>
-              </div>
-              {paymentMethods.length > 0 ? (
-                <div className="space-y-2">
-                  {paymentMethods.map((pm) => (
-                    <div key={pm.id} className="text-sm p-2 bg-[#3210FC]/10 rounded flex justify-between items-center">
-                      <div>
-                        <p className="text-white font-medium capitalize">{pm.brand} {pm.type}</p>
-                        <p className="text-[#727CFF]">•••• {pm.last_four}</p>
-                      </div>
-                      {pm.is_default && <Badge className="bg-[#3210FC]">Default</Badge>}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[#727CFF] text-sm">No payment methods saved</p>
-              )}
-            </Card>
-
-            {/* Downloads */}
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <Download className="w-5 h-5 text-white" />
-                <h3 className="text-lg font-bold text-white">Downloads</h3>
-              </div>
-              <p className="text-[#727CFF] text-sm">No downloads available</p>
-            </Card>
-
-            {/* Logout */}
-            <Button 
-              variant="outline" 
-              className="w-full border-red-700 text-red-400 hover:bg-red-900/30"
-              onClick={handleLogout}
-            >
-              <LogOut className="w-4 h-4 mr-2" />
-              Sign Out
-            </Button>
           </div>
         )}
       </div>
@@ -513,6 +621,92 @@ export default function Profile() {
                 Save Changes
               </Button>
             </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Add Address Dialog */}
+      {addingAddress && (
+        <Dialog open={addingAddress} onOpenChange={setAddingAddress}>
+          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+            <DialogHeader>
+              <DialogTitle className="text-white">Add Address</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.target);
+              createAddressMutation.mutate({
+                type: formData.get('type'),
+                street_address: formData.get('street_address'),
+                city: formData.get('city'),
+                state: formData.get('state'),
+                zip_code: formData.get('zip_code'),
+                country: formData.get('country') || 'USA',
+                is_default: false
+              });
+            }} className="space-y-4">
+              <Select name="type" required>
+                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectValue placeholder="Address Type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="billing">Billing</SelectItem>
+                  <SelectItem value="shipping">Shipping</SelectItem>
+                </SelectContent>
+              </Select>
+              <Input name="street_address" placeholder="Street Address" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+              <Input name="city" placeholder="City" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+              <div className="grid grid-cols-2 gap-4">
+                <Input name="state" placeholder="State" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+                <Input name="zip_code" placeholder="ZIP" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+              </div>
+              <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
+                Add Address
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Add Payment Dialog */}
+      {addingPayment && (
+        <Dialog open={addingPayment} onOpenChange={setAddingPayment}>
+          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+            <DialogHeader>
+              <DialogTitle className="text-white">Add Payment Method</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.target);
+              createPaymentMutation.mutate({
+                type: formData.get('type'),
+                brand: formData.get('brand'),
+                last_four: formData.get('last_four'),
+                expiry_month: formData.get('expiry_month'),
+                expiry_year: formData.get('expiry_year'),
+                is_default: false
+              });
+            }} className="space-y-4">
+              <Select name="type" required>
+                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectValue placeholder="Payment Type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="card">Credit/Debit Card</SelectItem>
+                  <SelectItem value="bank_account">Bank Account</SelectItem>
+                  <SelectItem value="paypal">PayPal</SelectItem>
+                </SelectContent>
+              </Select>
+              <Input name="brand" placeholder="Brand (e.g., Visa, Mastercard)" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+              <Input name="last_four" placeholder="Last 4 Digits" maxLength={4} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+              <div className="grid grid-cols-2 gap-4">
+                <Input name="expiry_month" placeholder="MM" maxLength={2} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
+                <Input name="expiry_year" placeholder="YYYY" maxLength={4} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
+              </div>
+              <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
+                Add Payment Method
+              </Button>
+            </form>
           </DialogContent>
         </Dialog>
       )}
