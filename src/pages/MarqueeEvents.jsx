@@ -5,7 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, ArrowRight } from "lucide-react";
+import { Instagram, Facebook, Twitter, Youtube, Linkedin, Music } from "lucide-react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
 
@@ -30,29 +30,41 @@ export default function MarqueeEvents() {
     return acc;
   }, {});
 
+  const years = Object.keys(pastEventsByYear).sort().reverse();
+
   return (
     <div className="min-h-screen">
+      {/* Top Announcement Banner */}
+      {upcomingEvents[0] && (
+        <div className="bg-[#4a5dff] text-white text-center py-3 px-4">
+          <p className="text-sm md:text-base font-medium">
+            {upcomingEvents[0].title.toUpperCase()} · {format(new Date(upcomingEvents[0].date), "MMMM d, yyyy").toUpperCase()}
+          </p>
+        </div>
+      )}
+
       {/* Hero Section */}
-      <div className="relative h-[60vh] overflow-hidden">
+      <div className="relative h-[70vh] overflow-hidden">
         <img 
           src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/8684a1058_District216_Header_MailChimp.png"
           alt="Marquee Events"
           className="absolute inset-0 w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#20124D]/40 via-[#20124D]/60 to-[#20124D]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/50 to-[#20124D]" />
         <div className="absolute inset-0 flex items-center justify-center text-center px-4">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8 }}
+            className="max-w-5xl"
           >
-            <div className="text-[#727CFF] text-2xl font-light mb-4 tracking-[0.3em]">
+            <div className="text-[#a8b3ff] text-xl md:text-2xl font-light mb-6 tracking-[0.2em]">
               D216
             </div>
-            <h1 className="text-5xl md:text-7xl font-bold text-white mb-6 tracking-tight">
+            <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold text-white mb-8 tracking-tight">
               MARQUEE EVENTS
             </h1>
-            <p className="text-white text-lg md:text-xl max-w-4xl mx-auto font-light">
+            <p className="text-white text-base md:text-xl max-w-4xl mx-auto font-light leading-relaxed">
               Fireside Chat · Discussion Panel · Art · Projections · Live Music<br/>
               Dinner · Elixirs · Networking · Immersive Experiences · Community
             </p>
@@ -62,15 +74,14 @@ export default function MarqueeEvents() {
 
       {/* Upcoming 2026 Events */}
       {upcomingEvents.length > 0 && (
-        <section className="py-16 px-4 bg-[#20124D]">
-          <div className="max-w-6xl mx-auto">
+        <section className="py-20 px-4 bg-[#20124D]">
+          <div className="max-w-6xl mx-auto text-center">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-center mb-12"
             >
-              <h2 className="text-4xl md:text-5xl font-bold text-white mb-8">
-                Upcoming {new Date().getFullYear() + 1} Marquee Events
+              <h2 className="text-4xl md:text-5xl lg:text-6xl font-light text-white mb-16">
+                Upcoming {new Date(upcomingEvents[0].date).getFullYear()} Marquee Events
               </h2>
               
               {upcomingEvents.map((event, index) => (
@@ -79,26 +90,25 @@ export default function MarqueeEvents() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.2 }}
-                  className="mb-8"
+                  className="mb-12"
                 >
-                  <h3 className="text-3xl md:text-4xl font-bold text-white mb-2">
+                  <h3 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-3">
                     {event.title.toUpperCase()}
                   </h3>
-                  <p className="text-2xl text-[#727CFF] mb-6">
+                  <p className="text-2xl md:text-3xl text-[#a8b3ff] font-light">
                     ({format(new Date(event.date), "MMMM d, yyyy").toUpperCase()})
                   </p>
                 </motion.div>
               ))}
 
-              <div className="flex flex-col sm:flex-row gap-4 justify-center mt-12">
+              <div className="flex flex-col sm:flex-row gap-6 justify-center mt-16">
                 <Link to={createPageUrl("Memberships")}>
-                  <Button className="bg-[#727CFF] hover:bg-[#5a6ce6] text-white px-12 py-6 text-lg">
+                  <Button className="bg-[#6b7aff] hover:bg-[#5a6ce6] text-white px-12 py-6 text-lg rounded-md font-medium">
                     Become A Member
                   </Button>
                 </Link>
                 <Button 
-                  variant="outline" 
-                  className="border-[#727CFF] text-[#727CFF] hover:bg-[#727CFF]/10 px-12 py-6 text-lg"
+                  className="bg-[#6b7aff] hover:bg-[#5a6ce6] text-white px-12 py-6 text-lg rounded-md font-medium"
                 >
                   Become A Sponsor
                 </Button>
@@ -108,93 +118,37 @@ export default function MarqueeEvents() {
         </section>
       )}
 
-      {/* Past Events by Year */}
-      {Object.keys(pastEventsByYear).sort().reverse().map((year) => (
-        <section key={year} className="py-16 px-4" style={{
-          background: parseInt(year) % 2 === 0 ? '#20124D' : 'linear-gradient(180deg, #4a5dff 0%, #727CFF 100%)'
-        }}>
-          <div className="max-w-7xl mx-auto">
-            <h2 className="text-4xl md:text-5xl font-bold text-center text-white mb-12">
-              {year} MARQUEE EVENTS
-            </h2>
-            
-            <div className="grid md:grid-cols-3 gap-8">
-              {pastEventsByYear[year].map((event, index) => (
-                <motion.div
-                  key={event.id}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: index * 0.1 }}
-                >
-                  <Link to={`${createPageUrl("Events")}?event=${event.id}`}>
-                    <Card className="bg-white/10 backdrop-blur-sm border-white/20 overflow-hidden hover:scale-105 transition-transform">
-                      {event.image_url ? (
-                        <div className="relative h-64 overflow-hidden">
-                          <img 
-                            src={event.image_url}
-                            alt={event.title}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      ) : (
-                        <div className="relative h-64 bg-gradient-to-br from-purple-600 to-pink-600 flex items-center justify-center">
-                          <div className="text-center px-4">
-                            <Calendar className="w-16 h-16 text-white mx-auto mb-4" />
-                            <p className="text-white text-sm font-bold">
-                              {format(new Date(event.date), "MMMM d, yyyy").toUpperCase()}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                      <div className="p-6 text-center">
-                        <div className="text-sm text-[#727CFF] mb-2 font-semibold uppercase tracking-wider">
-                          Past Event
-                        </div>
-                      </div>
-                    </Card>
-                  </Link>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-      ))}
-
-      {/* Past Marquee Event Recaps */}
+      {/* Past Event Recaps Grid */}
       {pastEvents.length > 0 && (
-        <section className="py-16 px-4 bg-[#20124D]">
+        <section className="py-20 px-4 bg-white">
           <div className="max-w-7xl mx-auto">
-            <h2 className="text-4xl md:text-5xl font-bold text-center text-[#727CFF] mb-12">
-              PAST MARQUEE EVENTS
-            </h2>
-            
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {pastEvents.slice(0, 8).map((event, index) => (
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              {pastEvents.slice(0, 4).map((event, index) => (
                 <motion.div
                   key={event.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
+                  transition={{ delay: index * 0.1 }}
                 >
                   <Link to={`${createPageUrl("Events")}?event=${event.id}`}>
-                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden hover:border-[#3210FC] transition-all">
+                    <div className="group cursor-pointer">
                       {event.image_url && (
-                        <div className="relative h-48 overflow-hidden">
+                        <div className="relative h-48 overflow-hidden rounded-lg mb-4">
                           <img 
                             src={event.image_url}
                             alt={event.title}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                         </div>
                       )}
-                      <div className="p-4">
-                        <h3 className="text-white font-semibold text-sm mb-2 line-clamp-2">{event.title}</h3>
-                        <p className="text-[#727CFF] text-xs mb-1">Marquee Events</p>
-                        <p className="text-[#727CFF] text-xs">
-                          {format(new Date(event.date), "MMM d, yyyy")}
-                        </p>
-                      </div>
-                    </Card>
+                      <h3 className="text-[#6b7aff] font-medium text-base mb-2 group-hover:underline">
+                        {event.title}
+                      </h3>
+                      <p className="text-[#6b7aff] text-sm">Marquee Events</p>
+                      <p className="text-[#6b7aff] text-sm">
+                        {format(new Date(event.date), "MMM d, yyyy")}
+                      </p>
+                    </div>
                   </Link>
                 </motion.div>
               ))}
@@ -203,22 +157,198 @@ export default function MarqueeEvents() {
         </section>
       )}
 
-      {/* Newsletter Section */}
-      <section className="py-20 px-4 bg-gradient-to-b from-[#20124D] to-[#1a0f3d]">
-        <div className="max-w-3xl mx-auto text-center">
-          <h2 className="text-4xl md:text-5xl font-bold text-white mb-4">
+      {/* Newsletter Section (Dark Purple) */}
+      <section className="py-20 px-4 bg-[#2b1e5c]">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col lg:flex-row justify-between items-start gap-12">
+            {/* Newsletter */}
+            <div className="flex-1">
+              <h2 className="text-4xl md:text-5xl font-light text-white mb-4">
+                D216 NEWSLETTER
+              </h2>
+              <p className="text-lg text-white/90 mb-8">
+                Weekly events, updates, recaps & offers.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <input
+                  type="email"
+                  placeholder="Email Address"
+                  className="flex-1 px-6 py-3 rounded-md bg-white text-gray-900 placeholder-gray-500"
+                />
+                <Button className="bg-[#6b7aff] hover:bg-[#5a6ce6] text-white px-8 py-3 rounded-md">
+                  Subscribe
+                </Button>
+              </div>
+            </div>
+
+            {/* Contact Info */}
+            <div className="text-white">
+              <h3 className="text-3xl font-light mb-6">District216</h3>
+              <p className="text-white/80 mb-2">216 E. Gutierrez Street</p>
+              <p className="text-white/80 mb-4">Santa Barbara, CA 93101</p>
+              <p className="text-white/80 mb-8">(805) 360-5210</p>
+              
+              <div className="flex gap-3">
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Instagram className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Facebook className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Twitter className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Youtube className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Linkedin className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+                <a href="#" className="w-8 h-8 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+                  <Music className="w-4 h-4 text-[#2b1e5c]" />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer Links */}
+          <div className="mt-12 pt-8 border-t border-white/20">
+            <div className="flex flex-wrap justify-center gap-4 text-sm text-white/70 mb-4">
+              <Link to={createPageUrl("About")} className="hover:text-white">D216 Manifesto</Link>
+              <span>·</span>
+              <a href="#" className="hover:text-white">Community Guidelines</a>
+              <span>·</span>
+              <a href="#" className="hover:text-white">TDH FAQs</a>
+              <span>·</span>
+              <a href="#" className="hover:text-white">Speaker Submissions</a>
+              <span>·</span>
+              <a href="#" className="hover:text-white">Sponsor Submissions</a>
+              <span>·</span>
+              <a href="#" className="hover:text-white">Contact</a>
+            </div>
+            <p className="text-center text-white/60 text-sm italic mb-2">
+              "The trick was to surrender to the flow"
+            </p>
+            <p className="text-center text-white/60 text-xs">
+              All Rights Reserved · © 2025 District216 · Website by <a href="#" className="text-[#6b7aff] hover:underline">Ourrecom</a>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Past Marquee Events by Year (Light Purple Background) */}
+      {years.map((year, yearIndex) => (
+        <section 
+          key={year} 
+          className="py-20 px-4"
+          style={{
+            background: yearIndex % 2 === 0 ? 'linear-gradient(180deg, #a8b3ff 0%, #c5ceff 100%)' : '#20124D'
+          }}
+        >
+          <div className="max-w-7xl mx-auto">
+            <h2 className={`text-4xl md:text-5xl lg:text-6xl font-light text-center mb-16 ${yearIndex % 2 === 0 ? 'text-[#4a5dff]' : 'text-white'}`}>
+              {year} MARQUEE EVENTS
+            </h2>
+            
+            <div className="grid md:grid-cols-3 gap-12">
+              {pastEventsByYear[year].slice(0, 3).map((event, index) => (
+                <motion.div
+                  key={event.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                  className="text-center"
+                >
+                  <Link to={`${createPageUrl("Events")}?event=${event.id}`}>
+                    <div className="group cursor-pointer">
+                      {event.image_url ? (
+                        <div className="relative h-80 overflow-hidden rounded-lg mb-6 shadow-xl">
+                          <img 
+                            src={event.image_url}
+                            alt={event.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        </div>
+                      ) : (
+                        <div className="relative h-80 bg-gradient-to-br from-purple-600 to-pink-600 rounded-lg mb-6 shadow-xl flex items-center justify-center">
+                          <div className="text-white text-center">
+                            <p className="text-lg font-bold">
+                              {format(new Date(event.date), "MMMM d, yyyy").toUpperCase()}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                      <p className={`text-xl font-medium uppercase tracking-wider ${yearIndex % 2 === 0 ? 'text-[#6b7aff]' : 'text-white'}`}>
+                        PAST EVENT
+                      </p>
+                    </div>
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+      ))}
+
+      {/* Additional Past Marquee Events Section */}
+      {pastEvents.length > 4 && (
+        <section className="py-20 px-4 bg-white">
+          <div className="max-w-7xl mx-auto">
+            <h2 className="text-4xl md:text-5xl font-light text-center text-[#6b7aff] mb-16">
+              PAST MARQUEE EVENTS
+            </h2>
+            
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {pastEvents.slice(4, 12).map((event, index) => (
+                <motion.div
+                  key={event.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.05 }}
+                >
+                  <Link to={`${createPageUrl("Events")}?event=${event.id}`}>
+                    <div className="group cursor-pointer">
+                      {event.image_url && (
+                        <div className="relative h-48 overflow-hidden rounded-lg mb-4">
+                          <img 
+                            src={event.image_url}
+                            alt={event.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        </div>
+                      )}
+                      <h3 className="text-[#6b7aff] font-medium text-sm mb-2 group-hover:underline line-clamp-2">
+                        {event.title}
+                      </h3>
+                      <p className="text-[#6b7aff] text-xs">Marquee Events</p>
+                      <p className="text-[#6b7aff] text-xs">
+                        {format(new Date(event.date), "MMM d, yyyy")}
+                      </p>
+                    </div>
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Final Newsletter Section */}
+      <section className="py-20 px-4 bg-[#2b1e5c]">
+        <div className="max-w-4xl mx-auto text-center">
+          <h2 className="text-4xl md:text-5xl font-light text-white mb-6">
             D216 NEWSLETTER
           </h2>
-          <p className="text-xl text-[#FEFEFE] mb-8">
+          <p className="text-xl text-white/90 mb-10">
             Weekly events, updates, recaps & offers.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 max-w-2xl mx-auto">
             <input
               type="email"
               placeholder="Email Address"
-              className="flex-1 px-6 py-4 rounded-lg bg-white text-gray-900 placeholder-gray-500 text-lg"
+              className="flex-1 px-6 py-4 rounded-md bg-white text-gray-900 placeholder-gray-500 text-lg"
             />
-            <Button className="bg-[#727CFF] hover:bg-[#5a6ce6] text-white px-12 py-4 text-lg">
+            <Button className="bg-[#6b7aff] hover:bg-[#5a6ce6] text-white px-12 py-4 text-lg rounded-md">
               Subscribe
             </Button>
           </div>
