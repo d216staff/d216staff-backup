@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -277,46 +278,68 @@ export default function Journal() {
       </div>
 
       {/* Articles Grid */}
-      <div className="px-4 space-y-4">
-        {filteredArticles.map((article, index) => (
-          <motion.div
-            key={article.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-          >
-            <Card className="overflow-hidden border-[#3210FC]/50 bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm hover:border-[#3210FC] transition-all">
-              {article.cover_image_url && (
-                <div className="relative h-48 overflow-hidden">
-                  <img 
-                    src={article.cover_image_url}
-                    alt={article.title}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
-                </div>
-              )}
-              
-              <div className="p-4">
-                <div className="flex justify-between items-start mb-3">
-                  <div className="flex-1">
+      <div className="px-4">
+        <div className="grid md:grid-cols-4 gap-6">
+          {filteredArticles.map((article, index) => (
+            <motion.div
+              key={article.id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.05 }}
+            >
+              <Card className="overflow-hidden border-[#3210FC]/50 bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm hover:border-[#3210FC] transition-all h-full relative group">
+                {isAdmin && (
+                  <div className="absolute top-2 right-2 z-10 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setEditingArticle(article);
+                        setShowForm(true);
+                      }}
+                      className="text-[#3210FC] hover:bg-[#3210FC]/10 bg-white/90 h-8 w-8 p-0"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        if (confirm('Delete this article?')) {
+                          deleteArticleMutation.mutate(article.id);
+                        }
+                      }}
+                      className="text-red-400 hover:bg-red-500/10 bg-white/90 h-8 w-8 p-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                )}
+
+                <Link to={createPageUrl(`ArticleView?id=${article.id}`)}>
+                  {article.cover_image_url && (
+                    <div className="relative h-48 overflow-hidden">
+                      <img 
+                        src={article.cover_image_url}
+                        alt={article.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
+                    </div>
+                  )}
+                  
+                  <div className="p-4">
                     {article.category && (
-                      <Badge className={`${categoryColors[article.category]} text-white border-0 mb-3`}>
+                      <Badge className={`${categoryColors[article.category]} text-white border-0 mb-3 text-xs`}>
                         {article.category}
                       </Badge>
                     )}
                     
-                    <Link to={createPageUrl(`ArticleView?id=${article.id}`)}>
-                      <h3 className="text-xl font-bold text-white mb-3 line-clamp-2 hover:text-[#3210FC] transition-colors">
-                        {article.title}
-                      </h3>
-                    </Link>
+                    <h3 className="text-lg font-bold text-white mb-2 line-clamp-2 hover:text-[#3210FC] transition-colors">
+                      {article.title}
+                    </h3>
                     
-                    <p className="text-[#FEFEFE] text-sm mb-4 line-clamp-3">
-                      {article.excerpt}
-                    </p>
-                    
-                    <div className="flex items-center gap-4 text-xs text-[#727CFF]">
+                    <div className="flex items-center gap-3 text-xs text-[#727CFF] mb-2">
                       {article.author_name && (
                         <div className="flex items-center gap-1">
                           <User className="w-3 h-3" />
@@ -331,39 +354,11 @@ export default function Journal() {
                       )}
                     </div>
                   </div>
-
-                  {isAdmin && (
-                    <div className="flex gap-2 ml-4">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setEditingArticle(article);
-                          setShowForm(true);
-                        }}
-                        className="text-[#3210FC] hover:bg-[#3210FC]/10"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          if (confirm('Delete this article?')) {
-                            deleteArticleMutation.mutate(article.id);
-                          }
-                        }}
-                        className="text-red-400 hover:bg-red-500/10"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </Card>
-          </motion.div>
-        ))}
+                </Link>
+              </Card>
+            </motion.div>
+          ))}
+        </div>
       </div>
 
       {filteredArticles.length === 0 && !isLoading && (
