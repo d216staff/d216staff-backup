@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { 
   User, Calendar, Video, MessageCircle, LogOut, Sparkles, Crown, 
@@ -167,6 +166,13 @@ export default function Profile() {
 
   const tier = subscription?.membership_tier ? membershipTiers[subscription.membership_tier] : null;
 
+  const tabs = [
+    { id: "dashboard", label: "Dashboard", icon: User },
+    { id: "subscriptions", label: "Subscription", icon: Crown },
+    { id: "orders", label: "Orders", icon: ShoppingBag },
+    { id: "settings", label: "Settings", icon: Settings },
+  ];
+
   return (
     <div className="pb-6">
       {/* Profile Header */}
@@ -203,30 +209,31 @@ export default function Profile() {
         </motion.div>
       </div>
 
-      {/* Profile Tabs */}
-      <div className="px-4">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid grid-cols-4 w-full bg-[#3210FC]/20 border border-[#3210FC]/50 mb-6">
-            <TabsTrigger value="dashboard" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">
-              <User className="w-4 h-4 mr-1" />
-              Dashboard
-            </TabsTrigger>
-            <TabsTrigger value="subscriptions" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">
-              <Crown className="w-4 h-4 mr-1" />
-              Subscription
-            </TabsTrigger>
-            <TabsTrigger value="orders" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">
-              <ShoppingBag className="w-4 h-4 mr-1" />
-              Orders
-            </TabsTrigger>
-            <TabsTrigger value="settings" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">
-              <Settings className="w-4 h-4 mr-1" />
-              Settings
-            </TabsTrigger>
-          </TabsList>
+      {/* Tab Navigation */}
+      <div className="px-4 mb-6">
+        <div className="flex overflow-x-auto gap-2 pb-2">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg whitespace-nowrap transition-all ${
+                activeTab === tab.id
+                  ? 'bg-[#3210FC] text-white'
+                  : 'bg-[#3210FC]/20 text-[#727CFF] hover:bg-[#3210FC]/30'
+              }`}
+            >
+              <tab.icon className="w-4 h-4" />
+              <span className="text-sm font-medium">{tab.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-          {/* Dashboard Tab */}
-          <TabsContent value="dashboard" className="space-y-6">
+      {/* Tab Content */}
+      <div className="px-4">
+        {/* Dashboard Tab */}
+        {activeTab === "dashboard" && (
+          <div className="space-y-6">
             {/* Stats */}
             <div className="grid grid-cols-3 gap-3">
               <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4 text-center">
@@ -300,10 +307,12 @@ export default function Profile() {
                 </div>
               </Card>
             )}
-          </TabsContent>
+          </div>
+        )}
 
-          {/* Subscriptions Tab */}
-          <TabsContent value="subscriptions" className="space-y-4">
+        {/* Subscriptions Tab */}
+        {activeTab === "subscriptions" && (
+          <div className="space-y-4">
             {subscription ? (
               <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
                 <div className="flex justify-between items-start mb-4">
@@ -354,10 +363,12 @@ export default function Profile() {
                 </Button>
               </Card>
             )}
-          </TabsContent>
+          </div>
+        )}
 
-          {/* Orders Tab */}
-          <TabsContent value="orders" className="space-y-3">
+        {/* Orders Tab */}
+        {activeTab === "orders" && (
+          <div className="space-y-3">
             {orders.length > 0 ? (
               orders.map((order) => (
                 <Card key={order.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
@@ -382,10 +393,12 @@ export default function Profile() {
                 <p className="text-[#FEFEFE]">No orders yet</p>
               </Card>
             )}
-          </TabsContent>
+          </div>
+        )}
 
-          {/* Settings Tab */}
-          <TabsContent value="settings" className="space-y-4">
+        {/* Settings Tab */}
+        {activeTab === "settings" && (
+          <div className="space-y-4">
             {/* Addresses */}
             <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
               <div className="flex justify-between items-center mb-3">
@@ -436,6 +449,15 @@ export default function Profile() {
               )}
             </Card>
 
+            {/* Downloads */}
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Download className="w-5 h-5 text-white" />
+                <h3 className="text-lg font-bold text-white">Downloads</h3>
+              </div>
+              <p className="text-[#727CFF] text-sm">No downloads available</p>
+            </Card>
+
             {/* Logout */}
             <Button 
               variant="outline" 
@@ -445,8 +467,8 @@ export default function Profile() {
               <LogOut className="w-4 h-4 mr-2" />
               Sign Out
             </Button>
-          </TabsContent>
-        </Tabs>
+          </div>
+        )}
       </div>
 
       {/* Edit Profile Dialog */}

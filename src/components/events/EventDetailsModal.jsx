@@ -9,8 +9,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Users, Clock, CheckCircle, X } from "lucide-react";
-import { format } from "date-fns";
+import { Calendar, MapPin, Users, Clock, CheckCircle, X, QrCode } from "lucide-react";
+import { format, isPast, isToday } from "date-fns";
+import { toast } from "sonner";
 
 const typeColors = {
   district_house: "from-blue-500 to-cyan-600",
@@ -33,8 +34,23 @@ export default function EventDetailsModal({ event, user, onClose }) {
     initialData: [],
   });
 
+  const { data: checkIn } = useQuery({
+    queryKey: ['checkin', event.id, user?.email],
+    queryFn: async () => {
+      if (!user) return null;
+      const checkIns = await base44.entities.EventCheckIn.filter({ 
+        event_id: event.id,
+        user_email: user.email 
+      });
+      return checkIns[0];
+    },
+    enabled: !!user,
+  });
+
   const userRsvp = rsvps.find(r => r.user_email === user?.email);
   const attendeeCount = rsvps.filter(r => r.status === 'going').length;
+  const eventDate = new Date(event.date);
+  const canCheckIn = isToday(eventDate) && userRsvp?.status === 'going';
 
   const rsvpMutation = useMutation({
     mutationFn: (status) => {
@@ -51,6 +67,19 @@ export default function EventDetailsModal({ event, user, onClose }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rsvps', event.id] });
       queryClient.invalidateQueries({ queryKey: ['my-rsvps'] });
+      toast.success(userRsvp ? 'RSVP updated!' : 'RSVP confirmed!');
+    },
+  });
+
+  const checkInMutation = useMutation({
+    mutationFn: () => base44.entities.EventCheckIn.create({
+      event_id: event.id,
+      user_email: user.email,
+      check_in_time: new Date().toISOString(),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['checkin', event.id, user?.email] });
+      toast.success('Checked in successfully!');
     },
   });
 
@@ -59,10 +88,9 @@ export default function EventDetailsModal({ event, user, onClose }) {
       <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-3xl max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
+          className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100"
         >
           <X className="h-4 w-4 text-white" />
-          <span className="sr-only">Close</span>
         </button>
         
         <DialogHeader>
@@ -95,8 +123,8 @@ export default function EventDetailsModal({ event, user, onClose }) {
               <div>
                 <div className="text-white font-medium">Date & Time</div>
                 <div className="text-[#727CFF] text-sm">
-                  {format(new Date(event.date), "EEEE, MMMM d, yyyy")}<br/>
-                  {format(new Date(event.date), "h:mm a")}
+                  {format(eventDate, "EEEE, MMMM d, yyyy")}<br/>
+                  {format(eventDate, "h:mm a")}
                 </div>
               </div>
             </div>
@@ -143,20 +171,44 @@ export default function EventDetailsModal({ event, user, onClose }) {
             </div>
           </div>
 
-          {user && new Date(event.date) >= new Date() && (
-            <div className="flex gap-3 pt-4">
+          {user && !isPast(eventDate) && (
+            <div className="space-y-3 pt-4">
               {userRsvp?.status === 'going' ? (
-                <Button 
-                  onClick={() => rsvpMutation.mutate('not_going')}
-                  className="flex-1 bg-green-600 hover:bg-green-700 text-white"
-                >
-                  <CheckCircle className="w-4 h-4 mr-2" />
-                  You're Going!
-                </Button>
+                <>
+                  <Button 
+                    onClick={() => rsvpMutation.mutate('not_going')}
+                    className="w-full bg-green-600 hover:bg-green-700 text-white"
+                    disabled={rsvpMutation.isPending}
+                  >
+                    <CheckCircle className="w-4 h-4 mr-2" />
+                    You're Going!
+                  </Button>
+                  
+                  {canCheckIn && !checkIn && (
+                    <Button
+                      onClick={() => checkInMutation.mutate()}
+                      className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+                      disabled={checkInMutation.isPending}
+                    >
+                      <QrCode className="w-4 h-4 mr-2" />
+                      Check In to Event
+                    </Button>
+                  )}
+
+                  {checkIn && (
+                    <div className="bg-green-600/20 border border-green-600/50 rounded-lg p-4 text-center">
+                      <CheckCircle className="w-8 h-8 text-green-400 mx-auto mb-2" />
+                      <p className="text-white font-medium">Checked In</p>
+                      <p className="text-green-300 text-sm">
+                        {format(new Date(checkIn.check_in_time), "h:mm a")}
+                      </p>
+                    </div>
+                  )}
+                </>
               ) : (
                 <Button 
                   onClick={() => rsvpMutation.mutate('going')}
-                  className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+                  className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
                   disabled={rsvpMutation.isPending}
                 >
                   RSVP to Event

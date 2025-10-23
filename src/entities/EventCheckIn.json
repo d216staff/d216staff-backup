@@ -1,0 +1,27 @@
+{
+  "name": "EventCheckIn",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "description": "Event ID"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "User email who checked in"
+    },
+    "check_in_time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Check-in timestamp"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Check-in notes"
+    }
+  },
+  "required": [
+    "event_id",
+    "user_email"
+  ]
+}
