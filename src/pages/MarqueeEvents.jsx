@@ -1,3 +1,4 @@
+
 import React from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -71,6 +72,59 @@ export default function MarqueeEvents() {
           </motion.div>
         </div>
       </div>
+
+      {/* 2025 Marquee Events Posters Section */}
+      {pastEvents.filter(e => new Date(e.date).getFullYear() === 2025).length > 0 && (
+        <section className="py-20 px-4" style={{
+          background: 'linear-gradient(180deg, #7b8fff 0%, #a8b3ff 100%)'
+        }}>
+          <div className="max-w-7xl mx-auto">
+            <h2 className="text-5xl md:text-6xl font-light text-white text-center mb-16 tracking-wide">
+              2025 MARQUEE EVENTS
+            </h2>
+            
+            <div className="grid md:grid-cols-3 gap-12 max-w-5xl mx-auto">
+              {pastEvents.filter(e => new Date(e.date).getFullYear() === 2025).slice(0, 3).map((event, index) => (
+                <motion.div
+                  key={event.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                  className="text-center"
+                >
+                  <Link to={`${createPageUrl("Events")}?event=${event.id}`}>
+                    <div className="group cursor-pointer">
+                      {event.image_url ? (
+                        <div className="relative h-96 overflow-hidden rounded-xl mb-6 shadow-2xl border-8 border-white">
+                          <img 
+                            src={event.image_url}
+                            alt={event.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        </div>
+                      ) : (
+                        <div className="relative h-96 bg-gradient-to-br from-red-600 to-purple-600 rounded-xl mb-6 shadow-2xl border-8 border-white flex items-center justify-center">
+                          <div className="text-white text-center p-6">
+                            <p className="text-xl font-bold mb-2">
+                              {event.title}
+                            </p>
+                            <p className="text-lg">
+                              {format(new Date(event.date), "MMMM d, yyyy")}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                      <p className="text-2xl font-normal text-white tracking-wider">
+                        PAST EVENT
+                      </p>
+                    </div>
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Upcoming 2026 Events */}
       {upcomingEvents.length > 0 && (
