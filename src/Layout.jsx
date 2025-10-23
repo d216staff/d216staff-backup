@@ -66,6 +66,8 @@ export default function Layout({ children, currentPageName }) {
           background-size: 200% 200%;
           animation: float 20s ease-in-out infinite;
           opacity: 0.4;
+          pointer-events: none;
+          z-index: 0;
         }
         .brand-blue {
           color: #3210FC;
@@ -97,6 +99,22 @@ export default function Layout({ children, currentPageName }) {
           background: linear-gradient(135deg, rgba(50, 16, 252, 0.1) 0%, rgba(114, 124, 255, 0.05) 100%);
           border: 1px solid rgba(50, 16, 252, 0.3);
         }
+        
+        /* Fix clickability */
+        .content-wrapper {
+          position: relative;
+          z-index: 1;
+          pointer-events: auto;
+        }
+        
+        button, a, input, textarea, select {
+          pointer-events: auto !important;
+          cursor: pointer !important;
+        }
+        
+        input, textarea, select {
+          cursor: text !important;
+        }
       `}</style>
 
       {/* Top Header */}
@@ -118,7 +136,8 @@ export default function Layout({ children, currentPageName }) {
             
             <button 
               onClick={() => setMenuOpen(true)}
-              className="text-white p-2 hover:text-[#3210FC] transition-colors"
+              className="text-white p-2 hover:text-[#3210FC] transition-colors z-50"
+              style={{ pointerEvents: 'auto', cursor: 'pointer' }}
             >
               <Menu className="w-6 h-6" />
             </button>
@@ -135,6 +154,7 @@ export default function Layout({ children, currentPageName }) {
             exit={{ x: "100%" }}
             transition={{ type: "tween", duration: 0.3 }}
             className="fixed inset-0 z-[100] bg-[#20124D]"
+            style={{ pointerEvents: 'auto' }}
           >
             <div className="flex flex-col h-full">
               {/* Menu Header */}
@@ -147,7 +167,11 @@ export default function Layout({ children, currentPageName }) {
                   />
                   <span className="text-white text-lg font-bold tracking-wider">DISTRICT216</span>
                 </div>
-                <button onClick={() => setMenuOpen(false)} className="text-white p-2">
+                <button 
+                  onClick={() => setMenuOpen(false)} 
+                  className="text-white p-2"
+                  style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+                >
                   <X className="w-6 h-6" />
                 </button>
               </div>
@@ -160,6 +184,7 @@ export default function Layout({ children, currentPageName }) {
                     to={item.url}
                     onClick={() => setMenuOpen(false)}
                     className="text-white text-2xl font-light hover:text-[#3210FC] transition-colors text-center"
+                    style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                   >
                     {item.title}
                   </Link>
@@ -171,6 +196,7 @@ export default function Layout({ children, currentPageName }) {
                       to={createPageUrl("Admin")}
                       onClick={() => setMenuOpen(false)}
                       className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
+                      style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                     >
                       Admin Dashboard
                     </Link>
@@ -178,6 +204,7 @@ export default function Layout({ children, currentPageName }) {
                       to={createPageUrl("MediaLibrary")}
                       onClick={() => setMenuOpen(false)}
                       className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
+                      style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                     >
                       Media Library
                     </Link>
@@ -188,7 +215,10 @@ export default function Layout({ children, currentPageName }) {
               {/* Become a Member Button */}
               <div className="p-6">
                 <Link to={createPageUrl("Memberships")} onClick={() => setMenuOpen(false)}>
-                  <Button className="w-full btn-primary text-white py-6 text-lg font-semibold">
+                  <Button 
+                    className="w-full btn-primary text-white py-6 text-lg font-semibold"
+                    style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+                  >
                     BECOME A MEMBER
                   </Button>
                 </Link>
@@ -200,7 +230,9 @@ export default function Layout({ children, currentPageName }) {
 
       {/* Main Content */}
       <main className="cosmic-bg min-h-screen">
-        {children}
+        <div className="content-wrapper">
+          {children}
+        </div>
       </main>
 
       {/* Bottom Navigation */}
@@ -213,6 +245,7 @@ export default function Layout({ children, currentPageName }) {
                 key={item.title}
                 to={item.url}
                 className="flex flex-col items-center gap-1 min-w-0 flex-1"
+                style={{ pointerEvents: 'auto', cursor: 'pointer' }}
               >
                 <div className={`transition-all duration-300 ${
                   isActive 
