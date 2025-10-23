@@ -12,7 +12,6 @@ import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import ImageUpload from "../components/shared/ImageUpload";
-import { Input } from "@/components/ui/input"; // Added Input import
 
 export default function MarqueeEvents() {
   const [editingEvent, setEditingEvent] = useState(null);
@@ -45,13 +44,17 @@ export default function MarqueeEvents() {
   });
 
   const upcomingEvents = marqueeEvents.filter(e => new Date(e.date) >= new Date());
-  // Sort past events from newest to oldest for the general grid
-  const pastEvents = marqueeEvents.filter(e => new Date(e.date) < new Date()).sort((a, b) => new Date(b.date) - new Date(a.date));
+  const pastEvents = marqueeEvents.filter(e => new Date(e.date) < new Date());
 
-  // The pastEventsByYear and years logic is removed as the new "Past Marquee Events Grid" covers all past events.
-  // Group past events by year (keeping this only for the 2025 specific section if needed, but it's not used otherwise)
-  const pastEvents2025 = pastEvents.filter(e => new Date(e.date).getFullYear() === 2025);
+  // Group past events by year
+  const pastEventsByYear = pastEvents.reduce((acc, event) => {
+    const year = new Date(event.date).getFullYear();
+    if (!acc[year]) acc[year] = [];
+    acc[year].push(event);
+    return acc;
+  }, {});
 
+  const years = Object.keys(pastEventsByYear).sort().reverse();
 
   const EditEventImageDialog = () => {
     const [imageUrl, setImageUrl] = useState('');
@@ -164,7 +167,7 @@ export default function MarqueeEvents() {
       </div>
 
       {/* 2025 Marquee Events Posters Section */}
-      {pastEvents2025.length > 0 && (
+      {pastEvents.filter(e => new Date(e.date).getFullYear() === 2025).length > 0 && (
         <section className="py-20 px-4" style={{
           background: 'linear-gradient(180deg, #7b8fff 0%, #a8b3ff 100%)'
         }}>
@@ -174,7 +177,7 @@ export default function MarqueeEvents() {
             </h2>
             
             <div className="grid md:grid-cols-3 gap-12 max-w-5xl mx-auto">
-              {pastEvents2025.slice(0, 3).map((event, index) => (
+              {pastEvents.filter(e => new Date(e.date).getFullYear() === 2025).slice(0, 3).map((event, index) => (
                 <motion.div
                   key={event.id}
                   initial={{ opacity: 0, y: 20 }}
@@ -231,7 +234,7 @@ export default function MarqueeEvents() {
         </section>
       )}
 
-      {/* Upcoming Events */}
+      {/* Upcoming 2026 Events */}
       {upcomingEvents.length > 0 && (
         <section className="py-20 px-4 bg-[#20124D]">
           <div className="max-w-6xl mx-auto text-center">
@@ -277,21 +280,27 @@ export default function MarqueeEvents() {
         </section>
       )}
 
-      {/* Past Marquee Events Grid */}
-      {pastEvents.length > 0 && (
-        <section className="py-20 px-4 bg-white">
+      {/* Past Events by Year */}
+      {years.map((year, yearIndex) => (
+        <section key={year} className="py-20 px-4" style={{
+          background: yearIndex % 2 === 0 ? 
+            'linear-gradient(180deg, #7b8fff 0%, #a8b3ff 100%)' : 
+            '#ffffff'
+        }}>
           <div className="max-w-7xl mx-auto">
-            <h2 className="text-5xl md:text-6xl font-light text-center mb-16 tracking-wide" style={{ color: '#7b8fff' }}>
+            <h2 className="text-4xl md:text-5xl font-light text-center mb-16 tracking-wide" style={{
+              color: yearIndex % 2 === 0 ? '#ffffff' : '#7b8fff'
+            }}>
               PAST MARQUEE EVENTS
             </h2>
             
-            <div className="grid md:grid-cols-4 gap-8">
-              {pastEvents.map((event, index) => (
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+              {pastEventsByYear[year].map((event, index) => (
                 <motion.div
                   key={event.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
+                  transition={{ delay: index * 0.1 }}
                 >
                   <div className="group cursor-pointer relative">
                     {isAdmin && (
@@ -311,7 +320,7 @@ export default function MarqueeEvents() {
                     
                     <Link to={`${createPageUrl("Events")}?event=${event.id}`}>
                       {event.image_url ? (
-                        <div className="relative aspect-[4/3] overflow-hidden rounded-lg mb-4 shadow-lg">
+                        <div className="relative aspect-[3/4] overflow-hidden rounded-lg mb-4 shadow-xl">
                           <img 
                             src={event.image_url}
                             alt={event.title}
@@ -319,17 +328,22 @@ export default function MarqueeEvents() {
                           />
                         </div>
                       ) : (
-                        <div className="relative aspect-[4/3] bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg mb-4 shadow-lg flex items-center justify-center p-4">
+                        <div className="relative aspect-[3/4] bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg mb-4 shadow-xl flex items-center justify-center p-4">
                           <div className="text-white text-center">
-                            <p className="font-bold text-sm">{event.title}</p>
+                            <p className="font-bold mb-2">{event.title}</p>
+                            <p className="text-sm">{format(new Date(event.date), "MMM d, yyyy")}</p>
                           </div>
                         </div>
                       )}
-                      <h3 className="font-normal text-base mb-2" style={{ color: '#7b8fff' }}>
+                      <h3 className="font-semibold mb-1" style={{
+                        color: yearIndex % 2 === 0 ? '#ffffff' : '#4a5dff'
+                      }}>
                         {event.title}
                       </h3>
-                      <p className="text-sm" style={{ color: '#a8b3ff' }}>
-                        Marquee Events · {format(new Date(event.date), "MMM d, yyyy")}
+                      <p className="text-sm" style={{
+                        color: yearIndex % 2 === 0 ? '#e0e7ff' : '#7b8fff'
+                      }}>
+                        {format(new Date(event.date), "MMM d, yyyy")}
                       </p>
                     </Link>
                   </div>
@@ -338,53 +352,65 @@ export default function MarqueeEvents() {
             </div>
           </div>
         </section>
-      )}
+      ))}
 
       {/* Newsletter & Footer */}
-      <section className="py-20 px-4" style={{ background: '#2a1b5f' }}>
-        <div className="max-w-6xl mx-auto">
+      <section className="py-20 px-4 bg-[#2a1b5f]">
+        <div className="max-w-4xl mx-auto">
           {/* Newsletter */}
-          <div className="grid md:grid-cols-2 gap-12 mb-16">
-            <div>
-              <h2 className="text-4xl font-light text-white mb-4">
-                D216 NEWSLETTER
-              </h2>
-              <p className="text-[#a8b3ff] text-lg mb-6">
-                Weekly events, updates, recaps & offers.
-              </p>
-              <div className="flex gap-3">
-                <Input
-                  type="email"
-                  placeholder="Email Address"
-                  className="flex-1 bg-white text-gray-900 border-0"
-                />
-                <Button style={{ background: '#6b7aff' }} className="hover:opacity-90 text-white px-8">
-                  Subscribe
-                </Button>
-              </div>
+          <div className="text-center mb-16">
+            <h2 className="text-4xl md:text-5xl font-light text-white mb-4">
+              D216 NEWSLETTER
+            </h2>
+            <p className="text-[#a8b3ff] text-lg mb-8">
+              Weekly events, updates, recaps & offers.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 max-w-xl mx-auto">
+              <input
+                type="email"
+                placeholder="Email Address"
+                className="flex-1 px-6 py-4 rounded-md text-gray-900"
+              />
+              <Button className="bg-[#6b7aff] hover:bg-[#5a6ce6] text-white px-8 py-4 text-lg rounded-md">
+                Subscribe
+              </Button>
             </div>
+          </div>
 
-            <div className="text-right">
-              <h3 className="text-3xl font-light text-white mb-4">District216</h3>
-              <p className="text-[#a8b3ff] mb-1">216 E. Gutierrez Street</p>
-              <p className="text-[#a8b3ff] mb-3">Santa Barbara, CA 93101</p>
-              <a href="tel:8053605210" style={{ color: '#6b7aff' }} className="hover:opacity-80 text-lg">
-                (805) 360-5210
-              </a>
-            </div>
+          {/* District216 Info */}
+          <div className="text-center mb-12">
+            <h3 className="text-3xl font-light text-white mb-4">District216</h3>
+            <p className="text-[#a8b3ff] mb-2">216 E. Gutierrez Street</p>
+            <p className="text-[#a8b3ff] mb-4">Santa Barbara, CA 93101</p>
+            <a href="tel:8053605210" className="text-[#6b7aff] hover:text-[#5a6ce6] text-lg">
+              (805) 360-5210
+            </a>
           </div>
 
           {/* Social Icons */}
           <div className="flex justify-center gap-4 mb-12">
-            {[Instagram, Facebook, Twitter, Youtube, Linkedin, Music].map((Icon, i) => (
-              <a key={i} href="#" className="w-10 h-10 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors group">
-                <Icon className="w-5 h-5 text-[#2a1b5f] group-hover:text-white" />
-              </a>
-            ))}
+            <a href="#" className="w-10 h-10 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+              <Instagram className="w-5 h-5 text-[#2a1b5f]" />
+            </a>
+            <a href="#" className="w-10 h-10 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+              <Facebook className="w-5 h-5 text-[#2a1b5f]" />
+            </a>
+            <a href="#" className="w-10 h-10 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+              <Twitter className="w-5 h-5 text-[#2a1b5f]" />
+            </a>
+            <a href="#" className="w-10 h-10 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+              <Youtube className="w-5 h-5 text-[#2a1b5f]" />
+            </a>
+            <a href="#" className="w-10 h-10 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+              <Linkedin className="w-5 h-5 text-[#2a1b5f]" />
+            </a>
+            <a href="#" className="w-10 h-10 bg-white rounded-full flex items-center justify-center hover:bg-[#6b7aff] transition-colors">
+              <Music className="w-5 h-5 text-[#2a1b5f]" />
+            </a>
           </div>
 
           {/* Footer Links */}
-          <div className="text-center text-sm text-[#a8b3ff] space-x-3 mb-8 flex-wrap justify-center flex">
+          <div className="text-center text-sm text-[#a8b3ff] space-x-4 mb-8">
             <Link to={createPageUrl("About")} className="hover:text-white">D216 Manifesto</Link>
             <span>•</span>
             <a href="#" className="hover:text-white">Community Guidelines</a>
