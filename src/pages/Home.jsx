@@ -13,7 +13,7 @@ import { format } from "date-fns";
 export default function Home() {
   const { data: user } = useQuery({
     queryKey: ['user'],
-    queryFn: () => base44.auth.me(),
+    queryFn: () => base44.auth.me().catch(() => null),
   });
 
   const { data: upcomingEvents } = useQuery({
@@ -39,51 +39,104 @@ export default function Home() {
 
   const membershipTiers = [
     {
-      name: "Online",
+      name: "ONLINE",
+      subtitle: "Member",
       price: "$19.99",
       period: "month",
       yearlyPrice: "$199",
+      description: "Online Community & Curriculum with the added benefit of discount codes to all District216 Events.",
       image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/c34167748_District216_Header_OnlineMember-1-1536x864.jpg"
     },
     {
       name: "TDH",
+      subtitle: "Member",
       price: "$64.99",
       period: "month",
       yearlyPrice: "$649",
+      description: "Select evenings at The District House, 50% off Marquee Events, and access the online community & curriculum.",
       image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/e22c00135_District216_Header_TDHMember-1-300x300.jpg"
     },
     {
-      name: "Marquee",
+      name: "MARQUEE",
+      subtitle: "Member",
       price: "$140",
       period: "month",
       yearlyPrice: "$1,499",
+      description: "All Marquee Events, all evenings The District House, co-create an evening, and access the online curriculum.",
       image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/dacd0a8ec_District216_Header_MarqueeMember-1-300x300.jpg"
     },
     {
-      name: "Business",
+      name: "BUSINESS",
+      subtitle: "Member",
       price: "$299",
       period: "month",
       yearlyPrice: "$2,999",
+      description: "Access to all Marquee Events, evenings at The District House, co-create an evening, bring guests and be promoted!",
       image: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/03d647ed1_District216_Header_BusinessMember-1-300x300.jpg"
     }
   ];
 
   const manifestoPoints = [
-    { title: "PRESENCE", text: "Be here now and fully experience life. Turn off your mind, relax, and float downstream." },
-    { title: "COMMUNITY", text: "Show up fully and join in wholeheartedly, for the sum of us is greater than each of us alone, and we all belong here." },
-    { title: "AWARENESS", text: "Move with curiosity to explore within and without for greater wisdom." },
-    { title: "AUTHENTICITY", text: "Allow identity constructs to melt away so we can each reveal our true self." },
-    { title: "HONOR", text: "Know who and what have come before – cultures, traditions, and lifeways – and carry their wisdom into the future." },
-    { title: "ART & SCIENCE", text: "Unravel the most effective answers at the intersection of intuition and data." },
-    { title: "DISRUPTION", text: "Challenge the status quo to inspire our greater good." },
-    { title: "NATURAL SELECTION", text: "Evolve through constant refinement, looking to nature for answers while recognizing the imperfection of human systems." },
-    { title: "EXPANSION", text: "Escape the feedback loop of our own bubble with diverse perspectives that dissolve preconceptions and usher new ideas, networks, and people into our lives." },
-    { title: "PATIENCE", text: "Pause, as it is the silence between the notes that makes music." },
-    { title: "PLAY", text: "Channel your inner child's lighthearted wonder, curiosity, and thirst for fun to create elevated experiences and solutions." },
-    { title: "ONENESS", text: "Look to the stars to honor our cosmic blueprint; gravity's got ahold of us all, and we are all starstuff." },
-    { title: "LOVE", text: "Open your heart to the people, experiences, ideas, and vulnerabilities that show up." },
-    { title: "COURAGE", text: "Transmute fear to courageous acts of consciousness expansion." },
-    { title: "LET IT BE", text: "Leave judgment at the door; what will be revealed, is. It's all understood." }
+    { 
+      title: "PRESENCE", 
+      text: "Be here now and fully experience life. Turn off your mind, relax, and float downstream." 
+    },
+    { 
+      title: "COMMUNITY", 
+      text: "Show up fully and join in wholeheartedly, for the sum of us is greater than each of us alone, and we all belong here." 
+    },
+    { 
+      title: "AWARENESS", 
+      text: "Move with curiosity to explore within and without for greater wisdom." 
+    },
+    { 
+      title: "AUTHENTICITY", 
+      text: "Allow identity constructs to melt away so we can each reveal our true self." 
+    },
+    { 
+      title: "HONOR", 
+      text: "Know who and what have come before – cultures, traditions, and lifeways – and carry their wisdom into the future." 
+    },
+    { 
+      title: "ART & SCIENCE", 
+      text: "Unravel the most effective answers at the intersection of intuition and data." 
+    },
+    { 
+      title: "DISRUPTION", 
+      text: "Challenge the status quo to inspire our greater good." 
+    },
+    { 
+      title: "NATURAL SELECTION", 
+      text: "Evolve through constant refinement, looking to nature for answers while recognizing the imperfection of human systems." 
+    },
+    { 
+      title: "EXPANSION", 
+      text: "Escape the feedback loop of our own bubble with diverse perspectives that dissolve preconceptions and usher new ideas, networks, and people into our lives." 
+    },
+    { 
+      title: "PATIENCE", 
+      text: "Pause, as it is the silence between the notes that makes music." 
+    },
+    { 
+      title: "PLAY", 
+      text: "Channel your inner child's lighthearted wonder, curiosity, and thirst for fun to create elevated experiences and solutions." 
+    },
+    { 
+      title: "ONENESS", 
+      text: "Look to the stars to honor our cosmic blueprint; gravity's got ahold of us all, and we are all starstuff." 
+    },
+    { 
+      title: "LOVE", 
+      text: "Open your heart to the people, experiences, ideas, and vulnerabilities that show up." 
+    },
+    { 
+      title: "COURAGE", 
+      text: "Transmute fear to courageous acts of consciousness expansion." 
+    },
+    { 
+      title: "LET IT BE", 
+      text: "Leave judgment at the door; what will be revealed, is. It's all understood." 
+    }
   ];
 
   return (
@@ -98,14 +151,15 @@ export default function Home() {
           <h1 className="text-2xl md:text-3xl font-bold text-white mb-3 leading-tight">
             A Membership Driven<br/>Psychedelic Social Club<br/>for Thinkers, Creators<br/>& Trailblazers.
           </h1>
-          <p className="text-[#727CFF] text-sm mb-6 leading-relaxed">
+          <p className="text-[#FEFEFE] text-sm mb-6 leading-relaxed">
             Join our community dedicated to connection, healing, learning, and expanding consciousness through art, music, cannabis, and psychedelics.
           </p>
           
           {!user && (
             <Link to={createPageUrl("Memberships")}>
-              <Button className="btn-primary text-white w-full max-w-xs font-semibold">
+              <Button className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white w-full max-w-xs font-semibold">
                 BECOME A MEMBER
+                <ArrowRight className="ml-2 w-4 h-4" />
               </Button>
             </Link>
           )}
@@ -114,20 +168,20 @@ export default function Home() {
 
       {/* Mission & Vision */}
       <section className="px-4 mb-8">
-        <Card className="card-gradient backdrop-blur-sm p-6 mb-4">
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-6 mb-4">
           <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-[#3210FC] inline-block pb-1">
             OUR MISSION
           </h2>
-          <p className="text-[#FEFEFE] leading-relaxed text-center">
+          <p className="text-[#FEFEFE] leading-relaxed text-center mt-4">
             Cultivate lively communities of psychedelics pioneers that exchange ideas, explore health innovations, author new policies, and grow the ecosystem into a mindful industry.
           </p>
         </Card>
 
-        <Card className="card-gradient backdrop-blur-sm p-6">
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-6">
           <h2 className="text-2xl font-bold text-white mb-4 text-center border-b-4 border-[#3210FC] inline-block pb-1">
             OUR VISION
           </h2>
-          <p className="text-[#FEFEFE] leading-relaxed text-center">
+          <p className="text-[#FEFEFE] leading-relaxed text-center mt-4">
             Advance the full legalization and normalization of healthy psychedelics use in our daily lives, worldwide.
           </p>
         </Card>
@@ -154,7 +208,7 @@ export default function Home() {
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-[#FEFEFE] mt-1">•</span>
-                <span>And with over 25% of all professional jobs now being work-from-home, a deep  sense of place and community is desired.</span>
+                <span>And with over 25% of all professional jobs now being work-from-home, a deep sense of place and community is desired.</span>
               </li>
             </ul>
             <p className="leading-relaxed font-medium pt-2">
@@ -174,17 +228,17 @@ export default function Home() {
       {/* Quick Stats */}
       <div className="px-4 mb-8">
         <div className="grid grid-cols-3 gap-3">
-          <Card className="card-gradient backdrop-blur-sm p-4 text-center">
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-4 text-center">
             <PlayCircle className="w-6 h-6 text-[#3210FC] mx-auto mb-2" />
             <div className="text-2xl font-bold text-white">100+</div>
             <div className="text-xs text-[#727CFF]">Videos</div>
           </Card>
-          <Card className="card-gradient backdrop-blur-sm p-4 text-center">
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-4 text-center">
             <Calendar className="w-6 h-6 text-[#3210FC] mx-auto mb-2" />
             <div className="text-2xl font-bold text-white">{upcomingEvents.length}</div>
             <div className="text-xs text-[#727CFF]">Events</div>
           </Card>
-          <Card className="card-gradient backdrop-blur-sm p-4 text-center">
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-4 text-center">
             <Users className="w-6 h-6 text-[#3210FC] mx-auto mb-2" />
             <div className="text-2xl font-bold text-white">500+</div>
             <div className="text-xs text-[#727CFF]">Members</div>
@@ -206,13 +260,13 @@ export default function Home() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: index * 0.1 }}
               >
-                <Card className="card-gradient backdrop-blur-sm overflow-hidden">
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden hover:border-[#3210FC] transition-all">
                   <div className="flex gap-3 p-3">
                     <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0">
                       <img src={tier.image} alt={`${tier.name} Member`} className="w-full h-full object-cover" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-bold text-white mb-1">{tier.name} Members</h3>
+                      <h3 className="font-bold text-white mb-1">{tier.name} {tier.subtitle}</h3>
                       <p className="text-xs text-[#727CFF] mb-2">
                         FROM: {tier.price} / {tier.period}
                       </p>
@@ -230,110 +284,118 @@ export default function Home() {
       </section>
 
       {/* Upcoming Events */}
-      <section className="mb-8">
-        <div className="flex justify-between items-center px-4 mb-4">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-[#3210FC]" />
-            Upcoming Events
-          </h2>
-          <Link to={createPageUrl("Events")}>
-            <Button variant="ghost" size="sm" className="text-[#727CFF] text-sm">
-              View All
-            </Button>
-          </Link>
-        </div>
-        
-        <div className="px-4 space-y-3">
-          {upcomingEvents.slice(0, 2).map((event) => (
-            <Link key={event.id} to={createPageUrl(`Events`)}>
-              <Card className="card-gradient backdrop-blur-sm overflow-hidden">
-                <div className="flex gap-3 p-3">
-                  {event.image_url && (
-                    <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0">
-                      <img src={event.image_url} alt={event.title} className="w-full h-full object-cover" />
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-white text-sm mb-1 line-clamp-2">{event.title}</h3>
-                    <p className="text-xs text-[#727CFF] mb-2">
-                      {format(new Date(event.date), "MMM d • h:mm a")}
-                    </p>
-                    <Badge className="text-xs bg-[#3210FC]/50 text-white border-0">
-                      {event.event_type === 'district_house' ? 'TDH' : event.event_type === 'marquee' ? 'Marquee' : 'Online'}
-                    </Badge>
-                  </div>
-                </div>
-              </Card>
+      {upcomingEvents.length > 0 && (
+        <section className="mb-8">
+          <div className="flex justify-between items-center px-4 mb-4">
+            <h2 className="text-xl font-bold text-white flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-[#3210FC]" />
+              Upcoming Events
+            </h2>
+            <Link to={createPageUrl("Events")}>
+              <Button variant="ghost" size="sm" className="text-[#727CFF] text-sm">
+                View All
+              </Button>
             </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Change Your Lens Series */}
-      <section className="mb-8">
-        <div className="px-4 mb-4">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
-            <PlayCircle className="w-5 h-5 text-[#3210FC]" />
-            "Change Your Lens Series" Video Library
-          </h2>
-          <p className="text-sm text-[#727CFF]">
-            Explore dozens of full length interviews, presentations and discussion panels from both our evenings at The District House and our Marquee Events.
-          </p>
-        </div>
-        
-        <div className="overflow-x-auto px-4">
-          <div className="flex gap-3 pb-2">
-            {recentVideos.map((video) => (
-              <Link key={video.id} to={createPageUrl(`Videos`)}>
-                <Card className="card-gradient backdrop-blur-sm overflow-hidden w-40 flex-shrink-0">
-                  <div className="relative h-24">
-                    {video.thumbnail_url ? (
-                      <img src={video.thumbnail_url} alt={video.title} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
-                        <PlayCircle className="w-8 h-8 text-white" />
+          </div>
+          
+          <div className="px-4 space-y-3">
+            {upcomingEvents.slice(0, 2).map((event) => (
+              <Link key={event.id} to={createPageUrl("Events")}>
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden hover:border-[#3210FC] transition-all">
+                  <div className="flex gap-3 p-3">
+                    {event.image_url && (
+                      <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0">
+                        <img src={event.image_url} alt={event.title} className="w-full h-full object-cover" />
                       </div>
                     )}
-                    <div className="absolute bottom-1 right-1 bg-black/80 text-white text-xs px-1 rounded">
-                      {video.duration_minutes}min
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold text-white text-sm mb-1 line-clamp-2">{event.title}</h3>
+                      <p className="text-xs text-[#727CFF] mb-2">
+                        {format(new Date(event.date), "MMM d • h:mm a")}
+                      </p>
+                      <Badge className="text-xs bg-[#3210FC]/50 text-white border-0">
+                        {event.event_type === 'district_house' ? 'TDH' : event.event_type === 'marquee' ? 'Marquee' : 'Online'}
+                      </Badge>
                     </div>
-                  </div>
-                  <div className="p-2">
-                    <h3 className="text-sm font-medium text-white line-clamp-2">{video.title}</h3>
                   </div>
                 </Card>
               </Link>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+      )}
+
+      {/* Change Your Lens Series */}
+      {recentVideos.length > 0 && (
+        <section className="mb-8">
+          <div className="px-4 mb-4">
+            <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
+              <PlayCircle className="w-5 h-5 text-[#3210FC]" />
+              "Change Your Lens Series" Video Library
+            </h2>
+            <p className="text-sm text-[#727CFF]">
+              Explore dozens of full length interviews, presentations and discussion panels from both our evenings at The District House and our Marquee Events.
+            </p>
+          </div>
+          
+          <div className="overflow-x-auto px-4">
+            <div className="flex gap-3 pb-2">
+              {recentVideos.map((video) => (
+                <Link key={video.id} to={createPageUrl("Videos")}>
+                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 overflow-hidden w-40 flex-shrink-0 hover:border-[#3210FC] transition-all">
+                    <div className="relative h-24">
+                      {video.thumbnail_url ? (
+                        <img src={video.thumbnail_url} alt={video.title} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
+                          <PlayCircle className="w-8 h-8 text-white" />
+                        </div>
+                      )}
+                      {video.duration_minutes && (
+                        <div className="absolute bottom-1 right-1 bg-black/80 text-white text-xs px-1 rounded">
+                          {video.duration_minutes}min
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-2">
+                      <h3 className="text-sm font-medium text-white line-clamp-2">{video.title}</h3>
+                    </div>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Articles & Research */}
-      <section className="mb-8">
-        <div className="px-4 mb-4">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
-            <BookOpen className="w-5 h-5 text-[#3210FC]" />
-            Articles & Research
-          </h2>
-          <p className="text-sm text-[#727CFF]">
-            Stay up to date with articles and research curated and shared by the community for the community.
-          </p>
-        </div>
-        
-        <div className="px-4 space-y-3">
-          {latestArticles.map((article) => (
-            <Link key={article.id} to={createPageUrl(`ArticleView?id=${article.id}`)}>
-              <Card className="card-gradient backdrop-blur-sm p-3">
-                <h3 className="font-semibold text-white text-sm mb-2 line-clamp-2">{article.title}</h3>
-                <p className="text-xs text-[#727CFF] line-clamp-2 mb-2">{article.excerpt}</p>
-                <div className="flex items-center gap-2 text-xs text-[#727CFF]">
-                  {article.published_date && format(new Date(article.published_date), "MMM d, yyyy")}
-                </div>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      </section>
+      {latestArticles.length > 0 && (
+        <section className="mb-8">
+          <div className="px-4 mb-4">
+            <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
+              <BookOpen className="w-5 h-5 text-[#3210FC]" />
+              Articles & Research
+            </h2>
+            <p className="text-sm text-[#727CFF]">
+              Stay up to date with articles and research curated and shared by the community for the community.
+            </p>
+          </div>
+          
+          <div className="px-4 space-y-3">
+            {latestArticles.map((article) => (
+              <Link key={article.id} to={createPageUrl(`ArticleView?id=${article.id}`)}>
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/30 p-3 hover:border-[#3210FC] transition-all">
+                  <h3 className="font-semibold text-white text-sm mb-2 line-clamp-2">{article.title}</h3>
+                  <p className="text-xs text-[#727CFF] line-clamp-2 mb-2">{article.excerpt}</p>
+                  <div className="flex items-center gap-2 text-xs text-[#727CFF]">
+                    {article.published_date && format(new Date(article.published_date), "MMM d, yyyy")}
+                  </div>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* District216 Manifesto */}
       <section className="px-4 mb-8">

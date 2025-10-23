@@ -228,7 +228,9 @@ export default function AdminSubscriptions() {
                 </div>
                 <div>
                   <label className="block text-sm text-[#727CFF] mb-2">Membership Tier</label>
-                  <Select defaultValue={editingSubscription?.membership_tier || 'online'} id="membership_tier">
+                  <Select defaultValue={editingSubscription?.membership_tier || 'online'} onValueChange={(val) => {
+                    document.getElementById('membership_tier_hidden').value = val;
+                  }}>
                     <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
                       <SelectValue />
                     </SelectTrigger>
@@ -239,10 +241,13 @@ export default function AdminSubscriptions() {
                       <SelectItem value="business">Business</SelectItem>
                     </SelectContent>
                   </Select>
+                  <input type="hidden" id="membership_tier_hidden" defaultValue={editingSubscription?.membership_tier || 'online'} />
                 </div>
                 <div>
                   <label className="block text-sm text-[#727CFF] mb-2">Billing Cycle</label>
-                  <Select defaultValue={editingSubscription?.billing_cycle || 'monthly'} id="billing_cycle">
+                  <Select defaultValue={editingSubscription?.billing_cycle || 'monthly'} onValueChange={(val) => {
+                    document.getElementById('billing_cycle_hidden').value = val;
+                  }}>
                     <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
                       <SelectValue />
                     </SelectTrigger>
@@ -251,10 +256,13 @@ export default function AdminSubscriptions() {
                       <SelectItem value="yearly">Yearly</SelectItem>
                     </SelectContent>
                   </Select>
+                  <input type="hidden" id="billing_cycle_hidden" defaultValue={editingSubscription?.billing_cycle || 'monthly'} />
                 </div>
                 <div>
                   <label className="block text-sm text-[#727CFF] mb-2">Status</label>
-                  <Select defaultValue={editingSubscription?.status || 'active'} id="status">
+                  <Select defaultValue={editingSubscription?.status || 'active'} onValueChange={(val) => {
+                    document.getElementById('status_hidden').value = val;
+                  }}>
                     <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
                       <SelectValue />
                     </SelectTrigger>
@@ -265,14 +273,15 @@ export default function AdminSubscriptions() {
                       <SelectItem value="pending">Pending</SelectItem>
                     </SelectContent>
                   </Select>
+                  <input type="hidden" id="status_hidden" defaultValue={editingSubscription?.status || 'active'} />
                 </div>
                 <Button
                   onClick={() => {
                     const email = document.getElementById('user_email').value;
-                    const tier = document.getElementById('membership_tier').value;
-                    const cycle = document.getElementById('billing_cycle').value;
-                    const status = document.getElementById('status').value;
-                    const amount = membershipPrices[tier][cycle];
+                    const tier = document.getElementById('membership_tier_hidden').value;
+                    const cycle = document.getElementById('billing_cycle_hidden').value;
+                    const status = document.getElementById('status_hidden').value;
+                    const amount = membershipPrices[tier][cycle === 'monthly' ? 'monthly' : 'yearly'];
 
                     const data = {
                       user_email: email,
