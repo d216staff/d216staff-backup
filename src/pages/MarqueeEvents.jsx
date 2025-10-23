@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+
+import React, { useState, useEffect } from "react"; // Added useEffect
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
@@ -56,14 +57,31 @@ export default function MarqueeEvents() {
   const years = Object.keys(pastEventsByYear).sort().reverse();
 
   const EditEventImageDialog = () => {
-    if (!editingEvent) return null;
+    // Hooks are called unconditionally at the top level of the component function.
+    // Initialize with a safe default, and then useEffect will synchronize it.
+    const [imageUrl, setImageUrl] = useState('');
 
-    const [imageUrl, setImageUrl] = useState(editingEvent.image_url || '');
+    // Use useEffect to update imageUrl when editingEvent changes.
+    // This handles cases where the dialog is reused for different events,
+    // ensuring the image URL displayed is always the one for the currently edited event.
+    useEffect(() => {
+      if (editingEvent) {
+        setImageUrl(editingEvent.image_url || '');
+      } else {
+        setImageUrl(''); // Reset when the dialog closes (editingEvent becomes null)
+      }
+    }, [editingEvent]); // Dependency array ensures effect runs when editingEvent object changes
+
+    // If editingEvent is null, return null to prevent rendering the dialog's JSX.
+    // This check comes *after* all hooks have been called.
+    if (!editingEvent) return null;
 
     const handleSave = () => {
       updateEventMutation.mutate({
         id: editingEvent.id,
-        data: { ...editingEvent, image_url: imageUrl }
+        // Only sending `image_url` as we are only editing the image.
+        // Other event properties are implicitly retained via the backend update logic.
+        data: { image_url: imageUrl }
       });
     };
 
