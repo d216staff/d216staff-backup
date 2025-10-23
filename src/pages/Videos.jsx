@@ -1,18 +1,26 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search, PlayCircle, Clock, Shield } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Search, PlayCircle, Clock, Shield, Plus, Edit, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { toast } from "sonner";
 
 export default function Videos() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [showForm, setShowForm] = useState(false);
+  const [editingVideo, setEditingVideo] = useState(null);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -25,7 +33,36 @@ export default function Videos() {
     initialData: [],
   });
 
+  const createVideoMutation = useMutation({
+    mutationFn: (data) => base44.entities.Video.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['videos'] });
+      setShowForm(false);
+      setEditingVideo(null);
+      toast.success('Video added!');
+    },
+  });
+
+  const updateVideoMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.Video.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['videos'] });
+      setShowForm(false);
+      setEditingVideo(null);
+      toast.success('Video updated!');
+    },
+  });
+
+  const deleteVideoMutation = useMutation({
+    mutationFn: (id) => base44.entities.Video.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['videos'] });
+      toast.success('Video deleted!');
+    },
+  });
+
   const hasAccess = !!user;
+  const isAdmin = user?.role === 'admin';
 
   const filteredVideos = videos.filter(video => {
     const matchesSearch = video.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -33,6 +70,160 @@ export default function Videos() {
     const matchesCategory = selectedCategory === "all" || video.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+
+  const VideoFormDialog = () => {
+    const [formData, setFormData] = useState({
+      title: editingVideo?.title || '',
+      description: editingVideo?.description || '',
+      video_url: editingVideo?.video_url || '',
+      thumbnail_url: editingVideo?.thumbnail_url || '',
+      speaker_name: editingVideo?.speaker_name || '',
+      duration_minutes: editingVideo?.duration_minutes || '',
+      category: editingVideo?.category || 'interview',
+      event_date: editingVideo?.event_date || ''
+    });
+
+    const handleSubmit = (e) => {
+      e.preventDefault();
+      const videoData = {
+        ...formData,
+        duration_minutes: formData.duration_minutes ? parseInt(formData.duration_minutes) : null
+      };
+
+      if (editingVideo) {
+        updateVideoMutation.mutate({ id: editingVideo.id, data: videoData });
+      } else {
+        createVideoMutation.mutate(videoData);
+      }
+    };
+
+    return (
+      <Dialog open={showForm} onOpenChange={(open) => {
+        setShowForm(open);
+        if (!open) setEditingVideo(null);
+      }}>
+        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-white text-2xl">
+              {editingVideo ? 'Edit Video' : 'Add Video'}
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Title *</label>
+              <Input
+                value={formData.title}
+                onChange={(e) => setFormData({...formData, title: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Description</label>
+              <Textarea
+                value={formData.description}
+                onChange={(e) => setFormData({...formData, description: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-24"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Video URL (YouTube or direct) *</label>
+              <Input
+                value={formData.video_url}
+                onChange={(e) => setFormData({...formData, video_url: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                placeholder="https://youtube.com/watch?v=..."
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Thumbnail URL</label>
+              <Input
+                value={formData.thumbnail_url}
+                onChange={(e) => setFormData({...formData, thumbnail_url: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                placeholder="https://..."
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Speaker Name</label>
+                <Input
+                  value={formData.speaker_name}
+                  onChange={(e) => setFormData({...formData, speaker_name: e.target.value})}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Duration (minutes)</label>
+                <Input
+                  type="number"
+                  value={formData.duration_minutes}
+                  onChange={(e) => setFormData({...formData, duration_minutes: e.target.value})}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Category</label>
+                <Select value={formData.category} onValueChange={(val) => setFormData({...formData, category: val})}>
+                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="interview">Interview</SelectItem>
+                    <SelectItem value="workshop">Workshop</SelectItem>
+                    <SelectItem value="panel">Panel</SelectItem>
+                    <SelectItem value="marquee_event">Marquee Event</SelectItem>
+                    <SelectItem value="district_house">District House</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Event Date</label>
+                <Input
+                  type="date"
+                  value={formData.event_date}
+                  onChange={(e) => setFormData({...formData, event_date: e.target.value})}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-3 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setShowForm(false);
+                  setEditingVideo(null);
+                }}
+                className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={createVideoMutation.isPending || updateVideoMutation.isPending}
+                className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              >
+                {editingVideo ? 'Update Video' : 'Add Video'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    );
+  };
 
   if (!hasAccess) {
     return (
@@ -66,13 +257,30 @@ export default function Videos() {
     <div className="pb-6">
       {/* Header */}
       <div className="px-4 pt-6 pb-4">
-        <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">
-          <PlayCircle className="w-7 h-7 text-[#3210FC]" />
-          Change Your Lens Series
-        </h1>
-        <p className="text-[#FEFEFE] text-sm">
-          Explore dozens of full length interviews, presentations and discussion panels from both our evenings at The District House and our Marquee Events.
-        </p>
+        <div className="flex justify-between items-start">
+          <div>
+            <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">
+              <PlayCircle className="w-7 h-7 text-[#3210FC]" />
+              Change Your Lens Series
+            </h1>
+            <p className="text-[#FEFEFE] text-sm">
+              Explore dozens of full length interviews, presentations and discussion panels from both our evenings at The District House and our Marquee Events.
+            </p>
+          </div>
+          {isAdmin && (
+            <Button
+              onClick={() => {
+                setEditingVideo(null);
+                setShowForm(true);
+              }}
+              className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              size="sm"
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Add
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Search */}
@@ -110,35 +318,65 @@ export default function Videos() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.05 }}
           >
-            <a href={video.video_url} target="_blank" rel="noopener noreferrer">
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden hover:border-[#3210FC] transition-all">
-                <div className="relative h-48">
-                  {video.thumbnail_url ? (
-                    <img src={video.thumbnail_url} alt={video.title} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
-                      <PlayCircle className="w-16 h-16 text-white opacity-70" />
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                  <div className="absolute bottom-2 left-2 right-2">
-                    <h3 className="font-semibold text-white text-sm mb-1 line-clamp-2">{video.title}</h3>
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden hover:border-[#3210FC] transition-all">
+              <div className="flex gap-3 p-3">
+                <a href={video.video_url} target="_blank" rel="noopener noreferrer" className="flex-shrink-0">
+                  <div className="relative w-32 h-24 rounded-lg overflow-hidden">
+                    {video.thumbnail_url ? (
+                      <img src={video.thumbnail_url} alt={video.title} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
+                        <PlayCircle className="w-12 h-12 text-white opacity-70" />
+                      </div>
+                    )}
+                    {video.duration_minutes && (
+                      <div className="absolute bottom-1 right-1 bg-black/80 text-white text-xs px-1.5 py-0.5 rounded flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {video.duration_minutes}min
+                      </div>
+                    )}
                   </div>
-                  {video.duration_minutes && (
-                    <div className="absolute top-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      {video.duration_minutes}min
-                    </div>
-                  )}
-                </div>
-                <div className="p-3">
+                </a>
+
+                <div className="flex-1 min-w-0">
+                  <a href={video.video_url} target="_blank" rel="noopener noreferrer">
+                    <h3 className="font-semibold text-white text-sm mb-1 line-clamp-2 hover:text-[#3210FC] transition-colors">{video.title}</h3>
+                  </a>
                   {video.speaker_name && (
-                    <p className="text-sm text-[#727CFF] mb-2">{video.speaker_name}</p>
+                    <p className="text-xs text-[#727CFF] mb-2">{video.speaker_name}</p>
                   )}
                   <p className="text-xs text-[#FEFEFE] line-clamp-2">{video.description}</p>
                 </div>
-              </Card>
-            </a>
+
+                {isAdmin && (
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setEditingVideo(video);
+                        setShowForm(true);
+                      }}
+                      className="text-[#3210FC] hover:bg-[#3210FC]/10 h-8 w-8 p-0"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        if (confirm('Delete this video?')) {
+                          deleteVideoMutation.mutate(video.id);
+                        }
+                      }}
+                      className="text-red-400 hover:bg-red-500/10 h-8 w-8 p-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </Card>
           </motion.div>
         ))}
       </div>
@@ -149,6 +387,8 @@ export default function Videos() {
           <p className="text-[#FEFEFE]">No videos found</p>
         </div>
       )}
+
+      {showForm && <VideoFormDialog />}
     </div>
   );
 }

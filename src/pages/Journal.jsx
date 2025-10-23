@@ -1,22 +1,66 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BookOpen, Calendar, User } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { BookOpen, Calendar, User, Plus, Edit, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { toast } from "sonner";
 
 export default function Journal() {
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [showForm, setShowForm] = useState(false);
+  const [editingArticle, setEditingArticle] = useState(null);
+  const queryClient = useQueryClient();
 
   const { data: articles, isLoading } = useQuery({
     queryKey: ['articles'],
     queryFn: () => base44.entities.Article.list("-published_date"),
     initialData: [],
+  });
+
+  const { data: user } = useQuery({
+    queryKey: ['user'],
+    queryFn: () => base44.auth.me().catch(() => null),
+  });
+
+  const isAdmin = user?.role === 'admin';
+
+  const createArticleMutation = useMutation({
+    mutationFn: (data) => base44.entities.Article.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['articles'] });
+      setShowForm(false);
+      setEditingArticle(null);
+      toast.success('Article created!');
+    },
+  });
+
+  const updateArticleMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.Article.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['articles'] });
+      setShowForm(false);
+      setEditingArticle(null);
+      toast.success('Article updated!');
+    },
+  });
+
+  const deleteArticleMutation = useMutation({
+    mutationFn: (id) => base44.entities.Article.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['articles'] });
+      toast.success('Article deleted!');
+    },
   });
 
   const filteredArticles = selectedCategory === "all"
@@ -32,22 +76,192 @@ export default function Journal() {
     science: "bg-cyan-600"
   };
 
+  const ArticleFormDialog = () => {
+    const [formData, setFormData] = useState({
+      title: editingArticle?.title || '',
+      content: editingArticle?.content || '',
+      excerpt: editingArticle?.excerpt || '',
+      cover_image_url: editingArticle?.cover_image_url || '',
+      author_name: editingArticle?.author_name || user?.full_name || '',
+      category: editingArticle?.category || 'research',
+      published_date: editingArticle?.published_date || new Date().toISOString().split('T')[0],
+      tags: editingArticle?.tags?.join(', ') || ''
+    });
+
+    const handleSubmit = (e) => {
+      e.preventDefault();
+      const articleData = {
+        ...formData,
+        tags: formData.tags.split(',').map(t => t.trim()).filter(Boolean)
+      };
+
+      if (editingArticle) {
+        updateArticleMutation.mutate({ id: editingArticle.id, data: articleData });
+      } else {
+        createArticleMutation.mutate(articleData);
+      }
+    };
+
+    return (
+      <Dialog open={showForm} onOpenChange={(open) => {
+        setShowForm(open);
+        if (!open) setEditingArticle(null);
+      }}>
+        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-white text-2xl">
+              {editingArticle ? 'Edit Article' : 'Create Article'}
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Title *</label>
+              <Input
+                value={formData.title}
+                onChange={(e) => setFormData({...formData, title: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Excerpt</label>
+              <Textarea
+                value={formData.excerpt}
+                onChange={(e) => setFormData({...formData, excerpt: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-20"
+                placeholder="Short description of the article..."
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Content (Markdown) *</label>
+              <Textarea
+                value={formData.content}
+                onChange={(e) => setFormData({...formData, content: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-64 font-mono text-sm"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Category</label>
+                <Select value={formData.category} onValueChange={(val) => setFormData({...formData, category: val})}>
+                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="research">Research</SelectItem>
+                    <SelectItem value="community">Community</SelectItem>
+                    <SelectItem value="healing">Healing</SelectItem>
+                    <SelectItem value="policy">Policy</SelectItem>
+                    <SelectItem value="culture">Culture</SelectItem>
+                    <SelectItem value="science">Science</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Published Date</label>
+                <Input
+                  type="date"
+                  value={formData.published_date}
+                  onChange={(e) => setFormData({...formData, published_date: e.target.value})}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Author Name</label>
+              <Input
+                value={formData.author_name}
+                onChange={(e) => setFormData({...formData, author_name: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Cover Image URL</label>
+              <Input
+                value={formData.cover_image_url}
+                onChange={(e) => setFormData({...formData, cover_image_url: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                placeholder="https://..."
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Tags (comma separated)</label>
+              <Input
+                value={formData.tags}
+                onChange={(e) => setFormData({...formData, tags: e.target.value})}
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                placeholder="psychedelics, research, mental health"
+              />
+            </div>
+
+            <div className="flex gap-3 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setShowForm(false);
+                  setEditingArticle(null);
+                }}
+                className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={createArticleMutation.isPending || updateArticleMutation.isPending}
+                className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              >
+                {editingArticle ? 'Update Article' : 'Create Article'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    );
+  };
+
   return (
     <div className="pb-6">
       {/* Header */}
-      <div className="px-4 pt-6 pb-6 text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
-          <BookOpen className="w-12 h-12 text-[#3210FC] mx-auto mb-4" />
-          <h1 className="text-3xl md:text-4xl font-bold text-white mb-4">
-            From The Journal
-          </h1>
-          <p className="text-[#FEFEFE] text-lg">
-            Insights, research, and stories from the psychedelic community
-          </p>
-        </motion.div>
+      <div className="px-4 pt-6 pb-6">
+        <div className="flex justify-between items-start">
+          <div>
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              <BookOpen className="w-12 h-12 text-[#3210FC] mb-4" />
+              <h1 className="text-3xl md:text-4xl font-bold text-white mb-4">
+                From The Journal
+              </h1>
+              <p className="text-[#FEFEFE] text-lg">
+                Insights, research, and stories from the psychedelic community
+              </p>
+            </motion.div>
+          </div>
+          {isAdmin && (
+            <Button
+              onClick={() => {
+                setEditingArticle(null);
+                setShowForm(true);
+              }}
+              className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              size="sm"
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Create
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Category Filter */}
@@ -74,51 +288,83 @@ export default function Journal() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
           >
-            <Link to={createPageUrl(`ArticleView?id=${article.id}`)}>
-              <Card className="overflow-hidden border-[#3210FC]/50 bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm hover:border-[#3210FC] transition-all">
-                {article.cover_image_url && (
-                  <div className="relative h-48 overflow-hidden">
-                    <img 
-                      src={article.cover_image_url}
-                      alt={article.title}
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
-                  </div>
-                )}
-                
-                <div className="p-4">
-                  {article.category && (
-                    <Badge className={`${categoryColors[article.category]} text-white border-0 mb-3`}>
-                      {article.category}
-                    </Badge>
-                  )}
-                  
-                  <h3 className="text-xl font-bold text-white mb-3 line-clamp-2">
-                    {article.title}
-                  </h3>
-                  
-                  <p className="text-[#FEFEFE] text-sm mb-4 line-clamp-3">
-                    {article.excerpt}
-                  </p>
-                  
-                  <div className="flex items-center gap-4 text-xs text-[#727CFF]">
-                    {article.author_name && (
-                      <div className="flex items-center gap-1">
-                        <User className="w-3 h-3" />
-                        {article.author_name}
-                      </div>
-                    )}
-                    {article.published_date && (
-                      <div className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        {format(new Date(article.published_date), "MMM d, yyyy")}
-                      </div>
-                    )}
-                  </div>
+            <Card className="overflow-hidden border-[#3210FC]/50 bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm hover:border-[#3210FC] transition-all">
+              {article.cover_image_url && (
+                <div className="relative h-48 overflow-hidden">
+                  <img 
+                    src={article.cover_image_url}
+                    alt={article.title}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
                 </div>
-              </Card>
-            </Link>
+              )}
+              
+              <div className="p-4">
+                <div className="flex justify-between items-start mb-3">
+                  <div className="flex-1">
+                    {article.category && (
+                      <Badge className={`${categoryColors[article.category]} text-white border-0 mb-3`}>
+                        {article.category}
+                      </Badge>
+                    )}
+                    
+                    <Link to={createPageUrl(`ArticleView?id=${article.id}`)}>
+                      <h3 className="text-xl font-bold text-white mb-3 line-clamp-2 hover:text-[#3210FC] transition-colors">
+                        {article.title}
+                      </h3>
+                    </Link>
+                    
+                    <p className="text-[#FEFEFE] text-sm mb-4 line-clamp-3">
+                      {article.excerpt}
+                    </p>
+                    
+                    <div className="flex items-center gap-4 text-xs text-[#727CFF]">
+                      {article.author_name && (
+                        <div className="flex items-center gap-1">
+                          <User className="w-3 h-3" />
+                          {article.author_name}
+                        </div>
+                      )}
+                      {article.published_date && (
+                        <div className="flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />
+                          {format(new Date(article.published_date), "MMM d, yyyy")}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {isAdmin && (
+                    <div className="flex gap-2 ml-4">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingArticle(article);
+                          setShowForm(true);
+                        }}
+                        className="text-[#3210FC] hover:bg-[#3210FC]/10"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          if (confirm('Delete this article?')) {
+                            deleteArticleMutation.mutate(article.id);
+                          }
+                        }}
+                        className="text-red-400 hover:bg-red-500/10"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </Card>
           </motion.div>
         ))}
       </div>
@@ -129,6 +375,8 @@ export default function Journal() {
           <p className="text-[#FEFEFE] text-xl">No articles found</p>
         </div>
       )}
+
+      {showForm && <ArticleFormDialog />}
     </div>
   );
 }

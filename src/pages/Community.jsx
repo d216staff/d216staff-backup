@@ -1,15 +1,16 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageCircle, Send, Users, Hash, Shield } from "lucide-react";
+import { MessageCircle, Send, Users, Hash, Shield, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { toast } from "sonner";
 
 export default function Community() {
   const [selectedChannel, setSelectedChannel] = useState("general");
@@ -28,6 +29,7 @@ export default function Community() {
     queryFn: () => base44.entities.ChatMessage.filter({ channel: selectedChannel }, "-created_date", 50),
     initialData: [],
     enabled: !!user,
+    refetchInterval: 5000, // Refresh every 5 seconds
   });
 
   const sendMessageMutation = useMutation({
@@ -35,6 +37,14 @@ export default function Community() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['messages', selectedChannel] });
       setNewMessage("");
+    },
+  });
+
+  const deleteMessageMutation = useMutation({
+    mutationFn: (id) => base44.entities.ChatMessage.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['messages', selectedChannel] });
+      toast.success('Message deleted');
     },
   });
 
@@ -48,6 +58,8 @@ export default function Community() {
       channel: selectedChannel
     });
   };
+
+  const isAdmin = user?.role === 'admin';
 
   const channels = [
     { id: "general", name: "General", icon: Hash },
@@ -141,6 +153,21 @@ export default function Community() {
                   </div>
                   <p className="text-sm text-[#FEFEFE] break-words">{message.message}</p>
                 </div>
+                
+                {isAdmin && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      if (confirm('Delete this message?')) {
+                        deleteMessageMutation.mutate(message.id);
+                      }
+                    }}
+                    className="text-red-400 hover:bg-red-500/10 h-8 w-8 p-0 flex-shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                )}
               </div>
             </Card>
           </motion.div>
