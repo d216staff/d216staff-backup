@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -38,6 +39,12 @@ export default function MarqueeEvents() {
       const articles = await base44.entities.Article.list('-published_date');
       return articles.filter(a => a.tags?.includes('marquee event'));
     },
+    initialData: [],
+  });
+
+  const { data: allArticles } = useQuery({
+    queryKey: ['all-articles'],
+    queryFn: () => base44.entities.Article.list('-published_date'),
     initialData: [],
   });
 
@@ -286,7 +293,7 @@ export default function MarqueeEvents() {
           </h2>
           
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {marqueeArticles.map((article, index) => (
+            {allArticles.length > 0 ? allArticles.map((article, index) => (
               <motion.div
                 key={article.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -310,7 +317,7 @@ export default function MarqueeEvents() {
                         {format(new Date(article.published_date), "MMMM d, yyyy")}
                       </div>
                       
-                      <h3 className="text-xl font-bold text-white mb-3 group-hover:text-[#7b8fff] transition-colors">
+                      <h3 className="text-xl font-bold text-white mb-3 group-hover:text-[#7b8fff] transition-colors line-clamp-2">
                         {article.title}
                       </h3>
                       
@@ -325,7 +332,11 @@ export default function MarqueeEvents() {
                   </Card>
                 </Link>
               </motion.div>
-            ))}
+            )) : (
+              <div className="col-span-3 text-center py-20">
+                <p className="text-gray-400 text-lg">No past events found</p>
+              </div>
+            )}
           </div>
         </div>
       </section>
