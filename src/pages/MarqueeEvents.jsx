@@ -79,9 +79,7 @@ export default function MarqueeEvents() {
     const handleSave = () => {
       updateEventMutation.mutate({
         id: editingEvent.id,
-        // Only sending `image_url` as we are only editing the image.
-        // Other event properties are implicitly retained via the backend update logic.
-        data: { image_url: imageUrl }
+        data: { ...editingEvent, image_url: imageUrl }
       });
     };
 
