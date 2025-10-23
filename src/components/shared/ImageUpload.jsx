@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
@@ -29,20 +30,28 @@ export default function ImageUpload({ value, onChange, label = "Image" }) {
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       
+      console.log('File uploaded successfully:', file_url);
+      
       // Save to media library
-      await base44.entities.MediaFile.create({
-        title: file.name,
-        file_url,
-        file_type: 'image',
-        file_size: file.size,
-        category: 'general'
-      });
+      try {
+        await base44.entities.MediaFile.create({
+          title: file.name,
+          file_url,
+          file_type: 'image',
+          file_size: file.size,
+          category: 'general'
+        });
+      } catch (err) {
+        console.error('Failed to save to media library:', err);
+        // Continue anyway since we have the file_url
+      }
 
       onChange(file_url);
       setShowDialog(false);
-      toast.success('Image uploaded!');
+      toast.success('Image uploaded successfully!');
     } catch (error) {
-      toast.error('Failed to upload image');
+      console.error('Upload error:', error);
+      toast.error('Failed to upload image: ' + error.message);
     } finally {
       setUploading(false);
     }
@@ -75,6 +84,7 @@ export default function ImageUpload({ value, onChange, label = "Image" }) {
       
       setUnsplashResults(response.images || []);
     } catch (error) {
+      console.error('Unsplash search error:', error);
       toast.error('Failed to search images');
     } finally {
       setSearching(false);

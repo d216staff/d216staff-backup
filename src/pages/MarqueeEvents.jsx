@@ -57,29 +57,20 @@ export default function MarqueeEvents() {
   const years = Object.keys(pastEventsByYear).sort().reverse();
 
   const EditEventImageDialog = () => {
-    // Hooks are called unconditionally at the top level of the component function.
-    // Initialize with a safe default, and then useEffect will synchronize it.
     const [imageUrl, setImageUrl] = useState('');
 
-    // Use useEffect to update imageUrl when editingEvent changes.
-    // This handles cases where the dialog is reused for different events,
-    // ensuring the image URL displayed is always the one for the currently edited event.
-    useEffect(() => {
+    React.useEffect(() => {
       if (editingEvent) {
         setImageUrl(editingEvent.image_url || '');
-      } else {
-        setImageUrl(''); // Reset when the dialog closes (editingEvent becomes null)
       }
-    }, [editingEvent]); // Dependency array ensures effect runs when editingEvent object changes
+    }, [editingEvent]);
 
-    // If editingEvent is null, return null to prevent rendering the dialog's JSX.
-    // This check comes *after* all hooks have been called.
     if (!editingEvent) return null;
 
     const handleSave = () => {
       updateEventMutation.mutate({
         id: editingEvent.id,
-        data: { ...editingEvent, image_url: imageUrl }
+        data: { image_url: imageUrl }
       });
     };
 
@@ -97,9 +88,19 @@ export default function MarqueeEvents() {
               </p>
             </div>
             
+            {imageUrl && (
+              <div className="mb-4">
+                <p className="text-sm text-[#727CFF] mb-2">Current Image:</p>
+                <img src={imageUrl} alt="Preview" className="w-full h-48 object-cover rounded-lg" />
+              </div>
+            )}
+            
             <ImageUpload
               value={imageUrl}
-              onChange={setImageUrl}
+              onChange={(url) => {
+                console.log('Image uploaded:', url);
+                setImageUrl(url);
+              }}
               label="Event Poster Image"
             />
 
@@ -116,7 +117,7 @@ export default function MarqueeEvents() {
                 disabled={updateEventMutation.isPending}
                 className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
-                Save Changes
+                {updateEventMutation.isPending ? 'Saving...' : 'Save Changes'}
               </Button>
             </div>
           </div>
