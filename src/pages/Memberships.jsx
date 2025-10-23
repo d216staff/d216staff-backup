@@ -92,11 +92,11 @@ export default function Memberships() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <Sparkles className="w-12 h-12 text-purple-400 mx-auto mb-4" />
+          <Sparkles className="w-12 h-12 text-[#3210FC] mx-auto mb-4" />
           <h1 className="text-2xl md:text-3xl font-bold text-white mb-3">
             Purchase A Membership
           </h1>
-          <p className="text-purple-300 text-sm">
+          <p className="text-[#727CFF] text-sm">
             Choose the experience that aligns with your journey
           </p>
         </motion.div>
@@ -111,7 +111,7 @@ export default function Memberships() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
           >
-            <Card className="relative overflow-hidden border-purple-700/50 bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm">
+            <Card className="relative overflow-hidden border-[#3210FC]/50 bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm">
               {tier.popular && (
                 <div className="absolute top-3 right-3 z-10">
                   <div className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white text-xs font-bold px-3 py-1 rounded-full">
@@ -127,7 +127,7 @@ export default function Memberships() {
                   alt={`${tier.name} Member`}
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0A0118] to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
                 <div className="absolute bottom-3 left-3 right-3">
                   <div className="text-white text-2xl font-bold">{tier.name}</div>
                   <div className="text-white text-sm uppercase tracking-wider">{tier.subtitle}</div>
@@ -135,20 +135,20 @@ export default function Memberships() {
               </div>
 
               {/* Pricing */}
-              <div className="p-4 border-b border-purple-700/50">
+              <div className="p-4 border-b border-[#3210FC]/50">
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-xs text-purple-400">FROM:</span>
+                  <span className="text-xs text-[#727CFF]">FROM:</span>
                   <span className="text-2xl font-bold text-white">{tier.price}</span>
-                  <span className="text-purple-300">/ month</span>
+                  <span className="text-[#727CFF]">/ month</span>
                 </div>
-                <div className="text-sm text-purple-400">
+                <div className="text-sm text-[#727CFF]">
                   or {tier.yearlyPrice} / year
                 </div>
               </div>
 
               {/* Description */}
-              <div className="p-4 border-b border-purple-700/50">
-                <p className="text-sm text-purple-200">{tier.description}</p>
+              <div className="p-4 border-b border-[#3210FC]/50">
+                <p className="text-sm text-[#FEFEFE]">{tier.description}</p>
               </div>
 
               {/* Features */}
@@ -157,12 +157,12 @@ export default function Memberships() {
                   {tier.features.map((feature, i) => (
                     <li key={i} className="flex items-start gap-2">
                       <Check className="w-4 h-4 text-green-400 flex-shrink-0 mt-0.5" />
-                      <span className="text-sm text-purple-200">{feature}</span>
+                      <span className="text-sm text-[#FEFEFE]">{feature}</span>
                     </li>
                   ))}
                 </ul>
 
-                <Button className="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white">
+                <Button className="w-full bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white">
                   Select {tier.name}
                 </Button>
               </div>
@@ -174,12 +174,12 @@ export default function Memberships() {
       {/* Plan Comparison */}
       <div className="px-4 mb-8">
         <h2 className="text-2xl font-bold text-white mb-4 text-center">Plan Comparison</h2>
-        <Card className="bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm border-purple-700/50 overflow-hidden">
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-purple-700/50">
-                  <th className="text-left p-3 text-purple-300 font-semibold"></th>
+                <tr className="border-b border-[#3210FC]/50">
+                  <th className="text-left p-3 text-[#727CFF] font-semibold"></th>
                   <th className="p-3 text-white font-semibold text-center">Online</th>
                   <th className="p-3 text-white font-semibold text-center">TDH</th>
                   <th className="p-3 text-white font-semibold text-center">Marquee</th>
@@ -188,8 +188,8 @@ export default function Memberships() {
               </thead>
               <tbody>
                 {comparisonFeatures.map((feature, idx) => (
-                  <tr key={idx} className="border-b border-purple-700/30">
-                    <td className="p-3 text-purple-200">{feature.name}</td>
+                  <tr key={idx} className="border-b border-[#3210FC]/30">
+                    <td className="p-3 text-[#FEFEFE]">{feature.name}</td>
                     <td className="p-3 text-center">
                       {typeof feature.online === 'boolean' ? (
                         feature.online ? (
@@ -198,7 +198,7 @@ export default function Memberships() {
                           <X className="w-5 h-5 text-gray-600 mx-auto" />
                         )
                       ) : (
-                        <span className="text-purple-300 text-xs">{feature.online}</span>
+                        <span className="text-[#727CFF] text-xs">{feature.online}</span>
                       )}
                     </td>
                     <td className="p-3 text-center">
@@ -209,7 +209,7 @@ export default function Memberships() {
                           <X className="w-5 h-5 text-gray-600 mx-auto" />
                         )
                       ) : (
-                        <span className="text-purple-300 text-xs">{feature.tdh}</span>
+                        <span className="text-[#727CFF] text-xs">{feature.tdh}</span>
                       )}
                     </td>
                     <td className="p-3 text-center">
@@ -220,7 +220,7 @@ export default function Memberships() {
                           <X className="w-5 h-5 text-gray-600 mx-auto" />
                         )
                       ) : (
-                        <span className="text-purple-300 text-xs">{feature.marquee}</span>
+                        <span className="text-[#727CFF] text-xs">{feature.marquee}</span>
                       )}
                     </td>
                     <td className="p-3 text-center">
@@ -231,7 +231,7 @@ export default function Memberships() {
                           <X className="w-5 h-5 text-gray-600 mx-auto" />
                         )
                       ) : (
-                        <span className="text-purple-300 text-xs">{feature.business}</span>
+                        <span className="text-[#727CFF] text-xs">{feature.business}</span>
                       )}
                     </td>
                   </tr>
