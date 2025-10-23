@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -17,7 +18,7 @@ const navigationItems = [
 
 const menuItems = [
   { title: "The District House Events", url: createPageUrl("Events") },
-  { title: "Marquee Events", url: createPageUrl("Events") },
+  { title: "Marquee Events", url: createPageUrl("MarqueeEvents") },
   { title: "Online Memberships", url: createPageUrl("Memberships") },
   { title: "Journal (Blog)", url: createPageUrl("Journal") },
   { title: "About D216", url: createPageUrl("About") },

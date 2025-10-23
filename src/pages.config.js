@@ -11,6 +11,7 @@ import Profile from './pages/Profile';
 import Admin from './pages/Admin';
 import MediaLibrary from './pages/MediaLibrary';
 import AdminSubscriptions from './pages/AdminSubscriptions';
+import MarqueeEvents from './pages/MarqueeEvents';
 import Layout from './Layout.jsx';
 
 
@@ -28,6 +29,7 @@ export const PAGES = {
     "Admin": Admin,
     "MediaLibrary": MediaLibrary,
     "AdminSubscriptions": AdminSubscriptions,
+    "MarqueeEvents": MarqueeEvents,
 }
 
 export const pagesConfig = {
