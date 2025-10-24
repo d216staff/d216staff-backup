@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -11,10 +12,12 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import QRScanner from "../components/events/QRScanner";
+import ManualCheckIn from "../components/events/ManualCheckIn"; // New import
 
 export default function EventScanner() {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [showScanner, setShowScanner] = useState(false);
+  const [showManualCheckIn, setShowManualCheckIn] = useState(false); // New state
   const [lastScan, setLastScan] = useState(null);
   const [scanResult, setScanResult] = useState(null);
   
@@ -39,13 +42,26 @@ export default function EventScanner() {
     enabled: !!selectedEvent,
   });
 
+  // New query to fetch RSVPs for manual check-in
+  const { data: rsvps } = useQuery({
+    queryKey: ['rsvps', selectedEvent?.id],
+    queryFn: () => selectedEvent ? base44.entities.RSVP.filter({ event_id: selectedEvent.id, status: 'going' }) : Promise.resolve([]),
+    initialData: [],
+    enabled: !!selectedEvent,
+  });
+
   const checkInMutation = useMutation({
-    mutationFn: async (checkInCode) => {
-      // Find the RSVP with this check-in code
-      const rsvps = await base44.entities.RSVP.filter({ check_in_code: checkInCode, event_id: selectedEvent.id });
+    mutationFn: async (checkInIdentifier) => { // Renamed parameter for flexibility
+      // Find the RSVP with this check-in code or PIN
+      let rsvps = await base44.entities.RSVP.filter({ check_in_code: checkInIdentifier, event_id: selectedEvent.id });
       
+      // If not found by check_in_code, try to find by PIN (assuming PIN is also a filterable field)
       if (rsvps.length === 0) {
-        throw new Error('Invalid QR code or not registered for this event');
+        rsvps = await base44.entities.RSVP.filter({ pin: checkInIdentifier, event_id: selectedEvent.id });
+      }
+
+      if (rsvps.length === 0) {
+        throw new Error('Invalid code or not registered for this event'); // More generic message
       }
 
       const rsvp = rsvps[0];
@@ -64,23 +80,25 @@ export default function EventScanner() {
       const checkIn = await base44.entities.EventCheckIn.create({
         event_id: selectedEvent.id,
         user_email: rsvp.user_email,
-        user_name: rsvp.user_email,
+        user_name: rsvp.user_name || rsvp.user_email, // Use user_name from RSVP if available
         check_in_time: new Date().toISOString(),
-        check_in_method: 'qr_code'
+        check_in_method: 'qr_code' // Keeping original. If distinction is needed, method should be passed as argument.
       });
 
       return { checkIn, rsvp };
     },
     onSuccess: ({ checkIn, rsvp }) => {
       queryClient.invalidateQueries({ queryKey: ['check-ins'] });
+      queryClient.invalidateQueries({ queryKey: ['rsvps', selectedEvent?.id] }); // Invalidate RSVPs to reflect status changes
       setScanResult({ success: true, data: checkIn });
       setLastScan(checkIn);
-      toast.success(`${rsvp.user_email} checked in successfully!`);
+      toast.success(`${rsvp.user_name || rsvp.user_email} checked in successfully!`); // Use user_name for toast
       
       // Auto-hide result after 3 seconds
       setTimeout(() => {
         setScanResult(null);
-        setShowScanner(true);
+        setShowScanner(false); // Hide scanner after successful scan
+        setShowManualCheckIn(false); // Hide manual check-in after successful check-in
       }, 3000);
     },
     onError: (error) => {
@@ -90,7 +108,8 @@ export default function EventScanner() {
       // Auto-hide error after 3 seconds
       setTimeout(() => {
         setScanResult(null);
-        setShowScanner(true);
+        setShowScanner(false); // Hide scanner after error
+        setShowManualCheckIn(false); // Hide manual check-in after error
       }, 3000);
     },
   });
@@ -119,6 +138,11 @@ export default function EventScanner() {
     console.log('Scanned code:', decodedText);
     setShowScanner(false);
     checkInMutation.mutate(decodedText);
+  };
+
+  // New handler for manual check-in
+  const handleManualCheckIn = (rsvp) => {
+    checkInMutation.mutate(rsvp.check_in_code || rsvp.pin);
   };
 
   return (
@@ -187,8 +211,8 @@ export default function EventScanner() {
               </Card>
             </div>
 
-            {/* Scan Button */}
-            {!showScanner && !scanResult && (
+            {/* Scan Button & Manual Check-In Button */}
+            {!showScanner && !scanResult && !showManualCheckIn && ( // Updated condition
               <div className="text-center py-12">
                 <motion.div
                   initial={{ scale: 0.9 }}
@@ -197,7 +221,7 @@ export default function EventScanner() {
                 >
                   <Button
                     onClick={() => setShowScanner(true)}
-                    className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white h-32 w-32 rounded-full text-lg font-bold shadow-lg"
+                    className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white h-32 w-32 rounded-full text-lg font-bold shadow-lg mb-4" // Added mb-4
                   >
                     <div className="flex flex-col items-center gap-2">
                       <Camera className="w-12 h-12" />
@@ -205,7 +229,17 @@ export default function EventScanner() {
                     </div>
                   </Button>
                 </motion.div>
-                <p className="text-[#727CFF] mt-6">Tap to start scanning QR codes</p>
+                <p className="text-[#727CFF] mb-6">Tap to start scanning QR codes</p>
+                
+                {/* New Manual Check-In Button */}
+                <Button
+                  onClick={() => setShowManualCheckIn(true)}
+                  variant="outline"
+                  className="border-[#3210FC]/50 text-[#727CFF]"
+                >
+                  <User className="w-4 h-4 mr-2" />
+                  Manual Check-In
+                </Button>
               </div>
             )}
 
@@ -289,6 +323,17 @@ export default function EventScanner() {
         <QRScanner
           onScan={handleScan}
           onClose={() => setShowScanner(false)}
+        />
+      )}
+
+      {/* Manual Check-In Modal */}
+      {showManualCheckIn && selectedEvent && (
+        <ManualCheckIn
+          event={selectedEvent}
+          rsvps={rsvps}
+          checkIns={checkIns}
+          onCheckIn={handleManualCheckIn}
+          onClose={() => setShowManualCheckIn(false)}
         />
       )}
     </div>

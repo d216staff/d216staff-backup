@@ -62,20 +62,24 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
       if (userRsvp) {
         return base44.entities.RSVP.update(userRsvp.id, { status });
       } else {
-        // Generate unique check-in code when creating RSVP
+        // Generate unique check-in code and 5-digit PIN
         const checkInCode = `${event.id}-${user.email}-${Date.now()}`.replace(/[^a-zA-Z0-9]/g, '');
+        const pin = Math.floor(10000 + Math.random() * 90000).toString();
+        
         return base44.entities.RSVP.create({
           event_id: event.id,
           user_email: user.email,
+          user_name: user.full_name,
           status,
-          check_in_code: checkInCode
+          check_in_code: checkInCode,
+          pin: pin
         });
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rsvps', event.id] });
       queryClient.invalidateQueries({ queryKey: ['my-rsvps'] });
-      toast.success(userRsvp ? 'RSVP updated!' : 'RSVP confirmed!');
+      toast.success(userRsvp ? 'RSVP updated!' : 'RSVP confirmed! Check your email for your check-in PIN.');
     },
   });
 
