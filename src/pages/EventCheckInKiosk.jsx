@@ -1,0 +1,163 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { CheckCircle, Search, Loader2, UserCheck } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
+
+export default function EventCheckInKiosk() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [lastCheckedIn, setLastCheckedIn] = useState(null);
+  const queryClient = useQueryClient();
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const eventId = urlParams.get('eventId');
+
+  const { data: event } = useQuery({
+    queryKey: ['event', eventId],
+    queryFn: async () => {
+      const events = await base44.entities.Event.list();
+      return events.find(e => e.id === eventId);
+    },
+    enabled: !!eventId,
+  });
+
+  const { data: rsvps } = useQuery({
+    queryKey: ['rsvps', eventId],
+    queryFn: () => base44.entities.RSVP.filter({ event_id: eventId, status: 'going' }),
+    initialData: [],
+    enabled: !!eventId,
+  });
+
+  const { data: checkIns } = useQuery({
+    queryKey: ['check-ins', eventId],
+    queryFn: () => base44.entities.EventCheckIn.filter({ event_id: eventId }),
+    initialData: [],
+    enabled: !!eventId,
+  });
+
+  const checkInMutation = useMutation({
+    mutationFn: (data) => base44.entities.EventCheckIn.create(data),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['check-ins'] });
+      setLastCheckedIn(data);
+      setShowSuccess(true);
+      setSearchQuery("");
+      toast.success('Checked in successfully!');
+      setTimeout(() => setShowSuccess(false), 3000);
+    },
+  });
+
+  const filteredAttendees = rsvps.filter(r => 
+    r.user_email?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const handleCheckIn = (rsvp) => {
+    const alreadyCheckedIn = checkIns.some(ci => ci.user_email === rsvp.user_email);
+    if (alreadyCheckedIn) {
+      toast.error('Already checked in!');
+      return;
+    }
+
+    checkInMutation.mutate({
+      event_id: eventId,
+      user_email: rsvp.user_email,
+      user_name: rsvp.user_email,
+      check_in_time: new Date().toISOString(),
+      check_in_method: 'kiosk'
+    });
+  };
+
+  if (!event) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-12 h-12 text-[#3210FC] animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-[#20124D] to-[#3210FC]/20 flex items-center justify-center p-4">
+      <AnimatePresence mode="wait">
+        {showSuccess ? (
+          <motion.div
+            key="success"
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0, opacity: 0 }}
+            className="text-center"
+          >
+            <motion.div
+              animate={{ scale: [1, 1.2, 1] }}
+              transition={{ duration: 0.5 }}
+            >
+              <CheckCircle className="w-32 h-32 text-green-400 mx-auto mb-6" />
+            </motion.div>
+            <h2 className="text-4xl font-bold text-white mb-2">Welcome!</h2>
+            <p className="text-2xl text-[#727CFF]">You're checked in</p>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="form"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="w-full max-w-2xl"
+          >
+            <Card className="bg-[#20124D]/90 backdrop-blur-sm border-[#3210FC]/50 p-8">
+              <div className="text-center mb-8">
+                <UserCheck className="w-16 h-16 text-[#3210FC] mx-auto mb-4" />
+                <h1 className="text-3xl font-bold text-white mb-2">{event.title}</h1>
+                <p className="text-[#727CFF]">Check-In Kiosk</p>
+              </div>
+
+              <div className="mb-6">
+                <div className="relative">
+                  <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-6 h-6 text-[#727CFF]" />
+                  <Input
+                    placeholder="Enter your email to check in..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-14 h-16 text-lg bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3 max-h-96 overflow-y-auto">
+                {searchQuery && filteredAttendees.map((attendee) => {
+                  const isCheckedIn = checkIns.some(ci => ci.user_email === attendee.user_email);
+                  return (
+                    <motion.div
+                      key={attendee.id}
+                      initial={{ opacity: 0, x: -20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                    >
+                      <Button
+                        onClick={() => handleCheckIn(attendee)}
+                        disabled={isCheckedIn || checkInMutation.isPending}
+                        className={`w-full h-20 text-lg justify-between ${
+                          isCheckedIn 
+                            ? 'bg-green-600/20 border-green-600/50' 
+                            : 'bg-[#3210FC] hover:bg-[#3210FC]/90'
+                        } text-white`}
+                        variant={isCheckedIn ? "outline" : "default"}
+                      >
+                        <span>{attendee.user_email}</span>
+                        {isCheckedIn && <CheckCircle className="w-6 h-6" />}
+                      </Button>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

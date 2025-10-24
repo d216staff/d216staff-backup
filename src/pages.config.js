@@ -12,6 +12,8 @@ import Admin from './pages/Admin';
 import MediaLibrary from './pages/MediaLibrary';
 import AdminSubscriptions from './pages/AdminSubscriptions';
 import MarqueeEvents from './pages/MarqueeEvents';
+import EventCheckInAdmin from './pages/EventCheckInAdmin';
+import EventCheckInKiosk from './pages/EventCheckInKiosk';
 import Layout from './Layout.jsx';
 
 
@@ -30,6 +32,8 @@ export const PAGES = {
     "MediaLibrary": MediaLibrary,
     "AdminSubscriptions": AdminSubscriptions,
     "MarqueeEvents": MarqueeEvents,
+    "EventCheckInAdmin": EventCheckInAdmin,
+    "EventCheckInKiosk": EventCheckInKiosk,
 }
 
 export const pagesConfig = {

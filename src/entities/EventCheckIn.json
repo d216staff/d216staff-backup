@@ -10,18 +10,42 @@
       "type": "string",
       "description": "User email who checked in"
     },
+    "user_name": {
+      "type": "string",
+      "description": "User full name"
+    },
     "check_in_time": {
       "type": "string",
       "format": "date-time",
       "description": "Check-in timestamp"
     },
+    "check_in_method": {
+      "type": "string",
+      "enum": [
+        "qr_code",
+        "manual",
+        "kiosk",
+        "mobile_app"
+      ],
+      "description": "Method used to check in"
+    },
+    "is_vip": {
+      "type": "boolean",
+      "default": false,
+      "description": "VIP attendee flag"
+    },
     "notes": {
       "type": "string",
       "description": "Check-in notes"
+    },
+    "location": {
+      "type": "string",
+      "description": "Check-in location"
     }
   },
   "required": [
     "event_id",
-    "user_email"
+    "user_email",
+    "user_name"
   ]
 }
