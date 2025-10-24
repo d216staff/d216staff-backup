@@ -1,3 +1,4 @@
+
 import React from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -5,7 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Image, Calendar, BookOpen, Users, Video, MessageCircle, Shield, Crown } from "lucide-react";
+import { Image, Calendar, BookOpen, Users, Video, MessageCircle, Shield, Crown, QrCode } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function Admin() {
@@ -32,6 +33,20 @@ export default function Admin() {
   }
 
   const adminSections = [
+    {
+      title: "QR Scanner",
+      description: "Scan guest QR codes for check-in",
+      icon: QrCode,
+      url: createPageUrl("EventScanner"),
+      color: "from-green-600 to-emerald-600"
+    },
+    {
+      title: "Check-In Dashboard",
+      description: "Monitor event attendance in real-time",
+      icon: Users,
+      url: createPageUrl("EventCheckInAdmin"),
+      color: "from-cyan-600 to-blue-600"
+    },
     {
       title: "Subscriptions",
       description: "Manage member subscriptions",

@@ -24,6 +24,10 @@
       "type": "number",
       "default": 0,
       "description": "Number of additional guests"
+    },
+    "check_in_code": {
+      "type": "string",
+      "description": "Unique check-in code for QR scanning"
     }
   },
   "required": [

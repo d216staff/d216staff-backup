@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar, MapPin, Users, Clock, CheckCircle, X, QrCode, Edit, Trash2 } from "lucide-react";
 import { format, isPast, isToday } from "date-fns";
 import { toast } from "sonner";
+import QRCode from "react-qr-code"; // Import for QR code generation
 
 import EventFormModal from "./EventFormModal";
 
@@ -31,6 +32,7 @@ const typeLabels = {
 export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
   const queryClient = useQueryClient();
   const [showEditForm, setShowEditForm] = useState(false);
+  const [showQRCode, setShowQRCode] = useState(false);
   
   const { data: rsvps } = useQuery({
     queryKey: ['rsvps', event.id],
@@ -57,14 +59,17 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
   const canCheckIn = isToday(eventDate) && userRsvp?.status === 'going';
 
   const rsvpMutation = useMutation({
-    mutationFn: (status) => {
+    mutationFn: async (status) => {
       if (userRsvp) {
         return base44.entities.RSVP.update(userRsvp.id, { status });
       } else {
+        // Generate unique check-in code when creating RSVP
+        const checkInCode = `${event.id}-${user.email}-${Date.now()}`.replace(/[^a-zA-Z0-9]/g, '');
         return base44.entities.RSVP.create({
           event_id: event.id,
           user_email: user.email,
-          status
+          status,
+          check_in_code: checkInCode
         });
       }
     },
@@ -305,6 +310,17 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
                     You're Going!
                   </Button>
                   
+                  {userRsvp.check_in_code && (
+                    <Button
+                      onClick={() => setShowQRCode(true)}
+                      variant="outline"
+                      className="w-full border-[#3210FC]/50 text-[#727CFF]"
+                    >
+                      <QrCode className="w-4 h-4 mr-2" />
+                      Show My QR Code
+                    </Button>
+                  )}
+
                   {canCheckIn && !checkIn && (
                     <Button
                       onClick={() => checkInMutation.mutate()}
@@ -348,6 +364,34 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
           )}
         </div>
       </DialogContent>
+
+      {showQRCode && userRsvp?.check_in_code && (
+        <Dialog open={showQRCode} onOpenChange={setShowQRCode}>
+          <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-white text-center text-2xl">Your Event QR Code</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col items-center gap-6 py-6">
+              <div className="bg-white p-6 rounded-lg">
+                <QRCode value={userRsvp.check_in_code} size={256} />
+              </div>
+              <div className="text-center">
+                <h3 className="text-white font-semibold mb-2">{event.title}</h3>
+                <p className="text-[#727CFF] text-sm mb-2">
+                  {format(new Date(event.date), "MMM d, yyyy • h:mm a")}
+                </p>
+                <div className="bg-[#3210FC]/20 border border-[#3210FC]/50 rounded-lg p-4 mt-4">
+                  <p className="text-white font-medium mb-1">{user.full_name}</p>
+                  <p className="text-[#727CFF] text-sm">{user.email}</p>
+                </div>
+              </div>
+              <p className="text-[#727CFF] text-sm text-center">
+                Show this QR code at the event entrance for quick check-in
+              </p>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </Dialog>
   );
 }
