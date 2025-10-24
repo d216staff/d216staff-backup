@@ -1,16 +1,16 @@
-
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Plus, Grid3x3, LayoutList, Layers, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar, MapPin, Plus, Grid3x3, LayoutList, Layers, ChevronLeft, ChevronRight, Edit, Ticket, CheckCircle } from "lucide-react";
 import { format } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { toast } from "sonner";
 
 import EventDetailsModal from "../components/events/EventDetailsModal";
 import EventFormModal from "../components/events/EventFormModal";
@@ -22,7 +22,11 @@ export default function Events() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [viewMode, setViewMode] = useState("grid");
   const [carouselIndex, setCarouselIndex] = useState(0);
+  const [editingEvent, setEditingEvent] = useState(null);
+  const touchStartX = useRef(0);
+  const touchEndX = useRef(0);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const { data: events, isLoading } = useQuery({
     queryKey: ['events'],
@@ -35,6 +39,43 @@ export default function Events() {
     queryFn: () => base44.auth.me().catch(() => null),
   });
 
+  const { data: allRsvps } = useQuery({
+    queryKey: ['all-rsvps'],
+    queryFn: async () => {
+      if (!user) return [];
+      return base44.entities.RSVP.filter({ user_email: user.email, status: 'going' });
+    },
+    enabled: !!user,
+    initialData: [],
+  });
+
+  const rsvpMutation = useMutation({
+    mutationFn: async ({ eventId, status }) => {
+      const existingRsvp = allRsvps.find(r => r.event_id === eventId);
+      
+      if (existingRsvp) {
+        return base44.entities.RSVP.update(existingRsvp.id, { status });
+      } else {
+        const checkInCode = `${eventId}-${user.email}-${Date.now()}`.replace(/[^a-zA-Z0-9]/g, '');
+        const pin = Math.floor(10000 + Math.random() * 90000).toString();
+        
+        return base44.entities.RSVP.create({
+          event_id: eventId,
+          user_email: user.email,
+          user_name: user.full_name,
+          status,
+          check_in_code: checkInCode,
+          pin: pin
+        });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-rsvps'] });
+      queryClient.invalidateQueries({ queryKey: ['rsvps'] });
+      toast.success('RSVP confirmed!');
+    },
+  });
+
   const isAdmin = user?.role === 'admin';
 
   const filteredEvents = selectedType === "all" 
@@ -45,14 +86,48 @@ export default function Events() {
   const pastEvents = filteredEvents.filter(e => new Date(e.date) < new Date());
   const displayEvents = showPast ? pastEvents : upcomingEvents;
 
-  const featuredEvents = upcomingEvents.slice(0, 5);
-
   const handlePrevSlide = () => {
     setCarouselIndex((prev) => (prev === 0 ? displayEvents.length - 1 : prev - 1));
   };
 
   const handleNextSlide = () => {
     setCarouselIndex((prev) => (prev === displayEvents.length - 1 ? 0 : prev + 1));
+  };
+
+  // Touch handlers for swipe
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+
+  const handleTouchMove = (e) => {
+    touchEndX.current = e.touches[0].clientX;
+  };
+
+  const handleTouchEnd = () => {
+    if (touchStartX.current - touchEndX.current > 50) {
+      handleNextSlide();
+    }
+    if (touchEndX.current - touchStartX.current > 50) {
+      handlePrevSlide();
+    }
+  };
+
+  const handleRSVP = (e, event) => {
+    e.stopPropagation();
+    if (!user) {
+      base44.auth.redirectToLogin(window.location.pathname);
+      return;
+    }
+    rsvpMutation.mutate({ eventId: event.id, status: 'going' });
+  };
+
+  const handleEditClick = (e, event) => {
+    e.stopPropagation();
+    setEditingEvent(event);
+  };
+
+  const isRSVPed = (eventId) => {
+    return allRsvps.some(r => r.event_id === eventId);
   };
 
   const typeColors = {
@@ -124,7 +199,6 @@ export default function Events() {
         )}
       </div>
 
-      {/* View Mode Toggles - Always Visible */}
       <div className="px-4 mb-4 flex justify-center gap-2 flex-wrap">
         <Button
           onClick={() => setViewMode("grid")}
@@ -214,9 +288,15 @@ export default function Events() {
         </div>
       </div>
 
+      {/* Carousel View */}
       {viewMode === "carousel" && displayEvents.length > 0 && (
         <div className="px-4 mb-8">
-          <div className="relative">
+          <div 
+            className="relative"
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+          >
             <AnimatePresence mode="wait">
               <motion.div
                 key={carouselIndex}
@@ -227,7 +307,17 @@ export default function Events() {
                 onClick={() => setSelectedEvent(displayEvents[carouselIndex])}
                 className="cursor-pointer"
               >
-                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden">
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden relative">
+                  {isAdmin && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={(e) => handleEditClick(e, displayEvents[carouselIndex])}
+                      className="absolute top-2 right-2 z-10 bg-black/50 hover:bg-black/70 text-white h-8 w-8"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                  )}
                   {displayEvents[carouselIndex].image_url && (
                     <div className="relative h-64 overflow-hidden">
                       <img 
@@ -262,6 +352,41 @@ export default function Events() {
                         {displayEvents[carouselIndex].description}
                       </p>
                     )}
+                    <div className="flex gap-2">
+                      {!showPast && (
+                        isRSVPed(displayEvents[carouselIndex].id) ? (
+                          <Button 
+                            className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedEvent(displayEvents[carouselIndex]);
+                            }}
+                          >
+                            <CheckCircle className="w-4 h-4 mr-2" />
+                            You're Going
+                          </Button>
+                        ) : (
+                          <Button 
+                            onClick={(e) => handleRSVP(e, displayEvents[carouselIndex])}
+                            className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+                            disabled={rsvpMutation.isPending}
+                          >
+                            <Ticket className="w-4 h-4 mr-2" />
+                            RSVP
+                          </Button>
+                        )
+                      )}
+                      <Button 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedEvent(displayEvents[carouselIndex]);
+                        }}
+                        variant="outline"
+                        className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                      >
+                        View Details
+                      </Button>
+                    </div>
                   </div>
                 </Card>
               </motion.div>
@@ -305,6 +430,7 @@ export default function Events() {
         </div>
       )}
 
+      {/* Grid View */}
       {viewMode === "grid" && displayEvents.length > 0 && (
         <div className="px-4 grid grid-cols-1 md:grid-cols-2 gap-4">
           {displayEvents.map((event, index) => (
@@ -315,7 +441,17 @@ export default function Events() {
               transition={{ delay: index * 0.05 }}
               onClick={() => setSelectedEvent(event)}
             >
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden cursor-pointer hover:border-[#3210FC] transition-all">
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden cursor-pointer hover:border-[#3210FC] transition-all relative">
+                {isAdmin && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={(e) => handleEditClick(e, event)}
+                    className="absolute top-2 right-2 z-10 bg-black/50 hover:bg-black/70 text-white h-8 w-8"
+                  >
+                    <Edit className="w-4 h-4" />
+                  </Button>
+                )}
                 {event.image_url && (
                   <div className="relative h-40 overflow-hidden">
                     <img 
@@ -331,10 +467,36 @@ export default function Events() {
                 )}
                 <div className="p-3">
                   <h3 className="font-semibold text-white text-sm mb-2 line-clamp-2">{event.title}</h3>
-                  <div className="flex items-center gap-2 text-xs text-[#727CFF]">
+                  <div className="flex items-center gap-2 text-xs text-[#727CFF] mb-3">
                     <Calendar className="w-3 h-3" />
                     {format(new Date(event.date), "MMM d • h:mm a")}
                   </div>
+                  {!showPast && (
+                    <div className="flex gap-2">
+                      {isRSVPed(event.id) ? (
+                        <Button 
+                          size="sm"
+                          className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs h-8"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                          }}
+                        >
+                          <CheckCircle className="w-3 h-3 mr-1" />
+                          Going
+                        </Button>
+                      ) : (
+                        <Button 
+                          size="sm"
+                          onClick={(e) => handleRSVP(e, event)}
+                          className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white text-xs h-8"
+                          disabled={rsvpMutation.isPending}
+                        >
+                          <Ticket className="w-3 h-3 mr-1" />
+                          RSVP
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </Card>
             </motion.div>
@@ -342,6 +504,7 @@ export default function Events() {
         </div>
       )}
 
+      {/* List View */}
       {viewMode === "list" && displayEvents.length > 0 && (
         <div className="px-4 space-y-3">
           {displayEvents.map((event, index) => (
@@ -352,7 +515,17 @@ export default function Events() {
               transition={{ delay: index * 0.05 }}
               onClick={() => setSelectedEvent(event)}
             >
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden cursor-pointer hover:border-[#3210FC] transition-all">
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden cursor-pointer hover:border-[#3210FC] transition-all relative">
+                {isAdmin && (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={(e) => handleEditClick(e, event)}
+                    className="absolute top-2 right-2 z-10 bg-black/50 hover:bg-black/70 text-white h-8 w-8"
+                  >
+                    <Edit className="w-4 h-4" />
+                  </Button>
+                )}
                 <div className="flex gap-3 p-3">
                   {event.image_url && (
                     <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0">
@@ -366,7 +539,7 @@ export default function Events() {
                         {event.event_type === 'district_house' ? 'TDH' : event.event_type === 'marquee' ? 'Marquee' : 'Online'}
                       </Badge>
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1 mb-2">
                       <div className="flex items-center gap-2 text-xs text-[#727CFF]">
                         <Calendar className="w-3 h-3" />
                         {format(new Date(event.date), "MMM d • h:mm a")}
@@ -378,6 +551,32 @@ export default function Events() {
                         </div>
                       )}
                     </div>
+                    {!showPast && (
+                      <div className="flex gap-2">
+                        {isRSVPed(event.id) ? (
+                          <Button 
+                            size="sm"
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs h-7"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                            }}
+                          >
+                            <CheckCircle className="w-3 h-3 mr-1" />
+                            Going
+                          </Button>
+                        ) : (
+                          <Button 
+                            size="sm"
+                            onClick={(e) => handleRSVP(e, event)}
+                            className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white text-xs h-7"
+                            disabled={rsvpMutation.isPending}
+                          >
+                            <Ticket className="w-3 h-3 mr-1" />
+                            RSVP
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </Card>
@@ -405,6 +604,13 @@ export default function Events() {
       {showCreateForm && (
         <EventFormModal
           onClose={() => setShowCreateForm(false)}
+        />
+      )}
+
+      {editingEvent && (
+        <EventFormModal
+          event={editingEvent}
+          onClose={() => setEditingEvent(null)}
         />
       )}
     </div>
