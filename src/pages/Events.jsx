@@ -19,7 +19,7 @@ export default function Events() {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [showPast, setShowPast] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [viewMode, setViewMode] = useState("grid"); // grid, list, carousel
+  const [viewMode, setViewMode] = useState("grid");
   const [carouselIndex, setCarouselIndex] = useState(0);
   const navigate = useNavigate();
 
@@ -44,15 +44,14 @@ export default function Events() {
   const pastEvents = filteredEvents.filter(e => new Date(e.date) < new Date());
   const displayEvents = showPast ? pastEvents : upcomingEvents;
 
-  // Featured events for carousel (first 5 upcoming)
   const featuredEvents = upcomingEvents.slice(0, 5);
 
   const handlePrevSlide = () => {
-    setCarouselIndex((prev) => (prev === 0 ? featuredEvents.length - 1 : prev - 1));
+    setCarouselIndex((prev) => (prev === 0 ? displayEvents.length - 1 : prev - 1));
   };
 
   const handleNextSlide = () => {
-    setCarouselIndex((prev) => (prev === featuredEvents.length - 1 ? 0 : prev + 1));
+    setCarouselIndex((prev) => (prev === displayEvents.length - 1 ? 0 : prev + 1));
   };
 
   const typeColors = {
@@ -67,7 +66,6 @@ export default function Events() {
     online: "Online Event"
   };
 
-  // Responsive view mode - use carousel on mobile by default
   React.useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth < 768) {
@@ -84,7 +82,6 @@ export default function Events() {
 
   return (
     <div className="pb-6">
-      {/* Header */}
       <div className="px-4 pt-6 pb-4">
         <div className="flex justify-between items-start mb-4">
           <div>
@@ -108,7 +105,6 @@ export default function Events() {
           )}
         </div>
 
-        {/* Event Counter */}
         {displayEvents.length > 0 && (
           <div className="text-center mb-4">
             <div className="inline-flex items-center gap-2 bg-[#3210FC]/20 border border-[#3210FC]/50 rounded-full px-4 py-2">
@@ -127,7 +123,6 @@ export default function Events() {
         )}
       </div>
 
-      {/* View Mode Toggles - Desktop Only */}
       <div className="px-4 mb-4 hidden md:flex justify-center gap-2">
         <Button
           onClick={() => setViewMode("grid")}
@@ -167,7 +162,6 @@ export default function Events() {
         </Button>
       </div>
 
-      {/* Filter Tabs */}
       <div className="px-4 mb-6 overflow-x-auto">
         <Tabs value={selectedType} onValueChange={setSelectedType}>
           <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 w-full justify-start">
@@ -199,12 +193,11 @@ export default function Events() {
         </Tabs>
       </div>
 
-      {/* Time Filter */}
       <div className="px-4 mb-6">
         <div className="flex gap-2">
           <Button
             variant={!showPast ? "default" : "outline"}
-            onClick(() => setShowPast(false)}
+            onClick={() => setShowPast(false)}
             className={!showPast ? "bg-[#3210FC] text-white hover:bg-[#3210FC]/90" : "border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"}
           >
             Upcoming
@@ -219,7 +212,6 @@ export default function Events() {
         </div>
       </div>
 
-      {/* Carousel View */}
       {viewMode === "carousel" && displayEvents.length > 0 && (
         <div className="px-4 mb-8">
           <div className="relative">
@@ -273,7 +265,6 @@ export default function Events() {
               </motion.div>
             </AnimatePresence>
 
-            {/* Navigation Arrows */}
             {displayEvents.length > 1 && (
               <>
                 <Button
@@ -294,7 +285,6 @@ export default function Events() {
             )}
           </div>
 
-          {/* Dots Indicator */}
           {displayEvents.length > 1 && (
             <div className="flex justify-center gap-2 mt-4">
               {displayEvents.map((_, index) => (
@@ -313,7 +303,6 @@ export default function Events() {
         </div>
       )}
 
-      {/* Grid View (2x2) */}
       {viewMode === "grid" && displayEvents.length > 0 && (
         <div className="px-4 grid grid-cols-1 md:grid-cols-2 gap-4">
           {displayEvents.map((event, index) => (
@@ -351,7 +340,6 @@ export default function Events() {
         </div>
       )}
 
-      {/* List View */}
       {viewMode === "list" && displayEvents.length > 0 && (
         <div className="px-4 space-y-3">
           {displayEvents.map((event, index) => (
