@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
@@ -123,14 +124,15 @@ export default function Events() {
         )}
       </div>
 
-      <div className="px-4 mb-4 hidden md:flex justify-center gap-2">
+      {/* View Mode Toggles - Always Visible */}
+      <div className="px-4 mb-4 flex justify-center gap-2 flex-wrap">
         <Button
           onClick={() => setViewMode("grid")}
           variant={viewMode === "grid" ? "default" : "outline"}
           size="sm"
           className={viewMode === "grid" 
             ? "bg-[#3210FC] text-white hover:bg-[#3210FC]/90" 
-            : "border-[#3210FC]/50 text-[#727CFF]"
+            : "border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
           }
         >
           <Grid3x3 className="w-4 h-4 mr-2" />
@@ -142,7 +144,7 @@ export default function Events() {
           size="sm"
           className={viewMode === "list" 
             ? "bg-[#3210FC] text-white hover:bg-[#3210FC]/90" 
-            : "border-[#3210FC]/50 text-[#727CFF]"
+            : "border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
           }
         >
           <LayoutList className="w-4 h-4 mr-2" />
@@ -154,7 +156,7 @@ export default function Events() {
           size="sm"
           className={viewMode === "carousel" 
             ? "bg-[#3210FC] text-white hover:bg-[#3210FC]/90" 
-            : "border-[#3210FC]/50 text-[#727CFF]"
+            : "border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
           }
         >
           <Layers className="w-4 h-4 mr-2" />
