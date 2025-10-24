@@ -2,11 +2,12 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X, Plus, ShoppingCart } from "lucide-react";
+import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X, Plus, ShoppingCart, Grid3x3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
+import QuickAccessMenu from "../components/shared/QuickAccessMenu";
 
 const navigationItems = [
   { title: "Home", url: createPageUrl("Home"), icon: Home },
@@ -28,6 +29,7 @@ const menuItems = [
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [quickAccessOpen, setQuickAccessOpen] = useState(false);
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -136,6 +138,17 @@ export default function Layout({ children, currentPageName }) {
             </Link>
             
             <div className="flex items-center gap-2">
+              {/* Quick Access Grid */}
+              <Button 
+                size="icon" 
+                variant="ghost"
+                onClick={() => setQuickAccessOpen(true)}
+                className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
+                style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+              >
+                <Grid3x3 className="w-5 h-5" />
+              </Button>
+
               {/* Calendar Icon */}
               <Link to={createPageUrl("Events")}>
                 <Button 
@@ -186,6 +199,13 @@ export default function Layout({ children, currentPageName }) {
           </div>
         </div>
       </header>
+
+      {/* Quick Access Menu */}
+      <QuickAccessMenu 
+        isOpen={quickAccessOpen}
+        onClose={() => setQuickAccessOpen(false)}
+        user={user}
+      />
 
       {/* Hamburger Menu Overlay */}
       <AnimatePresence>
