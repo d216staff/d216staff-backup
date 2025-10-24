@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -7,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
-import QuickAccessMenu from "../components/shared/QuickAccessMenu";
+import QuickAccessMenu from "./components/shared/QuickAccessMenu";
 
 const navigationItems = [
   { title: "Home", url: createPageUrl("Home"), icon: Home },
@@ -144,7 +143,6 @@ export default function Layout({ children, currentPageName }) {
                 variant="ghost"
                 onClick={() => setQuickAccessOpen(true)}
                 className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
-                style={{ pointerEvents: 'auto', cursor: 'pointer' }}
               >
                 <Grid3x3 className="w-5 h-5" />
               </Button>
@@ -155,7 +153,6 @@ export default function Layout({ children, currentPageName }) {
                   size="icon" 
                   variant="ghost"
                   className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
-                  style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                 >
                   <Calendar className="w-5 h-5" />
                 </Button>
@@ -167,7 +164,6 @@ export default function Layout({ children, currentPageName }) {
                   size="icon" 
                   variant="ghost"
                   className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
-                  style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                 >
                   <ShoppingCart className="w-5 h-5" />
                 </Button>
@@ -180,7 +176,6 @@ export default function Layout({ children, currentPageName }) {
                     size="icon" 
                     variant="ghost"
                     className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
-                    style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                   >
                     <Plus className="w-5 h-5" />
                   </Button>
@@ -191,7 +186,6 @@ export default function Layout({ children, currentPageName }) {
               <button 
                 onClick={() => setMenuOpen(true)}
                 className="text-white p-2 hover:text-[#3210FC] transition-colors z-50"
-                style={{ pointerEvents: 'auto', cursor: 'pointer' }}
               >
                 <Menu className="w-6 h-6" />
               </button>
@@ -216,7 +210,6 @@ export default function Layout({ children, currentPageName }) {
             exit={{ x: "100%" }}
             transition={{ type: "tween", duration: 0.3 }}
             className="fixed inset-0 z-[100] bg-[#20124D]"
-            style={{ pointerEvents: 'auto' }}
           >
             <div className="flex flex-col h-full">
               {/* Menu Header */}
@@ -232,7 +225,6 @@ export default function Layout({ children, currentPageName }) {
                 <button 
                   onClick={() => setMenuOpen(false)} 
                   className="text-white p-2"
-                  style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                 >
                   <X className="w-6 h-6" />
                 </button>
@@ -246,7 +238,6 @@ export default function Layout({ children, currentPageName }) {
                     to={item.url}
                     onClick={() => setMenuOpen(false)}
                     className="text-white text-2xl font-light hover:text-[#3210FC] transition-colors text-center"
-                    style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                   >
                     {item.title}
                   </Link>
@@ -258,7 +249,6 @@ export default function Layout({ children, currentPageName }) {
                       to={createPageUrl("Admin")}
                       onClick={() => setMenuOpen(false)}
                       className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
-                      style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                     >
                       Admin Dashboard
                     </Link>
@@ -266,7 +256,6 @@ export default function Layout({ children, currentPageName }) {
                       to={createPageUrl("MediaLibrary")}
                       onClick={() => setMenuOpen(false)}
                       className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
-                      style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                     >
                       Media Library
                     </Link>
@@ -277,10 +266,7 @@ export default function Layout({ children, currentPageName }) {
               {/* Become a Member Button */}
               <div className="p-6">
                 <Link to={createPageUrl("Memberships")} onClick={() => setMenuOpen(false)}>
-                  <Button 
-                    className="w-full btn-primary text-white py-6 text-lg font-semibold"
-                    style={{ pointerEvents: 'auto', cursor: 'pointer' }}
-                  >
+                  <Button className="w-full btn-primary text-white py-6 text-lg font-semibold">
                     BECOME A MEMBER
                   </Button>
                 </Link>
@@ -307,7 +293,6 @@ export default function Layout({ children, currentPageName }) {
                 key={item.title}
                 to={item.url}
                 className="flex flex-col items-center gap-1 min-w-0 flex-1"
-                style={{ pointerEvents: 'auto', cursor: 'pointer' }}
               >
                 <div className={`transition-all duration-300 ${
                   isActive 
