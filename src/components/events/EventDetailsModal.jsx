@@ -13,7 +13,6 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar, MapPin, Users, Clock, CheckCircle, X, QrCode, Edit, Trash2 } from "lucide-react";
 import { format, isPast, isToday } from "date-fns";
 import { toast } from "sonner";
-import QRCode from "react-qr-code"; // Import for QR code generation
 
 import EventFormModal from "./EventFormModal";
 
@@ -365,6 +364,7 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
         </div>
       </DialogContent>
 
+      {/* QR Code Dialog */}
       {showQRCode && userRsvp?.check_in_code && (
         <Dialog open={showQRCode} onOpenChange={setShowQRCode}>
           <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-md">
@@ -373,7 +373,11 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
             </DialogHeader>
             <div className="flex flex-col items-center gap-6 py-6">
               <div className="bg-white p-6 rounded-lg">
-                <QRCode value={userRsvp.check_in_code} size={256} />
+                <img 
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(userRsvp.check_in_code)}`}
+                  alt="Your Check-In QR Code"
+                  className="w-64 h-64"
+                />
               </div>
               <div className="text-center">
                 <h3 className="text-white font-semibold mb-2">{event.title}</h3>

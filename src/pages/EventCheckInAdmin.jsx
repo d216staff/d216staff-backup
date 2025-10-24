@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +15,6 @@ import {
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import QRCode from "react-qr-code";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 
@@ -362,9 +362,10 @@ export default function EventCheckInAdmin() {
             </DialogHeader>
             <div className="flex flex-col items-center gap-6 py-6">
               <div className="bg-white p-6 rounded-lg">
-                <QRCode 
-                  value={`${window.location.origin}${createPageUrl(`EventCheckInKiosk?eventId=${selectedEvent.id}`)}`}
-                  size={256}
+                <img 
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(window.location.origin + createPageUrl(`EventCheckInKiosk?eventId=${selectedEvent.id}`))}`}
+                  alt="Event QR Code"
+                  className="w-64 h-64"
                 />
               </div>
               <div className="text-center">

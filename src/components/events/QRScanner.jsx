@@ -1,66 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Html5QrcodeScanner, Html5Qrcode } from 'html5-qrcode';
+import React, { useState } from 'react';
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Camera, X, AlertCircle } from 'lucide-react';
+import { Input } from "@/components/ui/input";
+import { Camera, X, AlertCircle, Upload } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function QRScanner({ onScan, onClose }) {
-  const scannerRef = useRef(null);
-  const [scanning, setScanning] = useState(false);
+  const [manualCode, setManualCode] = useState('');
   const [error, setError] = useState(null);
-  const html5QrCodeRef = useRef(null);
 
-  useEffect(() => {
-    const startScanner = async () => {
-      try {
-        const config = {
-          fps: 10,
-          qrbox: { width: 250, height: 250 },
-          aspectRatio: 1.0,
-        };
-
-        html5QrCodeRef.current = new Html5Qrcode("qr-reader");
-
-        await html5QrCodeRef.current.start(
-          { facingMode: "environment" },
-          config,
-          (decodedText) => {
-            console.log('QR Code detected:', decodedText);
-            onScan(decodedText);
-            stopScanner();
-          },
-          (errorMessage) => {
-            // Ignore error messages during scanning (they're frequent)
-          }
-        );
-
-        setScanning(true);
-        setError(null);
-      } catch (err) {
-        console.error('Scanner error:', err);
-        setError('Failed to start camera. Please check permissions.');
-      }
-    };
-
-    const stopScanner = async () => {
-      if (html5QrCodeRef.current?.isScanning) {
-        try {
-          await html5QrCodeRef.current.stop();
-          html5QrCodeRef.current.clear();
-        } catch (err) {
-          console.error('Error stopping scanner:', err);
-        }
-      }
-      setScanning(false);
-    };
-
-    startScanner();
-
-    return () => {
-      stopScanner();
-    };
-  }, [onScan]);
+  const handleManualSubmit = (e) => {
+    e.preventDefault();
+    if (manualCode.trim()) {
+      onScan(manualCode.trim());
+    }
+  };
 
   return (
     <motion.div
@@ -74,7 +28,7 @@ export default function QRScanner({ onScan, onClose }) {
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center gap-2">
               <Camera className="w-5 h-5 text-[#3210FC]" />
-              <h2 className="text-xl font-bold text-white">Scan QR Code</h2>
+              <h2 className="text-xl font-bold text-white">Enter Check-In Code</h2>
             </div>
             <Button
               size="icon"
@@ -86,24 +40,43 @@ export default function QRScanner({ onScan, onClose }) {
             </Button>
           </div>
 
-          {error ? (
+          {error && (
             <div className="bg-red-600/20 border border-red-600/50 rounded-lg p-4 mb-4">
               <div className="flex items-center gap-2 text-red-400">
                 <AlertCircle className="w-5 h-5" />
                 <p className="text-sm">{error}</p>
               </div>
             </div>
-          ) : (
-            <>
-              <div id="qr-reader" className="w-full rounded-lg overflow-hidden mb-4"></div>
-              
-              <div className="bg-[#3210FC]/20 border border-[#3210FC]/50 rounded-lg p-4 text-center">
-                <p className="text-[#727CFF] text-sm">
-                  Position the QR code within the frame to scan
-                </p>
-              </div>
-            </>
           )}
+
+          <form onSubmit={handleManualSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">
+                Check-In Code
+              </label>
+              <Input
+                value={manualCode}
+                onChange={(e) => setManualCode(e.target.value)}
+                placeholder="Enter or paste code here"
+                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white text-lg text-center"
+                autoFocus
+              />
+            </div>
+
+            <div className="bg-[#3210FC]/20 border border-[#3210FC]/50 rounded-lg p-4 text-center">
+              <p className="text-[#727CFF] text-sm">
+                Ask guest to show their QR code and enter the code manually
+              </p>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={!manualCode.trim()}
+              className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+            >
+              Check In
+            </Button>
+          </form>
         </Card>
       </div>
     </motion.div>
