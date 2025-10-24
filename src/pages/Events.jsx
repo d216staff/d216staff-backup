@@ -1,3 +1,4 @@
+
 import React, { useState, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -439,7 +440,6 @@ export default function Events() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}
-              onClick={() => setSelectedEvent(event)}
             >
               <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden cursor-pointer hover:border-[#3210FC] transition-all relative">
                 {isAdmin && (
@@ -453,7 +453,7 @@ export default function Events() {
                   </Button>
                 )}
                 {event.image_url && (
-                  <div className="relative h-40 overflow-hidden">
+                  <div className="relative h-40 overflow-hidden" onClick={() => setSelectedEvent(event)}>
                     <img 
                       src={event.image_url}
                       alt={event.title}
@@ -466,19 +466,20 @@ export default function Events() {
                   </div>
                 )}
                 <div className="p-3">
-                  <h3 className="font-semibold text-white text-sm mb-2 line-clamp-2">{event.title}</h3>
+                  <h3 className="font-semibold text-white text-sm mb-2 line-clamp-2 cursor-pointer" onClick={() => setSelectedEvent(event)}>{event.title}</h3>
                   <div className="flex items-center gap-2 text-xs text-[#727CFF] mb-3">
                     <Calendar className="w-3 h-3" />
                     {format(new Date(event.date), "MMM d • h:mm a")}
                   </div>
-                  {!showPast && (
-                    <div className="flex gap-2">
-                      {isRSVPed(event.id) ? (
+                  <div className="flex gap-2">
+                    {!showPast && (
+                      isRSVPed(event.id) ? (
                         <Button 
                           size="sm"
                           className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs h-8"
                           onClick={(e) => {
                             e.stopPropagation();
+                            setSelectedEvent(event);
                           }}
                         >
                           <CheckCircle className="w-3 h-3 mr-1" />
@@ -494,9 +495,20 @@ export default function Events() {
                           <Ticket className="w-3 h-3 mr-1" />
                           RSVP
                         </Button>
-                      )}
-                    </div>
-                  )}
+                      )
+                    )}
+                    <Button 
+                      size="sm"
+                      variant="outline"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedEvent(event);
+                      }}
+                      className={`${!showPast ? 'flex-1' : 'w-full'} border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10 text-xs h-8`}
+                    >
+                      Details
+                    </Button>
+                  </div>
                 </div>
               </Card>
             </motion.div>
@@ -513,7 +525,6 @@ export default function Events() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}
-              onClick={() => setSelectedEvent(event)}
             >
               <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden cursor-pointer hover:border-[#3210FC] transition-all relative">
                 {isAdmin && (
@@ -528,13 +539,13 @@ export default function Events() {
                 )}
                 <div className="flex gap-3 p-3">
                   {event.image_url && (
-                    <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0">
+                    <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0 cursor-pointer" onClick={() => setSelectedEvent(event)}>
                       <img src={event.image_url} alt={event.title} className="w-full h-full object-cover" />
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2 mb-2">
-                      <h3 className="font-semibold text-white text-sm line-clamp-2 flex-1">{event.title}</h3>
+                      <h3 className="font-semibold text-white text-sm line-clamp-2 flex-1 cursor-pointer" onClick={() => setSelectedEvent(event)}>{event.title}</h3>
                       <Badge className={`bg-gradient-to-r ${typeColors[event.event_type]} text-white border-0 text-xs flex-shrink-0`}>
                         {event.event_type === 'district_house' ? 'TDH' : event.event_type === 'marquee' ? 'Marquee' : 'Online'}
                       </Badge>
@@ -551,14 +562,15 @@ export default function Events() {
                         </div>
                       )}
                     </div>
-                    {!showPast && (
-                      <div className="flex gap-2">
-                        {isRSVPed(event.id) ? (
+                    <div className="flex gap-2">
+                      {!showPast && (
+                        isRSVPed(event.id) ? (
                           <Button 
                             size="sm"
                             className="bg-green-600 hover:bg-green-700 text-white text-xs h-7"
                             onClick={(e) => {
                               e.stopPropagation();
+                              setSelectedEvent(event);
                             }}
                           >
                             <CheckCircle className="w-3 h-3 mr-1" />
@@ -574,9 +586,20 @@ export default function Events() {
                             <Ticket className="w-3 h-3 mr-1" />
                             RSVP
                           </Button>
-                        )}
-                      </div>
-                    )}
+                        )
+                      )}
+                      <Button 
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedEvent(event);
+                        }}
+                        className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10 text-xs h-7"
+                      >
+                        Details
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </Card>
