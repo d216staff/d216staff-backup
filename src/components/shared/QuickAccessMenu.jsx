@@ -1,18 +1,22 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence } from "framer-motion";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
   Home, Calendar, PlayCircle, MessageCircle, User, BookOpen,
   ShoppingCart, Store, Sparkles, Users, Video, QrCode,
   Image, Crown, Plus, Settings, BarChart, Shield, FileText,
-  X
+  X, LogOut, UserCircle, PlusCircle
 } from "lucide-react";
 
 export default function QuickAccessMenu({ isOpen, onClose, user }) {
   const isAdmin = user?.role === 'admin';
+
+  const handleLogout = () => {
+    base44.auth.logout();
+  };
 
   const adminShortcuts = [
     { title: "Dashboard", icon: BarChart, url: createPageUrl("Admin"), color: "from-purple-600 to-indigo-600" },
@@ -46,6 +50,13 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "About", icon: Shield, url: createPageUrl("About"), color: "from-emerald-600 to-green-600" },
   ];
 
+  const quickCreateOptions = isAdmin ? [
+    { title: "New Event", icon: Calendar, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("Events"), 100); } },
+    { title: "New Article", icon: BookOpen, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("Journal"), 100); } },
+    { title: "New Video", icon: Video, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("Videos"), 100); } },
+    { title: "Upload Media", icon: Image, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("MediaLibrary"), 100); } },
+  ] : [];
+
   const shortcuts = isAdmin ? adminShortcuts : memberShortcuts;
 
   if (!isOpen) return null;
@@ -56,56 +67,52 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
-        onClick={onClose}
+        className="fixed inset-0 z-[100] bg-[#1a0f3d] flex flex-col"
       >
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.9, opacity: 0 }}
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-2xl"
-        >
-          <Card className="bg-[#20124D]/95 border-[#3210FC]/50 backdrop-blur-xl p-6 overflow-hidden">
-            {/* Header */}
-            <div className="flex justify-between items-center mb-6">
-              <div>
-                <h2 className="text-2xl font-bold text-white mb-1">Quick Access</h2>
-                <p className="text-[#727CFF] text-sm">
-                  {isAdmin ? 'Admin shortcuts' : 'Navigate to your favorite sections'}
-                </p>
-              </div>
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={onClose}
-                className="text-white hover:bg-white/10"
-              >
-                <X className="w-5 h-5" />
-              </Button>
+        {/* Header */}
+        <div className="flex-shrink-0 p-6 border-b border-[#3210FC]/30">
+          <div className="flex justify-between items-center max-w-7xl mx-auto">
+            <div>
+              <h2 className="text-2xl font-bold text-white mb-1">Quick Access</h2>
+              <p className="text-[#727CFF] text-sm">
+                {isAdmin ? 'Admin shortcuts' : 'Navigate to your favorite sections'}
+              </p>
             </div>
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={onClose}
+              className="text-white hover:bg-white/10 h-12 w-12"
+            >
+              <X className="w-6 h-6" />
+            </Button>
+          </div>
+        </div>
 
+        {/* Main Content - Scrollable */}
+        <div className="flex-1 overflow-y-auto px-6 py-8">
+          <div className="max-w-7xl mx-auto">
             {/* Grid */}
-            <div className="grid grid-cols-4 gap-3 max-h-[60vh] overflow-y-auto">
+            <div className="grid grid-cols-4 gap-6 mb-12">
               {shortcuts.map((shortcut, index) => {
                 const Icon = shortcut.icon;
                 return (
                   <motion.div
                     key={shortcut.title}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.02 }}
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: index * 0.03 }}
                   >
                     <Link
                       to={shortcut.url}
                       onClick={onClose}
                       className="block group"
                     >
-                      <div className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-white/5 transition-all">
-                        <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${shortcut.color} flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg`}>
-                          <Icon className="w-6 h-6 text-white" />
+                      <div className="flex flex-col items-center gap-3 p-4 rounded-2xl hover:bg-white/5 transition-all">
+                        <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${shortcut.color} flex items-center justify-center group-hover:scale-110 transition-transform shadow-xl`}>
+                          <Icon className="w-8 h-8 text-white" />
                         </div>
-                        <span className="text-xs text-white text-center font-medium line-clamp-2">
+                        <span className="text-sm text-white text-center font-medium">
                           {shortcut.title}
                         </span>
                       </div>
@@ -115,14 +122,82 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
               })}
             </div>
 
-            {/* Footer */}
-            <div className="mt-6 pt-4 border-t border-[#3210FC]/30 text-center">
-              <p className="text-[#727CFF] text-xs">
-                {isAdmin ? 'Admin Dashboard' : 'Member Access'}
-              </p>
+            {/* Quick Create Section (Admin Only) */}
+            {isAdmin && quickCreateOptions.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.5 }}
+                className="mb-8"
+              >
+                <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                  <PlusCircle className="w-5 h-5 text-[#3210FC]" />
+                  Quick Create
+                </h3>
+                <div className="grid grid-cols-4 gap-4">
+                  {quickCreateOptions.map((option, index) => {
+                    const Icon = option.icon;
+                    return (
+                      <button
+                        key={option.title}
+                        onClick={option.action}
+                        className="flex flex-col items-center gap-2 p-4 rounded-xl bg-[#3210FC]/20 hover:bg-[#3210FC]/30 border border-[#3210FC]/30 transition-all group"
+                      >
+                        <div className="w-12 h-12 rounded-xl bg-[#3210FC] flex items-center justify-center group-hover:scale-110 transition-transform">
+                          <Icon className="w-6 h-6 text-white" />
+                        </div>
+                        <span className="text-xs text-white text-center font-medium">
+                          {option.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer - Profile & Logout */}
+        <div className="flex-shrink-0 border-t border-[#3210FC]/30 bg-[#1a0f3d]/80 backdrop-blur-lg">
+          <div className="max-w-7xl mx-auto p-6">
+            <div className="flex items-center justify-between">
+              {/* User Info */}
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
+                  <span className="text-white text-xl font-bold">
+                    {user?.full_name?.charAt(0).toUpperCase()}
+                  </span>
+                </div>
+                <div>
+                  <div className="text-white font-semibold">{user?.full_name}</div>
+                  <div className="text-[#727CFF] text-sm">{user?.email}</div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-3">
+                <Link to={createPageUrl("Profile")} onClick={onClose}>
+                  <Button
+                    variant="outline"
+                    className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+                  >
+                    <UserCircle className="w-4 h-4 mr-2" />
+                    Profile
+                  </Button>
+                </Link>
+                <Button
+                  variant="outline"
+                  onClick={handleLogout}
+                  className="border-red-500/50 text-red-400 hover:bg-red-500/10"
+                >
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Logout
+                </Button>
+              </div>
             </div>
-          </Card>
-        </motion.div>
+          </div>
+        </div>
       </motion.div>
     </AnimatePresence>
   );
