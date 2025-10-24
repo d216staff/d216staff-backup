@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X } from "lucide-react";
+import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X, Plus, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
@@ -18,7 +18,7 @@ const navigationItems = [
 
 const menuItems = [
   { title: "The District House Events", url: createPageUrl("Events") },
-  { title: "Marquee Events", url: createPageUrl("MarqueeEvents") },
+  { title: "Marquee Events", url: createPageUrl("Events") },
   { title: "Online Memberships", url: createPageUrl("Memberships") },
   { title: "Journal (Blog)", url: createPageUrl("Journal") },
   { title: "About D216", url: createPageUrl("About") },
@@ -135,13 +135,54 @@ export default function Layout({ children, currentPageName }) {
               />
             </Link>
             
-            <button 
-              onClick={() => setMenuOpen(true)}
-              className="text-white p-2 hover:text-[#3210FC] transition-colors z-50"
-              style={{ pointerEvents: 'auto', cursor: 'pointer' }}
-            >
-              <Menu className="w-6 h-6" />
-            </button>
+            <div className="flex items-center gap-2">
+              {/* Calendar Icon */}
+              <Link to={createPageUrl("Events")}>
+                <Button 
+                  size="icon" 
+                  variant="ghost"
+                  className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
+                  style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+                >
+                  <Calendar className="w-5 h-5" />
+                </Button>
+              </Link>
+
+              {/* Shopping Cart */}
+              <Link to={createPageUrl("Marketplace")}>
+                <Button 
+                  size="icon" 
+                  variant="ghost"
+                  className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
+                  style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+                >
+                  <ShoppingCart className="w-5 h-5" />
+                </Button>
+              </Link>
+
+              {/* Admin Plus Icon */}
+              {isAdmin && (
+                <Link to={createPageUrl("Admin")}>
+                  <Button 
+                    size="icon" 
+                    variant="ghost"
+                    className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
+                    style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+                  >
+                    <Plus className="w-5 h-5" />
+                  </Button>
+                </Link>
+              )}
+
+              {/* Menu Button */}
+              <button 
+                onClick={() => setMenuOpen(true)}
+                className="text-white p-2 hover:text-[#3210FC] transition-colors z-50"
+                style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+              >
+                <Menu className="w-6 h-6" />
+              </button>
+            </div>
           </div>
         </div>
       </header>

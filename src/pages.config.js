@@ -15,6 +15,7 @@ import MarqueeEvents from './pages/MarqueeEvents';
 import EventCheckInAdmin from './pages/EventCheckInAdmin';
 import EventCheckInKiosk from './pages/EventCheckInKiosk';
 import EventScanner from './pages/EventScanner';
+import Marketplace from './pages/Marketplace';
 import Layout from './Layout.jsx';
 
 
@@ -36,6 +37,7 @@ export const PAGES = {
     "EventCheckInAdmin": EventCheckInAdmin,
     "EventCheckInKiosk": EventCheckInKiosk,
     "EventScanner": EventScanner,
+    "Marketplace": Marketplace,
 }
 
 export const pagesConfig = {
