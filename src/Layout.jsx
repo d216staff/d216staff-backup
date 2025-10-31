@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -7,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import QuickAccessMenu from "./components/shared/QuickAccessMenu";
+import NotificationBell from "./components/shared/NotificationBell";
 
 const navigationItems = [
   { title: "Home", url: createPageUrl("Home"), icon: Home },
@@ -137,6 +139,9 @@ export default function Layout({ children, currentPageName }) {
             </Link>
             
             <div className="flex items-center gap-2">
+              {/* Notification Bell */}
+              {user && <NotificationBell user={user} />}
+
               {/* Quick Access Grid */}
               <Button 
                 size="icon" 
