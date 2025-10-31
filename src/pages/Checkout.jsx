@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -121,6 +122,24 @@ export default function Checkout() {
         country: orderData.country,
         is_default: true
       });
+
+      // Send welcome email
+      try {
+        await base44.functions.invoke('sendEmail', {
+          type: 'welcome_member',
+          data: {
+            recipient_email: orderData.email,
+            user_name: orderData.full_name,
+            membership_tier: selectedTier.name,
+            billing_cycle: cycle,
+            order_number: orderNumber,
+            app_url: window.location.origin
+          }
+        });
+      } catch (emailError) {
+        console.error('Failed to send welcome email:', emailError);
+        // Don't fail the order if email fails
+      }
 
       return { subscription, order, orderNumber };
     },
