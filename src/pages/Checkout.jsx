@@ -136,6 +136,15 @@ export default function Checkout() {
             app_url: window.location.origin
           }
         });
+
+        // Create welcome notification
+        await base44.entities.Notification.create({
+          user_email: orderData.email,
+          title: "Welcome to District 216! 🎉",
+          message: `Your ${selectedTier.name} membership is now active. Start exploring events, videos, and the community!`,
+          type: "membership",
+          action_url: createPageUrl('Events')
+        });
       } catch (emailError) {
         console.error('Failed to send welcome email:', emailError);
         // Don't fail the order if email fails
@@ -147,6 +156,7 @@ export default function Checkout() {
       queryClient.invalidateQueries({ queryKey: ['subscription'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['addresses'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
       setOrderId(data.orderNumber);
       setOrderComplete(true);
       toast.success('Welcome to District 216! 🎉');
