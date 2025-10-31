@@ -1,10 +1,23 @@
+
 import React from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Check, X, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom"; // Import useNavigate
 
 export default function Memberships() {
+  const navigate = useNavigate(); // Initialize useNavigate hook
+
+  // Helper function to create page URLs.
+  // In a real application, this might come from a routing context or a utility file.
+  // For this context, we'll define a simple one that prepends a '/' if not present.
+  const createPageUrl = (path) => {
+    // Basic implementation: ensures path starts with a '/' for direct navigation
+    // This function's exact implementation might vary based on your routing setup.
+    return path.startsWith('/') ? path : `/${path}`;
+  };
+
   const tiers = [
     {
       name: "ONLINE",
@@ -162,9 +175,21 @@ export default function Memberships() {
                   ))}
                 </ul>
 
-                <Button className="w-full bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white">
-                  Select {tier.name}
-                </Button>
+                <div className="space-y-2">
+                  <Button 
+                    className="w-full bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white"
+                    onClick={() => navigate(createPageUrl(`Checkout?tier=${tier.name.toLowerCase().replace(' ', '_')}&cycle=monthly`))}
+                  >
+                    Select Monthly - {tier.price}
+                  </Button>
+                  <Button 
+                    variant="outline"
+                    className="w-full border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+                    onClick={() => navigate(createPageUrl(`Checkout?tier=${tier.name.toLowerCase().replace(' ', '_')}&cycle=yearly`))}
+                  >
+                    Select Yearly - {tier.yearlyPrice}
+                  </Button>
+                </div>
               </div>
             </Card>
           </motion.div>
