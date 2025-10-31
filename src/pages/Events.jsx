@@ -57,10 +57,11 @@ export default function Events() {
       if (existingRsvp) {
         return base44.entities.RSVP.update(existingRsvp.id, { status });
       } else {
+        const event = events.find(e => e.id === eventId);
         const checkInCode = `${eventId}-${user.email}-${Date.now()}`.replace(/[^a-zA-Z0-9]/g, '');
         const pin = Math.floor(10000 + Math.random() * 90000).toString();
         
-        return base44.entities.RSVP.create({
+        const rsvp = await base44.entities.RSVP.create({
           event_id: eventId,
           user_email: user.email,
           user_name: user.full_name,
@@ -68,6 +69,28 @@ export default function Events() {
           check_in_code: checkInCode,
           pin: pin
         });
+
+        // Send RSVP confirmation email
+        if (status === 'going' && event) {
+          try {
+            await base44.functions.invoke('sendEmail', {
+              type: 'rsvp_confirmation',
+              data: {
+                recipient_email: user.email,
+                user_name: user.full_name,
+                event_title: event.title,
+                event_date: format(new Date(event.date), "EEEE, MMMM d, yyyy 'at' h:mm a"),
+                event_location: event.location,
+                pin: pin,
+                app_url: window.location.origin + createPageUrl('Events')
+              }
+            });
+          } catch (emailError) {
+            console.error('Failed to send email:', emailError);
+          }
+        }
+
+        return rsvp;
       }
     },
     onSuccess: () => {
