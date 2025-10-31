@@ -1,44 +1,14 @@
-
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Users, Clock, CheckCircle, X, QrCode, Edit, Trash2 } from "lucide-react";
-import { format, isPast, isToday } from "date-fns";
-import { toast } from "sonner";
-
+import { Calendar, MapPin, Users, Clock, QrCode, CheckCircle, X, Edit, Trash2 } from "lucide-react";
+import { format } from "date-fns";
 import EventFormModal from "./EventFormModal";
-
-const typeColors = {
-  district_house: "from-blue-500 to-cyan-600",
-  marquee: "from-purple-500 to-pink-600",
-  online: "from-indigo-500 to-purple-600"
-};
-
-const typeLabels = {
-  district_house: "The District House",
-  marquee: "Marquee Event",
-  online: "Online Event"
-};
-
-// Helper function to construct page URLs. This assumes a simple routing convention.
-// Adjust this function based on your actual routing setup (e.g., Next.js useRouter, etc.)
-const createPageUrl = (pageName) => {
-  switch (pageName) {
-    case 'Events':
-      return '/app/events'; // Example path for an 'Events' page
-    // Add other cases as needed for different page names
-    default:
-      return `/app/${pageName.toLowerCase().replace(/\s/g, '-')}`;
-  }
-};
+import { toast } from "sonner";
+import { createPageUrl } from "@/utils";
 
 export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
   const queryClient = useQueryClient();
@@ -51,23 +21,19 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
     initialData: [],
   });
 
-  const { data: checkIn } = useQuery({
+  const { data: userCheckIn } = useQuery({
     queryKey: ['checkin', event.id, user?.email],
-    queryFn: async () => {
-      if (!user) return null;
-      const checkIns = await base44.entities.EventCheckIn.filter({ 
-        event_id: event.id,
-        user_email: user.email 
-      });
-      return checkIns[0];
-    },
+    queryFn: () => base44.entities.EventCheckIn.filter({ 
+      event_id: event.id, 
+      user_email: user?.email 
+    }),
+    initialData: [],
     enabled: !!user,
   });
 
   const userRsvp = rsvps.find(r => r.user_email === user?.email);
-  const attendeeCount = rsvps.filter(r => r.status === 'going').length;
-  const eventDate = new Date(event.date);
-  const canCheckIn = isToday(eventDate) && userRsvp?.status === 'going';
+  const isCheckedIn = userCheckIn.length > 0;
+  const goingCount = rsvps.filter(r => r.status === 'going').length;
 
   const rsvpMutation = useMutation({
     mutationFn: async (status) => {
@@ -89,13 +55,15 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
         // Send RSVP confirmation email
         if (status === 'going') {
           try {
+            const eventDate = format(new Date(event.date), "EEEE, MMMM d, yyyy");
+            const eventTime = format(new Date(event.date), "h:mm a");
             await base44.functions.invoke('sendEmail', {
               type: 'rsvp_confirmation',
               data: {
                 recipient_email: user.email,
                 user_name: user.full_name,
                 event_title: event.title,
-                event_date: format(new Date(event.date), "EEEE, MMMM d, yyyy 'at' h:mm a'),
+                event_date: `${eventDate} at ${eventTime}`,
                 event_location: event.location,
                 pin: pin,
                 app_url: window.location.origin + createPageUrl('Events')
@@ -113,7 +81,6 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
             });
           } catch (emailError) {
             console.error('Failed to send email:', emailError);
-            // Don't fail the RSVP if email fails
           }
         }
 
@@ -124,7 +91,7 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
       queryClient.invalidateQueries({ queryKey: ['rsvps', event.id] });
       queryClient.invalidateQueries({ queryKey: ['my-rsvps'] });
       queryClient.invalidateQueries({ queryKey: ['all-rsvps'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications'] }); // Added this invalidation
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
       toast.success(userRsvp ? 'RSVP updated!' : 'RSVP confirmed! Check your email for your check-in PIN.');
     },
   });
@@ -134,9 +101,9 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
       const checkIn = await base44.entities.EventCheckIn.create({
         event_id: event.id,
         user_email: user.email,
-        user_name: user.full_name, // Added user_name
+        user_name: user.full_name,
         check_in_time: new Date().toISOString(),
-        check_in_method: 'mobile_app' // Added check_in_method
+        check_in_method: 'mobile_app'
       });
 
       // Send check-in confirmation email
@@ -185,234 +152,183 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
 
   if (showEditForm) {
     return (
-      <EventFormModal
+      <EventFormModal 
         event={event}
-        onClose={() => {
-          setShowEditForm(false);
-          onClose();
-        }}
+        onClose={() => setShowEditForm(false)}
       />
     );
   }
 
   return (
-    <>
-      <Dialog open={true} onOpenChange={onClose}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-3xl max-h-[90vh] overflow-y-auto">
-          <button
-            onClick={onClose}
-            className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 z-50"
-          >
-            <X className="h-4 w-4 text-white" />
-          </button>
-          
-          <DialogHeader>
-            <div className="relative h-64 -mt-6 -mx-6 mb-6 overflow-hidden rounded-t-lg">
-              {event.image_url && (
-                <img 
-                  src={event.image_url}
-                  alt={event.title}
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              )}
-              <div className={`absolute inset-0 bg-gradient-to-br ${typeColors[event.event_type]} opacity-60`} />
-              <div className="absolute bottom-4 left-4 flex gap-2 flex-wrap">
-                <Badge className={`bg-gradient-to-r ${typeColors[event.event_type]} text-white border-0`}>
-                  {typeLabels[event.event_type]}
-                </Badge>
-                {isAdmin && (
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setShowEditForm(true)}
-                      className="bg-white/20 hover:bg-white/30 text-white border-0"
-                    >
-                      <Edit className="w-3 h-3 mr-1" /> Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => {
-                        if (confirm('Are you sure you want to delete this event?')) {
-                          deleteEventMutation.mutate();
-                        }
-                      }}
-                    >
-                      <Trash2 className="w-3 h-3 mr-1" /> Delete
-                    </Button>
-                  </div>
+    <Dialog open={true} onOpenChange={onClose}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50">
+        <DialogHeader>
+          <div className="flex items-start justify-between">
+            <DialogTitle className="text-2xl font-bold text-white pr-8">
+              {event.title}
+            </DialogTitle>
+            {isAdmin && (
+              <div className="flex gap-2">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => setShowEditForm(true)}
+                  className="text-[#727CFF] hover:text-white"
+                >
+                  <Edit className="w-4 h-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => {
+                    if (confirm('Are you sure you want to delete this event?')) {
+                      deleteEventMutation.mutate();
+                    }
+                  }}
+                  className="text-red-400 hover:text-red-300"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        </DialogHeader>
+
+        {event.image_url && (
+          <div className="relative h-48 -mx-6 -mt-4 mb-4 overflow-hidden">
+            <img 
+              src={event.image_url} 
+              alt={event.title}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
+          </div>
+        )}
+
+        <div className="space-y-4">
+          {/* Event Info */}
+          <div className="grid gap-3">
+            <div className="flex items-center gap-3 text-[#FEFEFE]">
+              <Calendar className="w-5 h-5 text-[#3210FC]" />
+              <span>{format(new Date(event.date), "EEEE, MMMM d, yyyy 'at' h:mm a")}</span>
+            </div>
+            
+            {event.location && (
+              <div className="flex items-center gap-3 text-[#FEFEFE]">
+                <MapPin className="w-5 h-5 text-[#3210FC]" />
+                <span>{event.location}</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-3 text-[#FEFEFE]">
+              <Users className="w-5 h-5 text-[#3210FC]" />
+              <span>{goingCount} {goingCount === 1 ? 'person' : 'people'} going</span>
+            </div>
+
+            {event.capacity && (
+              <div className="flex items-center gap-3 text-[#FEFEFE]">
+                <Clock className="w-5 h-5 text-[#3210FC]" />
+                <span>Capacity: {goingCount} / {event.capacity}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Description */}
+          {event.description && (
+            <div className="bg-[#3210FC]/10 rounded-lg p-4">
+              <p className="text-[#FEFEFE] whitespace-pre-wrap">{event.description}</p>
+            </div>
+          )}
+
+          {/* Membership Requirement Badge */}
+          {event.membership_required && (
+            <Badge className="bg-yellow-500/20 text-yellow-400 border-yellow-500/30">
+              Members Only
+            </Badge>
+          )}
+
+          {/* User Actions */}
+          {user && (
+            <div className="space-y-3 pt-4 border-t border-[#3210FC]/30">
+              {/* RSVP Status */}
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => rsvpMutation.mutate('going')}
+                  disabled={rsvpMutation.isPending}
+                  className={`flex-1 ${
+                    userRsvp?.status === 'going'
+                      ? 'bg-green-600 hover:bg-green-700'
+                      : 'bg-[#3210FC] hover:bg-[#3210FC]/90'
+                  }`}
+                >
+                  <CheckCircle className="w-4 h-4 mr-2" />
+                  {userRsvp?.status === 'going' ? 'Going' : 'RSVP'}
+                </Button>
+                
+                {userRsvp?.status === 'going' && (
+                  <Button
+                    onClick={() => rsvpMutation.mutate('not_going')}
+                    disabled={rsvpMutation.isPending}
+                    variant="outline"
+                    className="border-[#3210FC]/50 text-[#727CFF]"
+                  >
+                    <X className="w-4 h-4 mr-2" />
+                    Cancel
+                  </Button>
                 )}
               </div>
-            </div>
-            <DialogTitle className="text-3xl font-bold text-white">{event.title}</DialogTitle>
-          </DialogHeader>
 
-          <div className="space-y-6">
-            <p className="text-[#FEFEFE] text-lg leading-relaxed">
-              {event.description}
-            </p>
-
-            <div className="grid md:grid-cols-2 gap-4">
-              <div className="flex items-start gap-3 bg-[#3210FC]/20 p-4 rounded-lg border border-[#3210FC]/30">
-                <Calendar className="w-5 h-5 text-[#727CFF] mt-0.5" />
-                <div>
-                  <div className="text-white font-medium">Date & Time</div>
-                  <div className="text-[#727CFF] text-sm">
-                    {format(eventDate, "EEEE, MMMM d, yyyy")}<br/>
-                    {format(eventDate, "h:mm a")}
-                  </div>
-                </div>
-              </div>
-
-              {event.location && (
-                <div className="flex items-start gap-3 bg-[#3210FC]/20 p-4 rounded-lg border border-[#3210FC]/30">
-                  <MapPin className="w-5 h-5 text-[#727CFF] mt-0.5" />
-                  <div>
-                    <div className="text-white font-medium">Location</div>
-                    <div className="text-[#727CFF] text-sm">{event.location}</div>
-                  </div>
-                </div>
-              )}
-
-              {event.speaker_names && event.speaker_names.length > 0 && (
-                <div className="flex items-start gap-3 bg-[#3210FC]/20 p-4 rounded-lg border border-[#3210FC]/30 md:col-span-2">
-                  <Users className="w-5 h-5 text-[#727CFF] mt-0.5" />
-                  <div>
-                    <div className="text-white font-medium">Featured Speakers</div>
-                    <div className="text-[#727CFF] text-sm">{event.speaker_names.join(", ")}</div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-start gap-3 bg-[#3210FC]/20 p-4 rounded-lg border border-[#3210FC]/30">
-                <Users className="w-5 h-5 text-[#727CFF] mt-0.5" />
-                <div>
-                  <div className="text-white font-medium">Attendees</div>
-                  <div className="text-[#727CFF] text-sm">
-                    {attendeeCount} {attendeeCount === 1 ? 'person' : 'people'} going
-                    {event.max_attendees && ` • ${event.max_attendees - attendeeCount} spots left`}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 bg-[#3210FC]/20 p-4 rounded-lg border border-[#3210FC]/30">
-                <Clock className="w-5 h-5 text-[#727CFF] mt-0.5" />
-                <div>
-                  <div className="text-white font-medium">Membership Tier</div>
-                  <div className="text-[#727CFF] text-sm capitalize">
-                    {event.required_tier || 'All'} members and above
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {user && !isPast(eventDate) && (
-              <div className="space-y-3 pt-4">
-                {userRsvp?.status === 'going' ? (
-                  <>
-                    <Button 
-                      onClick={() => rsvpMutation.mutate('not_going')}
-                      className="w-full bg-green-600 hover:bg-green-700 text-white"
-                      disabled={rsvpMutation.isPending}
-                    >
-                      <CheckCircle className="w-4 h-4 mr-2" />
-                      You're Going!
-                    </Button>
-                    
-                    {userRsvp.check_in_code && (
+              {/* Check-in Button / QR Code */}
+              {userRsvp?.status === 'going' && (
+                <div className="space-y-3">
+                  {!isCheckedIn ? (
+                    <>
                       <Button
-                        onClick={() => setShowQRCode(true)}
+                        onClick={() => checkInMutation.mutate()}
+                        disabled={checkInMutation.isPending}
+                        className="w-full bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800"
+                      >
+                        <CheckCircle className="w-4 h-4 mr-2" />
+                        Check In Now
+                      </Button>
+                      
+                      <Button
+                        onClick={() => setShowQRCode(!showQRCode)}
                         variant="outline"
                         className="w-full border-[#3210FC]/50 text-[#727CFF]"
                       >
                         <QrCode className="w-4 h-4 mr-2" />
-                        Show My QR Code
+                        {showQRCode ? 'Hide' : 'Show'} QR Code
                       </Button>
-                    )}
+                    </>
+                  ) : (
+                    <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 text-center">
+                      <CheckCircle className="w-8 h-8 text-green-400 mx-auto mb-2" />
+                      <p className="text-green-400 font-medium">You're checked in!</p>
+                    </div>
+                  )}
 
-                    {canCheckIn && !checkIn && (
-                      <Button
-                        onClick={() => checkInMutation.mutate()}
-                        className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
-                        disabled={checkInMutation.isPending}
-                      >
-                        <QrCode className="w-4 h-4 mr-2" />
-                        Check In to Event
-                      </Button>
-                    )}
-
-                    {checkIn && (
-                      <div className="bg-green-600/20 border border-green-600/50 rounded-lg p-4 text-center">
-                        <CheckCircle className="w-8 h-8 text-green-400 mx-auto mb-2" />
-                        <p className="text-white font-medium">Checked In</p>
-                        <p className="text-green-300 text-sm">
-                          {format(new Date(checkIn.check_in_time), "h:mm a")}
-                        </p>
+                  {showQRCode && userRsvp && (
+                    <div className="bg-white p-6 rounded-lg">
+                      <div className="text-center space-y-3">
+                        <div className="text-sm text-gray-600 font-medium">Your Check-In Code</div>
+                        <div className="bg-gray-100 p-4 rounded-lg">
+                          <div className="font-mono text-2xl font-bold text-gray-900">
+                            {userRsvp.pin}
+                          </div>
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          Show this code at the event entrance or use the QR scanner
+                        </div>
                       </div>
-                    )}
-                  </>
-                ) : (
-                  <Button 
-                    onClick={() => rsvpMutation.mutate('going')}
-                    className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
-                    disabled={rsvpMutation.isPending}
-                  >
-                    RSVP to Event
-                  </Button>
-                )}
-              </div>
-            )}
-
-            {!user && !isPast(eventDate) && (
-              <Button 
-                onClick={() => base44.auth.redirectToLogin(window.location.pathname)}
-                className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
-              >
-                Sign In to RSVP
-              </Button>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {showQRCode && userRsvp?.check_in_code && (
-        <Dialog open={showQRCode} onOpenChange={setShowQRCode}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-md">
-            <DialogHeader>
-              <DialogTitle className="text-white text-center text-2xl">Your Event QR Code</DialogTitle>
-            </DialogHeader>
-            <div className="flex flex-col items-center gap-6 py-6">
-              <div className="bg-white p-6 rounded-lg">
-                <img 
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(userRsvp.check_in_code)}`}
-                  alt="Your Check-In QR Code"
-                  className="w-64 h-64"
-                />
-              </div>
-              <div className="text-center">
-                <h3 className="text-white font-semibold mb-2">{event.title}</h3>
-                <p className="text-[#727CFF] text-sm mb-2">
-                  {format(new Date(event.date), "MMM d, yyyy • h:mm a")}
-                </p>
-                <div className="bg-[#3210FC]/20 border border-[#3210FC]/50 rounded-lg p-4 mt-4">
-                  <p className="text-white font-medium mb-1">{user.full_name}</p>
-                  <p className="text-[#727CFF] text-sm">{user.email}</p>
-                  {userRsvp.pin && (
-                    <div className="mt-3 pt-3 border-t border-[#3210FC]/50">
-                      <p className="text-[#727CFF] text-xs mb-1">Your Check-In PIN:</p>
-                      <p className="text-[#3210FC] text-2xl font-bold tracking-wider">{userRsvp.pin}</p>
                     </div>
                   )}
                 </div>
-              </div>
-              <p className="text-[#727CFF] text-sm text-center">
-                Show this QR code at the event entrance for quick check-in
-              </p>
+              )}
             </div>
-          </DialogContent>
-        </Dialog>
-      )}
-    </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
