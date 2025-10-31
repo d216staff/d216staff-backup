@@ -95,14 +95,24 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
                 recipient_email: user.email,
                 user_name: user.full_name,
                 event_title: event.title,
-                event_date: format(new Date(event.date), "EEEE, MMMM d, yyyy 'at' h:mm a"),
+                event_date: format(new Date(event.date), "EEEE, MMMM d, yyyy 'at' h:mm a'),
                 event_location: event.location,
                 pin: pin,
                 app_url: window.location.origin + createPageUrl('Events')
               }
             });
+
+            // Create notification
+            await base44.entities.Notification.create({
+              user_email: user.email,
+              title: "RSVP Confirmed!",
+              message: `You're registered for ${event.title}. Check your email for your check-in PIN.`,
+              type: "rsvp",
+              action_url: createPageUrl('Events'),
+              related_id: event.id
+            });
           } catch (emailError) {
-            console.error('Failed to send RSVP confirmation email:', emailError);
+            console.error('Failed to send email:', emailError);
             // Don't fail the RSVP if email fails
           }
         }
@@ -113,7 +123,8 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rsvps', event.id] });
       queryClient.invalidateQueries({ queryKey: ['my-rsvps'] });
-      queryClient.invalidateQueries({ queryKey: ['all-rsvps'] }); // Added this invalidation
+      queryClient.invalidateQueries({ queryKey: ['all-rsvps'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] }); // Added this invalidation
       toast.success(userRsvp ? 'RSVP updated!' : 'RSVP confirmed! Check your email for your check-in PIN.');
     },
   });
@@ -140,14 +151,25 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
             app_url: window.location.origin + createPageUrl('Events')
           }
         });
+
+        // Create notification
+        await base44.entities.Notification.create({
+          user_email: user.email,
+          title: "Thanks for attending!",
+          message: `You've checked in to ${event.title}. We hope you enjoy the event!`,
+          type: "event",
+          action_url: createPageUrl('Events'),
+          related_id: event.id
+        });
       } catch (emailError) {
-        console.error('Failed to send Check-in confirmation email:', emailError);
+        console.error('Failed to send email:', emailError);
       }
 
       return checkIn;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['checkin', event.id, user?.email] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
       toast.success('Checked in successfully!');
     },
   });
