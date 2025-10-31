@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,6 +26,18 @@ const typeLabels = {
   district_house: "The District House",
   marquee: "Marquee Event",
   online: "Online Event"
+};
+
+// Helper function to construct page URLs. This assumes a simple routing convention.
+// Adjust this function based on your actual routing setup (e.g., Next.js useRouter, etc.)
+const createPageUrl = (pageName) => {
+  switch (pageName) {
+    case 'Events':
+      return '/app/events'; // Example path for an 'Events' page
+    // Add other cases as needed for different page names
+    default:
+      return `/app/${pageName.toLowerCase().replace(/\s/g, '-')}`;
+  }
 };
 
 export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
@@ -64,7 +77,7 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
         const checkInCode = `${event.id}-${user.email}-${Date.now()}`.replace(/[^a-zA-Z0-9]/g, '');
         const pin = Math.floor(10000 + Math.random() * 90000).toString();
         
-        return base44.entities.RSVP.create({
+        const rsvp = await base44.entities.RSVP.create({
           event_id: event.id,
           user_email: user.email,
           user_name: user.full_name,
@@ -72,21 +85,67 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
           check_in_code: checkInCode,
           pin: pin
         });
+
+        // Send RSVP confirmation email
+        if (status === 'going') {
+          try {
+            await base44.functions.invoke('sendEmail', {
+              type: 'rsvp_confirmation',
+              data: {
+                recipient_email: user.email,
+                user_name: user.full_name,
+                event_title: event.title,
+                event_date: format(new Date(event.date), "EEEE, MMMM d, yyyy 'at' h:mm a"),
+                event_location: event.location,
+                pin: pin,
+                app_url: window.location.origin + createPageUrl('Events')
+              }
+            });
+          } catch (emailError) {
+            console.error('Failed to send RSVP confirmation email:', emailError);
+            // Don't fail the RSVP if email fails
+          }
+        }
+
+        return rsvp;
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rsvps', event.id] });
       queryClient.invalidateQueries({ queryKey: ['my-rsvps'] });
+      queryClient.invalidateQueries({ queryKey: ['all-rsvps'] }); // Added this invalidation
       toast.success(userRsvp ? 'RSVP updated!' : 'RSVP confirmed! Check your email for your check-in PIN.');
     },
   });
 
   const checkInMutation = useMutation({
-    mutationFn: () => base44.entities.EventCheckIn.create({
-      event_id: event.id,
-      user_email: user.email,
-      check_in_time: new Date().toISOString(),
-    }),
+    mutationFn: async () => {
+      const checkIn = await base44.entities.EventCheckIn.create({
+        event_id: event.id,
+        user_email: user.email,
+        user_name: user.full_name, // Added user_name
+        check_in_time: new Date().toISOString(),
+        check_in_method: 'mobile_app' // Added check_in_method
+      });
+
+      // Send check-in confirmation email
+      try {
+        await base44.functions.invoke('sendEmail', {
+          type: 'check_in_confirmation',
+          data: {
+            recipient_email: user.email,
+            user_name: user.full_name,
+            event_title: event.title,
+            check_in_time: format(new Date(), "h:mm a"),
+            app_url: window.location.origin + createPageUrl('Events')
+          }
+        });
+      } catch (emailError) {
+        console.error('Failed to send Check-in confirmation email:', emailError);
+      }
+
+      return checkIn;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['checkin', event.id, user?.email] });
       toast.success('Checked in successfully!');
