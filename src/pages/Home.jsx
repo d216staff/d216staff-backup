@@ -57,102 +57,36 @@ export default function Home() {
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
           letter-spacing: -0.02em;
         }
+        .hero-overlay {
+          background: linear-gradient(to bottom, rgba(32, 18, 77, 0.3), rgba(32, 18, 77, 0.7));
+        }
       `}</style>
 
-      {/* Hero Section with Video Slider */}
-      <div className="hero-gradient min-h-[85vh] flex flex-col items-center justify-center px-4 py-12 relative overflow-hidden">
-        {/* Animated Background Elements */}
-        <div className="absolute inset-0 opacity-20">
-          <div className="absolute top-20 left-10 w-72 h-72 bg-white rounded-full blur-3xl animate-pulse"></div>
-          <div className="absolute bottom-20 right-10 w-96 h-96 bg-purple-300 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
+      {/* Hero Section */}
+      <div className="relative min-h-[100vh] flex flex-col items-center justify-center px-4 py-12 overflow-hidden">
+        {/* Background Image */}
+        <div className="absolute inset-0">
+          <img 
+            src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae80708e0_IMG_2659.png"
+            alt="Community"
+            className="w-full h-full object-cover"
+          />
+          <div className="hero-overlay absolute inset-0" />
         </div>
 
-        <div className="relative z-10 w-full max-w-6xl mx-auto">
-          {/* Video Slider */}
-          {recentVideos.length > 0 && (
-            <div className="mb-12 relative">
-              <div className="relative rounded-2xl overflow-hidden shadow-2xl">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={videoIndex}
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.5 }}
-                    className="relative"
-                  >
-                    {recentVideos[videoIndex]?.thumbnail_url ? (
-                      <a href={recentVideos[videoIndex].video_url} target="_blank" rel="noopener noreferrer">
-                        <img 
-                          src={recentVideos[videoIndex].thumbnail_url}
-                          alt={recentVideos[videoIndex].title}
-                          className="w-full h-[400px] md:h-[500px] object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-center justify-center">
-                          <div className="bg-white/20 backdrop-blur-sm rounded-full p-6 hover:bg-white/30 transition-all">
-                            <PlayCircle className="w-16 h-16 text-white" />
-                          </div>
-                        </div>
-                      </a>
-                    ) : (
-                      <div className="w-full h-[400px] md:h-[500px] bg-gradient-to-br from-purple-600 to-indigo-700 flex items-center justify-center">
-                        <PlayCircle className="w-24 h-24 text-white opacity-50" />
-                      </div>
-                    )}
-                  </motion.div>
-                </AnimatePresence>
-
-                {/* Navigation Arrows */}
-                {recentVideos.length > 1 && (
-                  <>
-                    <button
-                      onClick={handlePrevVideo}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white p-3 rounded-full transition-all"
-                    >
-                      <ChevronLeft className="w-6 h-6" />
-                    </button>
-                    <button
-                      onClick={handleNextVideo}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white p-3 rounded-full transition-all"
-                    >
-                      <ChevronRight className="w-6 h-6" />
-                    </button>
-
-                    {/* Dots Indicator */}
-                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
-                      {recentVideos.map((_, index) => (
-                        <button
-                          key={index}
-                          onClick={() => setVideoIndex(index)}
-                          className={`h-2 rounded-full transition-all ${
-                            index === videoIndex 
-                              ? "w-8 bg-white" 
-                              : "w-2 bg-white/50 hover:bg-white/75"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Hero Text */}
+        {/* Hero Content */}
+        <div className="relative z-10 w-full max-w-5xl mx-auto text-center">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="text-center"
+            transition={{ delay: 0.2 }}
           >
-            <h1 className="hero-text text-5xl md:text-7xl lg:text-8xl font-bold text-white mb-6 leading-tight">
-              The<br/>
-              Psychedelic<br/>
-              Social Club
+            <h1 className="hero-text text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 leading-tight px-4">
+              A Membership Driven Psychedelic Social Club for Thinkers, Creators & Trailblazers.
             </h1>
-            <p className="hero-text text-2xl md:text-3xl lg:text-4xl text-white/90 mb-8 font-light">
-              For Thinkers, Creators &<br/>
-              Trailblazers.
+            
+            <p className="hero-text text-lg sm:text-xl md:text-2xl text-white/95 mb-12 leading-relaxed max-w-4xl mx-auto px-4">
+              Join our community dedicated to connection, healing, learning, and expanding consciousness through art, music, cannabis, and psychedelics.
             </p>
             
             {!user && (
