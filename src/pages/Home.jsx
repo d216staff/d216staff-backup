@@ -149,14 +149,12 @@ export default function Home() {
               Join our community dedicated to connection, healing, learning, and expanding consciousness through art, music, cannabis, and psychedelics.
             </p>
             
-            {!user && (
-              <Link to={createPageUrl("Memberships")}>
-                <Button className="bg-white text-[#4318FF] hover:bg-white/90 text-lg px-8 py-6 rounded-full font-semibold shadow-xl hover:scale-105 transition-transform">
-                  BECOME A MEMBER
-                  <ArrowRight className="ml-2 w-5 h-5" />
-                </Button>
-              </Link>
-            )}
+            <Link to={createPageUrl("Memberships")}>
+              <Button className="bg-white text-[#4318FF] hover:bg-white/90 text-lg px-10 py-7 rounded-full font-bold shadow-2xl hover:scale-105 transition-all duration-300">
+                BECOME A MEMBER
+                <ArrowRight className="ml-2 w-5 h-5" />
+              </Button>
+            </Link>
           </motion.div>
         </div>
       </div>
