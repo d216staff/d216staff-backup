@@ -77,7 +77,7 @@ export default function NotificationBell({ user }) {
         size="icon"
         variant="ghost"
         onClick={() => setIsOpen(!isOpen)}
-        className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors relative"
+        className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200 relative"
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
