@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -6,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, CreditCard, Lock, ArrowLeft, Loader2 } from "lucide-react";
+import { CheckCircle, CreditCard, Lock, ArrowLeft, Loader2, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -669,10 +670,26 @@ export default function Checkout() {
                   )}
                 </div>
               ) : selectedPlan ? (
-                <div className="bg-[#3210FC]/20 rounded-lg p-4">
-                  <h3 className="font-semibold text-white mb-1">{selectedPlan.name}</h3>
-                  <p className="text-sm text-[#727CFF] mb-2">{selectedPlan.description}</p>
-                  <Badge className="bg-[#3210FC] text-white capitalize">{cycle}</Badge>
+                <div className="space-y-4">
+                  <div className="bg-[#3210FC]/20 rounded-lg p-4">
+                    <h3 className="font-semibold text-white text-lg mb-2">{selectedPlan.name}</h3>
+                    <p className="text-sm text-[#FEFEFE] mb-3">{selectedPlan.description}</p>
+                    <Badge className="bg-[#3210FC] text-white capitalize mb-3">{cycle}</Badge>
+                    
+                    {selectedPlan.features && selectedPlan.features.length > 0 && (
+                      <div className="border-t border-[#3210FC]/30 pt-3 mt-3">
+                        <p className="text-xs text-[#727CFF] font-semibold mb-2">Includes:</p>
+                        <ul className="space-y-2">
+                          {selectedPlan.features.map((feature, i) => (
+                            <li key={i} className="flex items-start gap-2 text-xs text-[#FEFEFE]">
+                              <Check className="w-3 h-3 text-green-400 flex-shrink-0 mt-0.5" />
+                              <span>{feature}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ) : null}
 

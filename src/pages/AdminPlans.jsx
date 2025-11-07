@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -437,15 +438,12 @@ export default function AdminPlans() {
                     <div className="mb-4">
                       <p className="text-xs text-[#727CFF] mb-2">Features:</p>
                       <ul className="space-y-1">
-                        {plan.features.slice(0, 3).map((feature, i) => (
+                        {plan.features.map((feature, i) => (
                           <li key={i} className="flex items-start gap-2 text-xs text-[#FEFEFE]">
                             <Check className="w-3 h-3 text-green-400 flex-shrink-0 mt-0.5" />
-                            <span className="line-clamp-1">{feature}</span>
+                            <span>{feature}</span>
                           </li>
                         ))}
-                        {plan.features.length > 3 && (
-                          <li className="text-xs text-[#727CFF]">+{plan.features.length - 3} more</li>
-                        )}
                       </ul>
                     </div>
                   )}
