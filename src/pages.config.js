@@ -18,6 +18,7 @@ import EventScanner from './pages/EventScanner';
 import Marketplace from './pages/Marketplace';
 import Checkout from './pages/Checkout';
 import Shop from './pages/Shop';
+import AdminPlans from './pages/AdminPlans';
 import Layout from './Layout.jsx';
 
 
@@ -42,6 +43,7 @@ export const PAGES = {
     "Marketplace": Marketplace,
     "Checkout": Checkout,
     "Shop": Shop,
+    "AdminPlans": AdminPlans,
 }
 
 export const pagesConfig = {

@@ -48,6 +48,13 @@ export default function Admin() {
       color: "from-cyan-600 to-blue-600"
     },
     {
+      title: "Subscription Plans",
+      description: "Manage membership plans and pricing",
+      icon: Crown,
+      url: createPageUrl("AdminPlans"),
+      color: "from-yellow-600 to-orange-600"
+    },
+    {
       title: "Subscriptions",
       description: "Manage member subscriptions",
       icon: Crown,

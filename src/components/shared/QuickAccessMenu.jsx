@@ -29,6 +29,7 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "Community", icon: MessageCircle, url: createPageUrl("Community"), color: "from-teal-600 to-cyan-600" },
     { title: "Marketplace", icon: Store, url: createPageUrl("Marketplace"), color: "from-violet-600 to-purple-600" },
     { title: "Shop", icon: ShoppingBag, url: createPageUrl("Shop"), color: "from-cyan-600 to-blue-600" },
+    { title: "Plans", icon: Crown, url: createPageUrl("AdminPlans"), color: "from-yellow-600 to-orange-600" },
     { title: "Members", icon: Users, url: createPageUrl("AdminSubscriptions"), color: "from-indigo-600 to-blue-600" },
     { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },
     { title: "Concierge", icon: Sparkles, url: createPageUrl("Concierge"), color: "from-yellow-600 to-amber-600" },
