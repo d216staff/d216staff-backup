@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -49,7 +48,7 @@ export default function Home() {
   };
 
   return (
-    <div className="pb-6 -mt-16">
+    <div className="pb-6">
       <style>{`
         .hero-gradient {
           background: linear-gradient(135deg, #4318FF 0%, #6B46FF 50%, #3D1DFF 100%);
@@ -64,7 +63,7 @@ export default function Home() {
       `}</style>
 
       {/* Hero Section */}
-      <div className="relative min-h-[100vh] flex flex-col items-center justify-center px-4 py-12 overflow-hidden">
+      <div className="relative min-h-screen flex flex-col items-center justify-center px-4 py-12 overflow-hidden -mt-20 pt-20">
         {/* Background Image */}
         <div className="absolute inset-0">
           <img 
