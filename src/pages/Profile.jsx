@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+
+import React, { useState, useEffect } from "react"; // Added useEffect for ImageUpload component
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -10,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   User, Calendar, Video, MessageCircle, LogOut, Sparkles, Crown, 
-  Edit, Mail, Shield, ShoppingBag, CreditCard, MapPin, FileText, Download, Settings, Plus, Trash2 
+  Edit, Mail, Shield, ShoppingBag, CreditCard, MapPin, FileText, Download, Settings, Plus, Trash2, Camera, Image as ImageIcon, Heart
 } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
@@ -18,12 +19,61 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 
+// Minimal ImageUpload component for demonstration purposes
+// In a real application, this would likely integrate with a file upload service (e.g., base44.storage.uploadFile)
+const ImageUpload = ({ value, onChange, label }) => {
+  const [imageUrl, setImageUrl] = useState(value);
+
+  useEffect(() => {
+    setImageUrl(value);
+  }, [value]);
+
+  const handleUrlChange = (e) => {
+    setImageUrl(e.target.value);
+  };
+
+  const handleApply = () => {
+    onChange(imageUrl);
+    toast.success("Image URL applied. Remember to save parent form if applicable.");
+  };
+
+  return (
+    <div>
+      <label className="block text-sm text-[#727CFF] mb-2">{label}</label>
+      {imageUrl && (
+        <div className="mb-2">
+          <img src={imageUrl} alt="Preview" className="max-w-full h-auto max-h-40 object-contain rounded-lg" />
+        </div>
+      )}
+      <div className="flex space-x-2">
+        <Input
+          type="text"
+          value={imageUrl}
+          onChange={handleUrlChange}
+          placeholder="Enter image URL"
+          className="flex-1 bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+        />
+        <Button type="button" onClick={handleApply} className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
+          Apply
+        </Button>
+      </div>
+      <p className="text-xs text-[#727CFF] mt-1">
+        For demonstration, paste an image URL. In a real app, this would handle file uploads.
+      </p>
+    </div>
+  );
+};
+
+
 export default function Profile() {
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileData, setProfileData] = useState(null);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [addingAddress, setAddingAddress] = useState(false);
   const [addingPayment, setAddingPayment] = useState(false);
+  const [addingGalleryPhoto, setAddingGalleryPhoto] = useState(false);
+  const [addingUpdate, setAddingUpdate] = useState(false);
+  const [editingProfilePhoto, setEditingProfilePhoto] = useState(false);
   
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -108,6 +158,26 @@ export default function Profile() {
     enabled: rsvps.length > 0,
   });
 
+  const { data: galleryPhotos } = useQuery({
+    queryKey: ['gallery-photos', user?.email],
+    queryFn: async () => {
+      if (!user) return [];
+      return base44.entities.GalleryPhoto.filter({ user_email: user.email }, '-created_date');
+    },
+    enabled: !!user,
+    initialData: [],
+  });
+
+  const { data: profileUpdates } = useQuery({
+    queryKey: ['profile-updates', user?.email],
+    queryFn: async () => {
+      if (!user) return [];
+      return base44.entities.ProfileUpdate.filter({ user_email: user.email }, '-created_date', 20);
+    },
+    enabled: !!user,
+    initialData: [],
+  });
+
   const myEvents = events.filter(e => rsvps.some(r => r.event_id === e.id));
 
   const updateProfileMutation = useMutation({
@@ -124,7 +194,8 @@ export default function Profile() {
       if (memberData) {
         return base44.entities.Member.update(memberData.id, data);
       } else {
-        return base44.entities.Member.create(data);
+        // If memberData doesn't exist, create it. Need user's email for this.
+        return base44.entities.Member.create({ ...data, created_by: user.email });
       }
     },
     onSuccess: () => {
@@ -168,6 +239,78 @@ export default function Profile() {
     },
   });
 
+  const createGalleryPhotoMutation = useMutation({
+    mutationFn: (data) => base44.entities.GalleryPhoto.create({ ...data, user_email: user.email }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gallery-photos'] });
+      setAddingGalleryPhoto(false);
+      toast.success('Photo added to gallery!');
+    },
+  });
+
+  const deleteGalleryPhotoMutation = useMutation({
+    mutationFn: (id) => base44.entities.GalleryPhoto.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gallery-photos'] });
+      toast.success('Photo deleted');
+    },
+  });
+
+  const createProfileUpdateMutation = useMutation({
+    mutationFn: (data) => base44.entities.ProfileUpdate.create({
+      ...data,
+      user_email: user.email,
+      user_name: user.full_name,
+      likes: 0, // Initialize likes
+      created_date: new Date().toISOString(), // Add created_date
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profile-updates'] });
+      setAddingUpdate(false);
+      toast.success('Update posted!');
+    },
+  });
+
+  const deleteProfileUpdateMutation = useMutation({
+    mutationFn: (id) => base44.entities.ProfileUpdate.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profile-updates'] });
+      toast.success('Update deleted');
+    },
+  });
+
+  const likeUpdateMutation = useMutation({
+    mutationFn: ({ id, currentLikes }) => 
+      base44.entities.ProfileUpdate.update(id, { likes: currentLikes + 1 }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profile-updates'] });
+    },
+    onError: (error) => {
+      console.error("Failed to like update:", error);
+      toast.error("Failed to like update. Please try again.");
+    }
+  });
+
+  const updateProfilePhotoMutation = useMutation({
+    mutationFn: (photoUrl) => {
+      if (memberData) {
+        return base44.entities.Member.update(memberData.id, { profile_photo_url: photoUrl });
+      } else {
+        // If memberData doesn't exist, create it with the photo URL
+        return base44.entities.Member.create({ created_by: user.email, profile_photo_url: photoUrl });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['member-data'] });
+      setEditingProfilePhoto(false);
+      toast.success('Profile photo updated!');
+    },
+    onError: (error) => {
+      console.error("Failed to update profile photo:", error);
+      toast.error("Failed to update profile photo. Please try again.");
+    }
+  });
+
   const handleEditProfile = () => {
     setProfileData({
       full_name: user?.full_name || '',
@@ -190,6 +333,7 @@ export default function Profile() {
 
   const handleLogout = () => {
     base44.auth.logout();
+    navigate(createPageUrl("Home"));
   };
 
   if (isLoading) {
@@ -201,7 +345,7 @@ export default function Profile() {
   }
 
   if (!user) {
-    return null;
+    return null; // Should redirect by now due to queryFn
   }
 
   const membershipTiers = {
@@ -215,6 +359,8 @@ export default function Profile() {
 
   const tabs = [
     { id: "dashboard", label: "Dashboard", icon: User },
+    { id: "updates", label: "Updates", icon: MessageCircle },
+    { id: "gallery", label: "Gallery", icon: ImageIcon },
     { id: "subscriptions", label: "Subscription", icon: Crown },
     { id: "orders", label: "Orders", icon: ShoppingBag },
     { id: "downloads", label: "Downloads", icon: Download },
@@ -232,10 +378,27 @@ export default function Profile() {
           animate={{ opacity: 1, y: 0 }}
           className="text-center"
         >
-          <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
-            <span className="text-white text-3xl font-bold">
-              {user?.full_name?.charAt(0).toUpperCase()}
-            </span>
+          <div className="relative inline-block mb-4">
+            {memberData?.profile_photo_url ? (
+              <img 
+                src={memberData.profile_photo_url} 
+                alt={user?.full_name || 'User'}
+                className="w-20 h-20 rounded-full object-cover border-4 border-[#3210FC]"
+              />
+            ) : (
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
+                <span className="text-white text-3xl font-bold">
+                  {user?.full_name?.charAt(0).toUpperCase()}
+                </span>
+              </div>
+            )}
+            <button
+              onClick={() => setEditingProfilePhoto(true)}
+              className="absolute bottom-0 right-0 w-7 h-7 bg-[#3210FC] rounded-full flex items-center justify-center hover:bg-[#3210FC]/90 transition-all border-2 border-[#20124D]"
+              aria-label="Edit profile photo"
+            >
+              <Camera className="w-4 h-4 text-white" />
+            </button>
           </div>
           <h1 className="text-2xl font-bold text-white mb-1">{user?.full_name}</h1>
           <div className="flex items-center justify-center gap-2 text-[#FEFEFE] text-sm mb-4">
@@ -375,6 +538,136 @@ export default function Profile() {
           </div>
         )}
 
+        {/* Updates Tab */}
+        {activeTab === "updates" && (
+          <div className="space-y-4">
+            <Button 
+              onClick={() => setAddingUpdate(true)}
+              className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Share an Update
+            </Button>
+            
+            {profileUpdates.length > 0 ? (
+              profileUpdates.map((update) => (
+                <Card key={update.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+                  <div className="flex gap-3">
+                    {memberData?.profile_photo_url ? (
+                      <img 
+                        src={memberData.profile_photo_url} 
+                        alt={user?.full_name || 'User'}
+                        className="w-10 h-10 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center flex-shrink-0">
+                        <span className="text-white text-sm font-bold">
+                          {user?.full_name?.charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between mb-2">
+                        <div>
+                          <p className="text-white font-medium text-sm">{update.user_name}</p>
+                          <p className="text-[#727CFF] text-xs">
+                            {format(new Date(update.created_date), "MMM d 'at' h:mm a")}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => deleteProfileUpdateMutation.mutate(update.id)}
+                          className="text-red-400 hover:text-red-300 h-8 w-8 p-0"
+                          aria-label="Delete update"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                      <p className="text-[#FEFEFE] text-sm mb-3">{update.content}</p>
+                      {update.image_url && (
+                        <img 
+                          src={update.image_url} 
+                          alt="Update"
+                          className="w-full rounded-lg mb-3"
+                        />
+                      )}
+                      <div className="flex items-center gap-4">
+                        <button
+                          onClick={() => likeUpdateMutation.mutate({ id: update.id, currentLikes: update.likes })}
+                          className="flex items-center gap-1 text-[#727CFF] hover:text-red-400 transition-colors"
+                          aria-label={`Like this update. Current likes: ${update.likes}`}
+                        >
+                          <Heart className="w-4 h-4" />
+                          <span className="text-xs">{update.likes || 0}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              ))
+            ) : (
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+                <MessageCircle className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
+                <p className="text-[#FEFEFE]">No updates yet</p>
+                <p className="text-[#727CFF] text-sm">Share what's on your mind!</p>
+              </Card>
+            )}
+          </div>
+        )}
+
+        {/* Gallery Tab */}
+        {activeTab === "gallery" && (
+          <div className="space-y-4">
+            <Button 
+              onClick={() => setAddingGalleryPhoto(true)}
+              className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Photo
+            </Button>
+            
+            {galleryPhotos.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3">
+                {galleryPhotos.map((photo) => (
+                  <Card key={photo.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden group relative">
+                    <img 
+                      src={photo.photo_url} 
+                      alt={photo.caption || 'Gallery photo'}
+                      className="w-full aspect-square object-cover"
+                    />
+                    <div className="p-3">
+                      {photo.caption && (
+                        <p className="text-[#FEFEFE] text-sm mb-2">{photo.caption}</p>
+                      )}
+                      <div className="flex items-center justify-between">
+                        <p className="text-[#727CFF] text-xs">
+                          {format(new Date(photo.created_date), "MMM d, yyyy")}
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => deleteGalleryPhotoMutation.mutate(photo.id)}
+                          className="text-red-400 hover:text-red-300 h-6 w-6 p-0"
+                          aria-label="Delete photo"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+                <ImageIcon className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
+                <p className="text-[#FEFEFE]">No photos yet</p>
+                <p className="text-[#727CFF] text-sm">Start building your gallery!</p>
+              </Card>
+            )}
+          </div>
+        )}
+
         {/* Subscriptions Tab */}
         {activeTab === "subscriptions" && (
           <div className="space-y-4">
@@ -494,6 +787,7 @@ export default function Profile() {
                       variant="ghost"
                       onClick={() => deleteAddressMutation.mutate(addr.id)}
                       className="text-red-400 hover:text-red-300"
+                      aria-label="Delete address"
                     >
                       <Trash2 className="w-4 h-4" />
                     </Button>
@@ -537,6 +831,7 @@ export default function Profile() {
                       variant="ghost"
                       onClick={() => deletePaymentMutation.mutate(pm.id)}
                       className="text-red-400 hover:text-red-300"
+                      aria-label="Delete payment method"
                     >
                       <Trash2 className="w-4 h-4" />
                     </Button>
@@ -608,7 +903,7 @@ export default function Profile() {
                 <label className="block text-sm text-[#727CFF] mb-2">Interests (comma separated)</label>
                 <Input
                   value={profileData.interests.join(', ')}
-                  onChange={(e) => setProfileData({...profileData, interests: e.target.value.split(',').map(i => i.trim())})}
+                  onChange={(e) => setProfileData({...profileData, interests: e.target.value.split(',').map(i => i.trim()).filter(i => i)})}
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   placeholder="psychedelics, meditation, art"
                 />
@@ -621,6 +916,120 @@ export default function Profile() {
                 Save Changes
               </Button>
             </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Edit Profile Photo Dialog */}
+      {editingProfilePhoto && (
+        <Dialog open={editingProfilePhoto} onOpenChange={setEditingProfilePhoto}>
+          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+            <DialogHeader>
+              <DialogTitle className="text-white">Update Profile Photo</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <ImageUpload
+                value={memberData?.profile_photo_url || ''}
+                onChange={(url) => updateProfilePhotoMutation.mutate(url)}
+                label="Profile Photo URL"
+              />
+              <Button
+                onClick={() => setEditingProfilePhoto(false)}
+                variant="outline"
+                className="w-full border-[#3210FC]/50 text-[#727CFF]"
+              >
+                Done
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Add Gallery Photo Dialog */}
+      {addingGalleryPhoto && (
+        <Dialog open={addingGalleryPhoto} onOpenChange={setAddingGalleryPhoto}>
+          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+            <DialogHeader>
+              <DialogTitle className="text-white">Add Photo to Gallery</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.target);
+              createGalleryPhotoMutation.mutate({
+                photo_url: formData.get('photo_url'),
+                caption: formData.get('caption') || null // Allow null caption
+              });
+            }} className="space-y-4">
+              <ImageUpload
+                value=""
+                onChange={(url) => {
+                  document.getElementById('photo_url_input').value = url;
+                }}
+                label="Photo URL"
+              />
+              <input type="hidden" id="photo_url_input" name="photo_url" required />
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Caption (Optional)</label>
+                <Textarea
+                  name="caption"
+                  placeholder="Add a caption..."
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+              <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white" disabled={createGalleryPhotoMutation.isPending}>
+                Add to Gallery
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Add Update Dialog */}
+      {addingUpdate && (
+        <Dialog open={addingUpdate} onOpenChange={setAddingUpdate}>
+          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+            <DialogHeader>
+              <DialogTitle className="text-white">Share an Update</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.target);
+              createProfileUpdateMutation.mutate({
+                content: formData.get('content'),
+                image_url: formData.get('image_url') || null
+              });
+            }} className="space-y-4">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">What's on your mind?</label>
+                <Textarea
+                  name="content"
+                  placeholder="Share your thoughts..."
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-24"
+                  required
+                />
+              </div>
+              <ImageUpload
+                value=""
+                onChange={(url) => {
+                  document.getElementById('update_image_url').value = url;
+                }}
+                label="Add Photo (Optional)"
+              />
+              <input type="hidden" id="update_image_url" name="image_url" />
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAddingUpdate(false)}
+                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white" disabled={createProfileUpdateMutation.isPending}>
+                  Post Update
+                </Button>
+              </div>
+            </form>
           </DialogContent>
         </Dialog>
       )}
@@ -660,7 +1069,7 @@ export default function Profile() {
                 <Input name="state" placeholder="State" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
                 <Input name="zip_code" placeholder="ZIP" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
               </div>
-              <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
+              <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white" disabled={createAddressMutation.isPending}>
                 Add Address
               </Button>
             </form>
@@ -703,7 +1112,7 @@ export default function Profile() {
                 <Input name="expiry_month" placeholder="MM" maxLength={2} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
                 <Input name="expiry_year" placeholder="YYYY" maxLength={4} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
               </div>
-              <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
+              <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white" disabled={createPaymentMutation.isPending}>
                 Add Payment Method
               </Button>
             </form>
