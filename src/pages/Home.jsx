@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -6,17 +7,59 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, PlayCircle, Users, BookOpen, ArrowRight, Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Calendar, PlayCircle, Users, BookOpen, ArrowRight, Sparkles, ChevronLeft, ChevronRight, Edit } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
+import ImageUpload from "../components/shared/ImageUpload";
+import { toast } from "sonner";
 
 export default function Home() {
   const [videoIndex, setVideoIndex] = useState(0);
+  const [showHeroEditor, setShowHeroEditor] = useState(false);
+  const [heroImageUrl, setHeroImageUrl] = useState("");
+  const queryClient = useQueryClient();
 
   const { data: user } = useQuery({
     queryKey: ['user'],
     queryFn: () => base44.auth.me().catch(() => null),
   });
+
+  const { data: heroSettings } = useQuery({
+    queryKey: ['hero-background'],
+    queryFn: async () => {
+      const settings = await base44.entities.AppSettings.filter({ setting_key: 'hero_background' });
+      return settings[0] || null;
+    },
+    initialData: null,
+  });
+
+  const updateHeroMutation = useMutation({
+    mutationFn: async (imageUrl) => {
+      if (heroSettings) {
+        return await base44.entities.AppSettings.update(heroSettings.id, {
+          setting_value: imageUrl
+        });
+      } else {
+        return await base44.entities.AppSettings.create({
+          setting_key: 'hero_background',
+          setting_value: imageUrl,
+          description: 'Homepage hero background image'
+        });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hero-background'] });
+      setShowHeroEditor(false);
+      toast.success('Hero background updated!');
+    },
+    onError: (error) => {
+      toast.error(`Failed to update hero background: ${error.message}`);
+    }
+  });
+
+  const defaultHeroImage = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae80708e0_IMG_2659.png";
+  const currentHeroImage = heroSettings?.setting_value || defaultHeroImage;
 
   const { data: upcomingEvents } = useQuery({
     queryKey: ['upcoming-events'],
@@ -47,6 +90,8 @@ export default function Home() {
     setVideoIndex((prev) => (prev === recentVideos.length - 1 ? 0 : prev + 1));
   };
 
+  const isAdmin = user?.role === 'admin';
+
   return (
     <div className="pb-6">
       <style>{`
@@ -64,10 +109,25 @@ export default function Home() {
 
       {/* Hero Section */}
       <div className="relative min-h-screen flex flex-col items-center justify-center px-4 py-12 overflow-hidden -mt-20 pt-20">
+        {/* Admin Edit Button */}
+        {isAdmin && (
+          <Button
+            onClick={() => {
+              setHeroImageUrl(currentHeroImage);
+              setShowHeroEditor(true);
+            }}
+            className="absolute top-24 right-4 z-20 bg-white/10 backdrop-blur-md hover:bg-white/20 text-white border border-white/30"
+            size="sm"
+          >
+            <Edit className="w-4 h-4 mr-2" />
+            Edit Background
+          </Button>
+        )}
+
         {/* Background Image */}
         <div className="absolute inset-0">
           <img 
-            src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae80708e0_IMG_2659.png"
+            src={currentHeroImage}
             alt="Community"
             className="w-full h-full object-cover"
           />
@@ -100,6 +160,40 @@ export default function Home() {
           </motion.div>
         </div>
       </div>
+
+      {/* Hero Background Editor Modal */}
+      <Dialog open={showHeroEditor} onOpenChange={setShowHeroEditor}>
+        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-white text-xl">Edit Hero Background</DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <ImageUpload
+              value={heroImageUrl}
+              onChange={setHeroImageUrl}
+              label="Hero Background Image"
+            />
+            
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                onClick={() => setShowHeroEditor(false)}
+                className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => updateHeroMutation.mutate(heroImageUrl)}
+                disabled={updateHeroMutation.isPending}
+                className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              >
+                {updateHeroMutation.isPending ? 'Saving...' : 'Save Background'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Mission & Vision */}
       <section className="px-4 py-16 bg-white">
