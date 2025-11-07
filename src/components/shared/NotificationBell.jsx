@@ -102,7 +102,7 @@ export default function NotificationBell({ user }) {
               initial={{ opacity: 0, y: -10, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.95 }}
-              className="fixed left-1/2 -translate-x-1/2 top-20 w-80 sm:w-96 bg-[#20124D] border border-[#3210FC]/50 rounded-lg shadow-xl z-50 max-h-[80vh] overflow-hidden flex flex-col"
+              className="fixed top-20 left-0 right-0 mx-auto w-[90%] max-w-md bg-[#20124D] border border-[#3210FC]/50 rounded-lg shadow-xl z-50 max-h-[80vh] overflow-hidden flex flex-col"
             >
               {/* Header */}
               <div className="p-4 border-b border-[#3210FC]/30 flex items-center justify-between">
