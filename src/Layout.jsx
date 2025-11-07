@@ -146,7 +146,7 @@ export default function Layout({ children, currentPageName }) {
                 size="icon" 
                 variant="ghost"
                 onClick={() => setQuickAccessOpen(true)}
-                className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
+                className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200"
               >
                 <Grid3x3 className="w-5 h-5" />
               </Button>
@@ -155,7 +155,7 @@ export default function Layout({ children, currentPageName }) {
                 <Button 
                   size="icon" 
                   variant="ghost"
-                  className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
+                  className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200"
                 >
                   <Calendar className="w-5 h-5" />
                 </Button>
@@ -165,7 +165,7 @@ export default function Layout({ children, currentPageName }) {
                 <Button 
                   size="icon" 
                   variant="ghost"
-                  className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
+                  className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200"
                 >
                   <ShoppingCart className="w-5 h-5" />
                 </Button>
@@ -176,7 +176,7 @@ export default function Layout({ children, currentPageName }) {
                   <Button 
                     size="icon" 
                     variant="ghost"
-                    className="text-white hover:text-[#3210FC] hover:bg-white/10 transition-colors"
+                    className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200"
                   >
                     <Plus className="w-5 h-5" />
                   </Button>
@@ -187,7 +187,7 @@ export default function Layout({ children, currentPageName }) {
 
               <button 
                 onClick={() => setMenuOpen(true)}
-                className="text-white p-2 hover:text-[#3210FC] transition-colors z-50"
+                className="text-white p-2 hover:text-white hover:bg-[#3210FC] hover:scale-110 rounded-md transition-all duration-200 z-50"
               >
                 <Menu className="w-6 h-6" />
               </button>
