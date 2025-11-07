@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react"; // Added useEffect for ImageUpload component
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -18,51 +18,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-
-// Minimal ImageUpload component for demonstration purposes
-// In a real application, this would likely integrate with a file upload service (e.g., base44.storage.uploadFile)
-const ImageUpload = ({ value, onChange, label }) => {
-  const [imageUrl, setImageUrl] = useState(value);
-
-  useEffect(() => {
-    setImageUrl(value);
-  }, [value]);
-
-  const handleUrlChange = (e) => {
-    setImageUrl(e.target.value);
-  };
-
-  const handleApply = () => {
-    onChange(imageUrl);
-    toast.success("Image URL applied. Remember to save parent form if applicable.");
-  };
-
-  return (
-    <div>
-      <label className="block text-sm text-[#727CFF] mb-2">{label}</label>
-      {imageUrl && (
-        <div className="mb-2">
-          <img src={imageUrl} alt="Preview" className="max-w-full h-auto max-h-40 object-contain rounded-lg" />
-        </div>
-      )}
-      <div className="flex space-x-2">
-        <Input
-          type="text"
-          value={imageUrl}
-          onChange={handleUrlChange}
-          placeholder="Enter image URL"
-          className="flex-1 bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
-        />
-        <Button type="button" onClick={handleApply} className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
-          Apply
-        </Button>
-      </div>
-      <p className="text-xs text-[#727CFF] mt-1">
-        For demonstration, paste an image URL. In a real app, this would handle file uploads.
-      </p>
-    </div>
-  );
-};
+import ImageUpload from "../components/shared/ImageUpload";
 
 
 export default function Profile() {
