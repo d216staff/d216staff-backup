@@ -233,8 +233,8 @@ export default function Layout({ children, currentPageName }) {
             className="fixed inset-0 z-[100] bg-[#20124D]"
           >
             <div className="flex flex-col h-full">
-              <div className="flex justify-between items-center p-4 border-b border-[#3210FC]/20">
-                <div className="flex items-center gap-3">
+              <div className="relative p-4 border-b border-[#3210FC]/20">
+                <div className="flex flex-col items-center gap-3">
                   <img 
                     src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae526b554_LogoKitforDistrict216_Icon_White_111323.png"
                     alt="District 216"
@@ -244,7 +244,7 @@ export default function Layout({ children, currentPageName }) {
                 </div>
                 <button 
                   onClick={() => setMenuOpen(false)} 
-                  className="text-white p-2"
+                  className="absolute top-4 right-4 text-white p-2"
                 >
                   <X className="w-6 h-6" />
                 </button>
