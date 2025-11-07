@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -96,12 +97,12 @@ export default function NotificationBell({ user }) {
               onClick={() => setIsOpen(false)}
             />
 
-            {/* Dropdown */}
+            {/* Dropdown - Centered */}
             <motion.div
               initial={{ opacity: 0, y: -10, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.95 }}
-              className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-[#20124D] border border-[#3210FC]/50 rounded-lg shadow-xl z-50 max-h-[80vh] overflow-hidden flex flex-col"
+              className="fixed left-1/2 -translate-x-1/2 top-20 w-80 sm:w-96 bg-[#20124D] border border-[#3210FC]/50 rounded-lg shadow-xl z-50 max-h-[80vh] overflow-hidden flex flex-col"
             >
               {/* Header */}
               <div className="p-4 border-b border-[#3210FC]/30 flex items-center justify-between">
