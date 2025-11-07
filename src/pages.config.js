@@ -17,6 +17,7 @@ import EventCheckInKiosk from './pages/EventCheckInKiosk';
 import EventScanner from './pages/EventScanner';
 import Marketplace from './pages/Marketplace';
 import Checkout from './pages/Checkout';
+import Shop from './pages/Shop';
 import Layout from './Layout.jsx';
 
 
@@ -40,6 +41,7 @@ export const PAGES = {
     "EventScanner": EventScanner,
     "Marketplace": Marketplace,
     "Checkout": Checkout,
+    "Shop": Shop,
 }
 
 export const pagesConfig = {

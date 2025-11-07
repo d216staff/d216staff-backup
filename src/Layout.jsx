@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -9,6 +8,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import QuickAccessMenu from "./components/shared/QuickAccessMenu";
 import NotificationBell from "./components/shared/NotificationBell";
+import ShoppingCartModal from "./components/shop/ShoppingCartModal";
 
 const navigationItems = [
   { title: "Home", url: createPageUrl("Home"), icon: Home },
@@ -31,10 +31,18 @@ export default function Layout({ children, currentPageName }) {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [quickAccessOpen, setQuickAccessOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
 
   const { data: user } = useQuery({
     queryKey: ['user'],
     queryFn: () => base44.auth.me().catch(() => null),
+  });
+
+  const { data: cartItems } = useQuery({
+    queryKey: ['cart-items', user?.email],
+    queryFn: () => base44.entities.CartItem.filter({ user_email: user.email }),
+    initialData: [],
+    enabled: !!user,
   });
 
   const isAdmin = user?.role === 'admin';
@@ -161,15 +169,19 @@ export default function Layout({ children, currentPageName }) {
                 </Button>
               </Link>
 
-              <Link to={createPageUrl("Marketplace")}>
-                <Button 
-                  size="icon" 
-                  variant="ghost"
-                  className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200"
-                >
-                  <ShoppingCart className="w-5 h-5" />
-                </Button>
-              </Link>
+              <Button 
+                size="icon" 
+                variant="ghost"
+                onClick={() => setCartOpen(true)}
+                className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200 relative"
+              >
+                <ShoppingCart className="w-5 h-5" />
+                {cartItems.length > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold">
+                    {cartItems.length}
+                  </span>
+                )}
+              </Button>
 
               {isAdmin && (
                 <Link to={createPageUrl("Admin")}>
@@ -199,6 +211,12 @@ export default function Layout({ children, currentPageName }) {
       <QuickAccessMenu 
         isOpen={quickAccessOpen}
         onClose={() => setQuickAccessOpen(false)}
+        user={user}
+      />
+
+      <ShoppingCartModal
+        isOpen={cartOpen}
+        onClose={() => setCartOpen(false)}
         user={user}
       />
 
