@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -48,7 +49,7 @@ export default function Home() {
   };
 
   return (
-    <div className="pb-6">
+    <div className="pb-6 -mt-16">
       <style>{`
         .hero-gradient {
           background: linear-gradient(135deg, #4318FF 0%, #6B46FF 50%, #3D1DFF 100%);
