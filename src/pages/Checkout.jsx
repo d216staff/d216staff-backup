@@ -17,6 +17,7 @@ export default function Checkout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const urlParams = new URLSearchParams(window.location.search);
+  const checkoutType = urlParams.get('type') || 'membership'; // New: Determines checkout flow (membership or shop)
   const tier = urlParams.get('tier') || 'online';
   const cycle = urlParams.get('cycle') || 'monthly';
 
@@ -50,6 +51,14 @@ export default function Checkout() {
     queryFn: () => base44.auth.me().catch(() => null),
   });
 
+  // New: Fetch cart items if checkout type is 'shop'
+  const { data: cartItems } = useQuery({
+    queryKey: ['cart-items', user?.email],
+    queryFn: () => base44.entities.CartItem.filter({ user_email: user.email }),
+    initialData: [],
+    enabled: !!user && checkoutType === 'shop',
+  });
+
   const membershipTiers = {
     online: { 
       name: "Online Member", 
@@ -77,89 +86,139 @@ export default function Checkout() {
     },
   };
 
-  const selectedTier = membershipTiers[tier];
-  const amount = cycle === 'monthly' ? selectedTier.monthly : selectedTier.yearly;
-  const tax = amount * 0.08; // 8% demo tax
-  const total = amount + tax;
+  const selectedMembershipTierData = membershipTiers[tier]; // Kept for membership-specific display/data
+
+  // Calculate totals based on checkout type
+  let amount, tax, total, orderDescription;
+  
+  if (checkoutType === 'shop') {
+    const subtotal = cartItems.reduce((sum, item) => sum + (item.product_price * item.quantity), 0);
+    amount = subtotal;
+    tax = amount * 0.08; // 8% demo tax
+    total = amount + tax;
+    orderDescription = `${cartItems.length} item${cartItems.length !== 1 ? 's' : ''}`;
+  } else {
+    amount = cycle === 'monthly' ? selectedMembershipTierData.monthly : selectedMembershipTierData.yearly;
+    tax = amount * 0.08; // 8% demo tax
+    total = amount + tax;
+    orderDescription = `${selectedMembershipTierData.name} - ${cycle}`;
+  }
 
   const createSubscriptionMutation = useMutation({
     mutationFn: async (orderData) => {
-      // Create subscription
-      const subscription = await base44.entities.Subscription.create({
-        user_email: orderData.email,
-        membership_tier: tier,
-        status: 'active',
-        billing_cycle: cycle,
-        amount: amount,
-        start_date: new Date().toISOString().split('T')[0],
-        end_date: new Date(Date.now() + (cycle === 'monthly' ? 30 : 365) * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        auto_renew: true
-      });
-
-      // Create order record
-      const orderNumber = `ORD-${Date.now()}`;
-      const order = await base44.entities.Order.create({
-        user_email: orderData.email,
-        order_number: orderNumber,
-        items: [{
-          name: `${selectedTier.name} - ${cycle}`,
-          quantity: 1,
-          price: amount
-        }],
-        total: total,
-        status: 'completed',
-        payment_method: 'demo_card'
-      });
-
-      // Create billing address
-      await base44.entities.Address.create({
-        user_email: orderData.email,
-        type: 'billing',
-        street_address: orderData.street_address,
-        city: orderData.city,
-        state: orderData.state,
-        zip_code: orderData.zip_code,
-        country: orderData.country,
-        is_default: true
-      });
-
-      // Send welcome email
-      try {
-        await base44.functions.invoke('sendEmail', {
-          type: 'welcome_member',
-          data: {
-            recipient_email: orderData.email,
-            user_name: orderData.full_name,
-            membership_tier: selectedTier.name,
-            billing_cycle: cycle,
-            order_number: orderNumber,
-            app_url: window.location.origin
-          }
-        });
-
-        // Create welcome notification
-        await base44.entities.Notification.create({
+      if (checkoutType === 'shop') {
+        // Process shop order
+        const orderNumber = `ORD-${Date.now()}`;
+        const order = await base44.entities.Order.create({
           user_email: orderData.email,
-          title: "Welcome to District 216! 🎉",
-          message: `Your ${selectedTier.name} membership is now active. Start exploring events, videos, and the community!`,
-          type: "membership",
-          action_url: createPageUrl('Events')
+          order_number: orderNumber,
+          items: cartItems.map(item => ({
+            name: `${item.product_name}${item.size ? ` (${item.size})` : ''}${item.color ? ` - ${item.color}` : ''}`,
+            quantity: item.quantity,
+            price: item.product_price
+          })),
+          total: total,
+          status: 'completed',
+          payment_method: 'demo_card'
         });
-      } catch (emailError) {
-        console.error('Failed to send welcome email:', emailError);
-        // Don't fail the order if email fails
-      }
 
-      return { subscription, order, orderNumber };
+        // Clear cart
+        await Promise.all(cartItems.map(item => base44.entities.CartItem.delete(item.id)));
+
+        // Create billing address
+        await base44.entities.Address.create({
+          user_email: orderData.email,
+          type: 'billing',
+          street_address: orderData.street_address,
+          city: orderData.city,
+          state: orderData.state,
+          zip_code: orderData.zip_code,
+          country: orderData.country,
+          is_default: false // Changed to false as per outline
+        });
+
+        // No welcome email or notification for shop orders
+        // Return only relevant data for shop orders
+        return { order, orderNumber };
+      } else {
+        // Process membership subscription (existing code, with updates)
+        const subscription = await base44.entities.Subscription.create({
+          user_email: orderData.email,
+          membership_tier: tier,
+          status: 'active',
+          billing_cycle: cycle,
+          amount: amount,
+          start_date: new Date().toISOString().split('T')[0],
+          end_date: new Date(Date.now() + (cycle === 'monthly' ? 30 : 365) * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+          auto_renew: true
+        });
+
+        // Create order record
+        const orderNumber = `ORD-${Date.now()}`;
+        const order = await base44.entities.Order.create({
+          user_email: orderData.email,
+          order_number: orderNumber,
+          items: [{
+            name: orderDescription,
+            quantity: 1,
+            price: amount
+          }],
+          total: total,
+          status: 'completed',
+          payment_method: 'demo_card'
+        });
+
+        // Create billing address
+        await base44.entities.Address.create({
+          user_email: orderData.email,
+          type: 'billing',
+          street_address: orderData.street_address,
+          city: orderData.city,
+          state: orderData.state,
+          zip_code: orderData.zip_code,
+          country: orderData.country,
+          is_default: false // Changed to false as per outline
+        });
+
+        // Send welcome email
+        try {
+          await base44.functions.invoke('sendEmail', {
+            type: 'welcome_member',
+            data: {
+              recipient_email: orderData.email,
+              user_name: orderData.full_name,
+              membership_tier: selectedMembershipTierData.name, // Use selectedMembershipTierData
+              billing_cycle: cycle,
+              order_number: orderNumber,
+              app_url: window.location.origin
+            }
+          });
+
+          // Create welcome notification
+          await base44.entities.Notification.create({
+            user_email: orderData.email,
+            title: "Welcome to District 216! 🎉",
+            message: `Your ${selectedMembershipTierData.name} membership is now active. Start exploring events, videos, and the community!`, // Use selectedMembershipTierData
+            type: "membership",
+            action_url: createPageUrl('Events')
+          });
+        } catch (emailError) {
+          console.error('Failed to send welcome email:', emailError);
+          // Don't fail the order if email fails
+        }
+
+        return { subscription, order, orderNumber };
+      }
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['subscription'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['addresses'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['cart-items'] }); // New: Invalidate cart items on success
       setOrderId(data.orderNumber);
       setOrderComplete(true);
-      toast.success('Welcome to District 216! 🎉');
+      toast.success(checkoutType === 'shop' ? 'Order placed successfully! 🎉' : 'Welcome to District 216! 🎉');
     },
   });
 
@@ -210,8 +269,12 @@ export default function Checkout() {
               <CheckCircle className="w-20 h-20 text-green-500 mx-auto mb-6" />
             </motion.div>
             
-            <h1 className="text-3xl font-bold text-white mb-2">Welcome to District 216!</h1>
-            <p className="text-[#727CFF] mb-6">Your membership is now active</p>
+            <h1 className="text-3xl font-bold text-white mb-2">
+              {checkoutType === 'shop' ? 'Order Confirmed!' : 'Welcome to District 216!'}
+            </h1>
+            <p className="text-[#727CFF] mb-6">
+              {checkoutType === 'shop' ? 'Your order has been placed successfully' : 'Your membership is now active'}
+            </p>
             
             <div className="bg-[#3210FC]/20 rounded-lg p-6 mb-6 text-left">
               <div className="space-y-3 text-sm">
@@ -219,14 +282,23 @@ export default function Checkout() {
                   <span className="text-[#727CFF]">Order Number:</span>
                   <span className="text-white font-mono">{orderId}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[#727CFF]">Membership:</span>
-                  <span className="text-white">{selectedTier.name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#727CFF]">Billing:</span>
-                  <span className="text-white capitalize">{cycle}</span>
-                </div>
+                {checkoutType === 'shop' ? (
+                  <div className="flex justify-between">
+                    <span className="text-[#727CFF]">Items:</span>
+                    <span className="text-white">{orderDescription}</span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-[#727CFF]">Membership:</span>
+                      <span className="text-white">{selectedMembershipTierData.name}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#727CFF]">Billing:</span>
+                      <span className="text-white capitalize">{cycle}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between">
                   <span className="text-[#727CFF]">Amount:</span>
                   <span className="text-white font-bold">${total.toFixed(2)}</span>
@@ -236,10 +308,10 @@ export default function Checkout() {
 
             <div className="space-y-3">
               <Button 
-                onClick={() => navigate(createPageUrl("Events"))}
+                onClick={() => navigate(checkoutType === 'shop' ? createPageUrl("Shop") : createPageUrl("Events"))}
                 className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
-                Browse Events
+                {checkoutType === 'shop' ? 'Continue Shopping' : 'Browse Events'}
               </Button>
               <Button 
                 onClick={() => navigate(createPageUrl("Profile"))}
@@ -266,14 +338,16 @@ export default function Checkout() {
         <div className="mb-8">
           <Button
             variant="ghost"
-            onClick={() => navigate(createPageUrl("Memberships"))}
+            onClick={() => navigate(checkoutType === 'shop' ? createPageUrl("Shop") : createPageUrl("Memberships"))}
             className="text-[#727CFF] hover:text-white mb-4"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Memberships
+            {checkoutType === 'shop' ? 'Back to Shop' : 'Back to Memberships'}
           </Button>
           <h1 className="text-3xl font-bold text-white mb-2">Checkout</h1>
-          <p className="text-[#727CFF]">Complete your membership purchase</p>
+          <p className="text-[#727CFF]">
+            {checkoutType === 'shop' ? 'Complete your purchase' : 'Complete your membership purchase'}
+          </p>
         </div>
 
         {/* Progress Steps */}
@@ -539,39 +613,71 @@ export default function Checkout() {
             <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 sticky top-24">
               <h2 className="text-xl font-bold text-white mb-4">Order Summary</h2>
               
-              <div className="space-y-4">
+              {checkoutType === 'shop' ? (
+                <div className="space-y-4">
+                  {/* Cart Items */}
+                  {cartItems.length > 0 ? (
+                    <div className="space-y-3 max-h-64 overflow-y-auto pr-2"> {/* Added pr-2 for scrollbar spacing */}
+                      {cartItems.map(item => (
+                        <div key={item.id} className="bg-[#3210FC]/20 rounded-lg p-3">
+                          <div className="flex gap-3 items-center">
+                            {item.product_image && (
+                              <img src={item.product_image} alt={item.product_name} className="w-12 h-12 rounded object-cover" />
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm text-white font-medium truncate">{item.product_name}</p>
+                              {(item.size || item.color) && (
+                                <p className="text-xs text-[#727CFF]">
+                                  {item.size && `Size: ${item.size}`}
+                                  {item.size && item.color && ' • '}
+                                  {item.color && `Color: ${item.color}`}
+                                </p>
+                              )}
+                              <p className="text-xs text-[#727CFF]">Qty: {item.quantity} × ${item.product_price.toFixed(2)}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[#727CFF] text-sm">Your cart is empty.</p>
+                  )}
+                </div>
+              ) : (
                 <div className="bg-[#3210FC]/20 rounded-lg p-4">
-                  <h3 className="font-semibold text-white mb-1">{selectedTier.name}</h3>
-                  <p className="text-sm text-[#727CFF] mb-2">{selectedTier.description}</p>
+                  <h3 className="font-semibold text-white mb-1">{selectedMembershipTierData.name}</h3>
+                  <p className="text-sm text-[#727CFF] mb-2">{selectedMembershipTierData.description}</p>
                   <Badge className="bg-[#3210FC] text-white capitalize">{cycle}</Badge>
                 </div>
+              )}
 
-                <div className="space-y-3 text-sm border-t border-[#3210FC]/30 pt-4">
-                  <div className="flex justify-between">
-                    <span className="text-[#727CFF]">Subtotal</span>
-                    <span className="text-white">${amount.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#727CFF]">Tax</span>
-                    <span className="text-white">${tax.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between text-lg font-bold border-t border-[#3210FC]/30 pt-3">
-                    <span className="text-white">Total</span>
-                    <span className="text-white">${total.toFixed(2)}</span>
-                  </div>
+              <div className="space-y-3 text-sm border-t border-[#3210FC]/30 pt-4 mt-4">
+                <div className="flex justify-between">
+                  <span className="text-[#727CFF]">Subtotal</span>
+                  <span className="text-white">${amount.toFixed(2)}</span>
                 </div>
+                <div className="flex justify-between">
+                  <span className="text-[#727CFF]">Tax</span>
+                  <span className="text-white">${tax.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-lg font-bold border-t border-[#3210FC]/30 pt-3">
+                  <span className="text-white">Total</span>
+                  <span className="text-white">${total.toFixed(2)}</span>
+                </div>
+              </div>
 
-                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3">
+              {checkoutType === 'membership' && (
+                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 mt-4">
                   <p className="text-green-400 text-sm">
                     ✓ {cycle === 'yearly' ? 'Save 2 months!' : 'Cancel anytime'}
                   </p>
                 </div>
+              )}
 
-                <div className="text-xs text-[#727CFF] space-y-1">
-                  <p>• Instant access after payment</p>
-                  <p>• Auto-renewal (cancel anytime)</p>
-                  <p>• Secure encrypted payment</p>
-                </div>
+              <div className="text-xs text-[#727CFF] space-y-1 mt-4">
+                <p>• Instant access after payment</p>
+                {checkoutType === 'membership' && <p>• Auto-renewal (cancel anytime)</p>}
+                <p>• Secure encrypted payment</p>
               </div>
             </Card>
           </div>

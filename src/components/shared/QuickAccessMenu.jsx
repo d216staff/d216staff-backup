@@ -1,3 +1,4 @@
+
 import React from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -8,7 +9,7 @@ import {
   Home, Calendar, PlayCircle, MessageCircle, User, BookOpen,
   ShoppingCart, Store, Sparkles, Users, Video, QrCode,
   Image, Crown, Plus, Settings, BarChart, Shield, FileText,
-  X, LogOut, UserCircle, PlusCircle
+  X, LogOut, UserCircle, PlusCircle, ShoppingBag
 } from "lucide-react";
 
 export default function QuickAccessMenu({ isOpen, onClose, user }) {
@@ -27,6 +28,7 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "Videos", icon: Video, url: createPageUrl("Videos"), color: "from-red-600 to-pink-600" },
     { title: "Community", icon: MessageCircle, url: createPageUrl("Community"), color: "from-teal-600 to-cyan-600" },
     { title: "Marketplace", icon: Store, url: createPageUrl("Marketplace"), color: "from-violet-600 to-purple-600" },
+    { title: "Shop", icon: ShoppingBag, url: createPageUrl("Shop"), color: "from-cyan-600 to-blue-600" },
     { title: "Members", icon: Users, url: createPageUrl("AdminSubscriptions"), color: "from-indigo-600 to-blue-600" },
     { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },
     { title: "Concierge", icon: Sparkles, url: createPageUrl("Concierge"), color: "from-yellow-600 to-amber-600" },
@@ -43,6 +45,7 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "Videos", icon: PlayCircle, url: createPageUrl("Videos"), color: "from-red-600 to-pink-600" },
     { title: "Community", icon: MessageCircle, url: createPageUrl("Community"), color: "from-teal-600 to-cyan-600" },
     { title: "Journal", icon: BookOpen, url: createPageUrl("Journal"), color: "from-amber-600 to-orange-600" },
+    { title: "Shop", icon: ShoppingBag, url: createPageUrl("Shop"), color: "from-cyan-600 to-blue-600" },
     { title: "Marketplace", icon: ShoppingCart, url: createPageUrl("Marketplace"), color: "from-violet-600 to-purple-600" },
     { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },
     { title: "Concierge", icon: Sparkles, url: createPageUrl("Concierge"), color: "from-yellow-600 to-amber-600" },
