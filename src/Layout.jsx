@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -141,8 +142,6 @@ export default function Layout({ children, currentPageName }) {
             </Link>
             
             <div className="flex items-center gap-2">
-              {user && <NotificationBell user={user} />}
-
               <Button 
                 size="icon" 
                 variant="ghost"
@@ -183,6 +182,8 @@ export default function Layout({ children, currentPageName }) {
                   </Button>
                 </Link>
               )}
+
+              {user && <NotificationBell user={user} />}
 
               <button 
                 onClick={() => setMenuOpen(true)}
