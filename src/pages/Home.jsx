@@ -58,7 +58,7 @@ export default function Home() {
           letter-spacing: -0.02em;
         }
         .hero-overlay {
-          background: linear-gradient(to bottom, rgba(32, 18, 77, 0.3), rgba(32, 18, 77, 0.7));
+          background: linear-gradient(to bottom, rgba(32, 18, 77, 0.7), rgba(32, 18, 77, 0.9));
         }
       `}</style>
 
