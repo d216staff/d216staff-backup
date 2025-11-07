@@ -1,10 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Sparkles, UserCheck, Calendar, Heart, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
+import Assessment from "../components/concierge/Assessment";
 
 export default function Concierge() {
+  const [assessmentOpen, setAssessmentOpen] = useState(false);
+
   const steps = [
     {
       number: "1",
@@ -120,7 +123,10 @@ export default function Concierge() {
 
       {/* CTA */}
       <div className="px-4">
-        <Button className="w-full bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white py-6">
+        <Button 
+          onClick={() => setAssessmentOpen(true)}
+          className="w-full bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white py-6"
+        >
           Take Our 5 Minute Assessment
           <ArrowRight className="ml-2 w-5 h-5" />
         </Button>
@@ -128,6 +134,9 @@ export default function Concierge() {
           Once we receive your assessment, we'll schedule your consultation
         </p>
       </div>
+
+      {/* Assessment Modal */}
+      <Assessment isOpen={assessmentOpen} onClose={() => setAssessmentOpen(false)} />
     </div>
   );
 }
