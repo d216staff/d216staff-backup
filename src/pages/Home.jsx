@@ -70,6 +70,18 @@ export default function Home() {
     initialData: [],
   });
 
+  const { data: pastMarqueeEvents } = useQuery({
+    queryKey: ['past-marquee-events'],
+    queryFn: async () => {
+      const events = await base44.entities.Event.list("-date", 10);
+      return events.filter(e => 
+        new Date(e.date) < new Date() && 
+        e.event_type === 'marquee'
+      );
+    },
+    initialData: [],
+  });
+
   const { data: recentVideos } = useQuery({
     queryKey: ['recent-videos'],
     queryFn: () => base44.entities.Video.list("-created_date", 6),
@@ -192,6 +204,74 @@ export default function Home() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Past Marquee Events Section */}
+      {pastMarqueeEvents.length > 0 && (
+        <section className="py-16 bg-gradient-to-b from-indigo-500 via-blue-500 to-indigo-600">
+          <div className="max-w-4xl mx-auto px-4">
+            <motion.h2
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="text-4xl md:text-5xl font-bold text-white text-center mb-12 tracking-wide"
+            >
+              2025 MARQUEE EVENTS
+            </motion.h2>
+
+            <div className="space-y-16">
+              {pastMarqueeEvents.map((event, index) => (
+                <motion.div
+                  key={event.id}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.1 }}
+                  className="text-center"
+                >
+                  {event.image_url && (
+                    <div className="relative inline-block w-full max-w-md">
+                      <div className="bg-white p-4 rounded-lg shadow-2xl">
+                        <img 
+                          src={event.image_url}
+                          alt={event.title}
+                          className="w-full h-auto rounded"
+                        />
+                      </div>
+                    </div>
+                  )}
+                  
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    whileInView={{ opacity: 1 }}
+                    viewport={{ once: true }}
+                    transition={{ delay: 0.3 }}
+                    className="mt-8"
+                  >
+                    <p className="text-2xl md:text-3xl font-light text-white tracking-widest">
+                      PAST EVENT
+                    </p>
+                  </motion.div>
+                </motion.div>
+              ))}
+            </div>
+
+            {/* Past Marquee Events Heading at Bottom */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="mt-20 text-center"
+            >
+              <h3 className="text-3xl md:text-4xl font-light text-white tracking-widest mb-2">
+                PAST MARQUEE
+              </h3>
+              <h3 className="text-3xl md:text-4xl font-light text-white tracking-widest line-through decoration-2">
+                EVENTS
+              </h3>
+            </motion.div>
+          </div>
+        </section>
+      )}
 
       {/* Mission & Vision */}
       <section className="px-4 py-16 bg-white">
