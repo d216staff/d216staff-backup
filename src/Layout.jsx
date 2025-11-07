@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -38,6 +37,9 @@ export default function Layout({ children, currentPageName }) {
   });
 
   const isAdmin = user?.role === 'admin';
+
+  // Check if current page is Home to allow full-height hero
+  const isHomePage = currentPageName === 'Home';
 
   return (
     <div className="min-h-screen bg-[#20124D] pb-20">
@@ -139,10 +141,8 @@ export default function Layout({ children, currentPageName }) {
             </Link>
             
             <div className="flex items-center gap-2">
-              {/* Notification Bell */}
               {user && <NotificationBell user={user} />}
 
-              {/* Quick Access Grid */}
               <Button 
                 size="icon" 
                 variant="ghost"
@@ -152,7 +152,6 @@ export default function Layout({ children, currentPageName }) {
                 <Grid3x3 className="w-5 h-5" />
               </Button>
 
-              {/* Calendar Icon */}
               <Link to={createPageUrl("Events")}>
                 <Button 
                   size="icon" 
@@ -163,7 +162,6 @@ export default function Layout({ children, currentPageName }) {
                 </Button>
               </Link>
 
-              {/* Shopping Cart */}
               <Link to={createPageUrl("Marketplace")}>
                 <Button 
                   size="icon" 
@@ -174,7 +172,6 @@ export default function Layout({ children, currentPageName }) {
                 </Button>
               </Link>
 
-              {/* Admin Plus Icon */}
               {isAdmin && (
                 <Link to={createPageUrl("Admin")}>
                   <Button 
@@ -187,7 +184,6 @@ export default function Layout({ children, currentPageName }) {
                 </Link>
               )}
 
-              {/* Menu Button */}
               <button 
                 onClick={() => setMenuOpen(true)}
                 className="text-white p-2 hover:text-[#3210FC] transition-colors z-50"
@@ -199,7 +195,6 @@ export default function Layout({ children, currentPageName }) {
         </div>
       </header>
 
-      {/* Quick Access Menu */}
       <QuickAccessMenu 
         isOpen={quickAccessOpen}
         onClose={() => setQuickAccessOpen(false)}
@@ -217,7 +212,6 @@ export default function Layout({ children, currentPageName }) {
             className="fixed inset-0 z-[100] bg-[#20124D]"
           >
             <div className="flex flex-col h-full">
-              {/* Menu Header */}
               <div className="flex justify-between items-center p-4 border-b border-[#3210FC]/20">
                 <div className="flex items-center gap-3">
                   <img 
@@ -235,7 +229,6 @@ export default function Layout({ children, currentPageName }) {
                 </button>
               </div>
 
-              {/* Menu Items */}
               <nav className="flex-1 flex flex-col items-center justify-center space-y-8 px-6">
                 {menuItems.map((item) => (
                   <Link
@@ -268,7 +261,6 @@ export default function Layout({ children, currentPageName }) {
                 )}
               </nav>
 
-              {/* Become a Member Button */}
               <div className="p-6">
                 <Link to={createPageUrl("Memberships")} onClick={() => setMenuOpen(false)}>
                   <Button className="w-full btn-primary text-white py-6 text-lg font-semibold">
