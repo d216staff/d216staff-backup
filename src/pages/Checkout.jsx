@@ -629,7 +629,7 @@ export default function Checkout() {
                       </div>
                     </motion.div>
                   )}
-                </AnanimatePresence>
+                </AnimatePresence>
 
                 {/* Form Actions */}
                 <div className="flex gap-3 pt-4">
