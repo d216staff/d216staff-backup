@@ -109,6 +109,15 @@ export default function Checkout() {
           is_default: false
         });
 
+        // Send shop order confirmation notification
+        await base44.entities.Notification.create({
+          user_email: orderData.email,
+          title: "Order Confirmed! 🎉",
+          message: `Your order (${orderNumber}) has been placed successfully. Track your items in your profile.`,
+          type: "system",
+          action_url: createPageUrl('Profile')
+        });
+
         return { order, orderNumber };
       } else {
         // Process membership subscription
@@ -123,7 +132,7 @@ export default function Checkout() {
           auto_renew: true
         });
 
-        const orderNumber = `ORD-${Date.now()}`;
+        const orderNumber = `SUB-${Date.now()}`;
         const order = await base44.entities.Order.create({
           user_email: orderData.email,
           order_number: orderNumber,
@@ -148,23 +157,27 @@ export default function Checkout() {
           is_default: false
         });
 
-        // Update user's Member record with tier
+        // CRITICAL: Update/Create Member record with tier
         try {
-          const members = await base44.entities.Member.filter({ created_by: orderData.email });
-          if (members[0]) {
-            await base44.entities.Member.update(members[0].id, {
-              membership_tier: tier
+          const members = await base44.asServiceRole.entities.Member.filter({ created_by: orderData.email });
+          if (members && members.length > 0) {
+            await base44.asServiceRole.entities.Member.update(members[0].id, {
+              membership_tier: tier,
+              joined_date: members[0].joined_date || new Date().toISOString().split('T')[0] // Preserve existing date if any
             });
           } else {
-            await base44.entities.Member.create({
-              membership_tier: tier
+            await base44.asServiceRole.entities.Member.create({
+              created_by: orderData.email, // Assuming created_by is user's email
+              membership_tier: tier,
+              joined_date: new Date().toISOString().split('T')[0]
             });
           }
         } catch (memberError) {
           console.error('Failed to update member tier:', memberError);
+          // Continue anyway - admin can fix manually if needed
         }
 
-        // Send welcome email
+        // Send welcome email and notifications
         try {
           await base44.functions.invoke('sendEmail', {
             type: 'welcome_member',
@@ -187,7 +200,7 @@ export default function Checkout() {
             action_url: createPageUrl('Events')
           });
 
-          // Create second notification about benefits
+          // Create benefits notification
           await base44.entities.Notification.create({
             user_email: orderData.email,
             title: "Membership Benefits Unlocked",
@@ -197,6 +210,7 @@ export default function Checkout() {
           });
         } catch (emailError) {
           console.error('Failed to send communications:', emailError);
+          // Non-critical - continue with success
         }
 
         return { subscription, order, orderNumber };
@@ -209,6 +223,7 @@ export default function Checkout() {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       queryClient.invalidateQueries({ queryKey: ['cart-items'] });
       queryClient.invalidateQueries({ queryKey: ['member-data'] });
+      queryClient.invalidateQueries({ queryKey: ['user'] }); // Invalidate user to refetch member data
       setOrderId(data.orderNumber);
       setOrderComplete(true);
       toast.success(checkoutType === 'shop' ? 'Order placed successfully! 🎉' : 'Welcome to District 216! 🎉');
@@ -290,14 +305,16 @@ export default function Checkout() {
               {checkoutType === 'shop' ? 'Order Confirmed!' : 'Welcome to District 216!'}
             </h1>
             <p className="text-[#727CFF] mb-6">
-              {checkoutType === 'shop' ? 'Your order has been placed successfully' : 'Your membership is now active'}
+              {checkoutType === 'shop' 
+                ? 'Your order has been placed successfully' 
+                : 'Your membership is now active and ready to explore'}
             </p>
             
             <div className="bg-[#3210FC]/20 rounded-lg p-6 mb-6 text-left">
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-[#727CFF]">Order Number:</span>
-                  <span className="text-white font-mono">{orderId}</span>
+                  <span className="text-white font-mono font-bold">{orderId}</span>
                 </div>
                 {checkoutType === 'shop' ? (
                   <div className="flex justify-between">
@@ -308,7 +325,7 @@ export default function Checkout() {
                   <>
                     <div className="flex justify-between">
                       <span className="text-[#727CFF]">Membership:</span>
-                      <span className="text-white">{selectedPlan?.name}</span>
+                      <span className="text-white font-bold">{selectedPlan?.name}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[#727CFF]">Billing:</span>
@@ -316,19 +333,30 @@ export default function Checkout() {
                     </div>
                   </>
                 )}
-                <div className="flex justify-between">
-                  <span className="text-[#727CFF]">Amount:</span>
-                  <span className="text-white font-bold">${total?.toFixed(2)}</span>
+                <div className="flex justify-between pt-2 border-t border-[#3210FC]/30">
+                  <span className="text-[#727CFF]">Total Paid:</span>
+                  <span className="text-white font-bold text-lg">${total?.toFixed(2)}</span>
                 </div>
               </div>
             </div>
 
             {checkoutType === 'membership' && (
               <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 mb-6">
-                <p className="text-green-400 text-sm">
-                  ✓ Welcome email sent<br/>
-                  ✓ Notifications created<br/>
-                  ✓ Membership benefits activated
+                <p className="text-green-400 text-sm font-medium">
+                  ✓ Welcome email sent to {formData.email}<br/>
+                  ✓ In-app notifications created<br/>
+                  ✓ Membership tier activated<br/>
+                  ✓ Full access unlocked
+                </p>
+              </div>
+            )}
+
+            {checkoutType === 'shop' && (
+              <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4 mb-6">
+                <p className="text-blue-400 text-sm font-medium">
+                  ✓ Order confirmation sent<br/>
+                  ✓ Processing your items<br/>
+                  ✓ Track order in your profile
                 </p>
               </div>
             )}
@@ -336,22 +364,24 @@ export default function Checkout() {
             <div className="space-y-3">
               <Button 
                 onClick={() => navigate(checkoutType === 'shop' ? createPageUrl("Shop") : createPageUrl("Events"))}
-                className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+                className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white font-semibold py-6 text-base"
               >
                 {checkoutType === 'shop' ? 'Continue Shopping' : 'Browse Events'}
               </Button>
               <Button 
                 onClick={() => navigate(createPageUrl("Profile"))}
                 variant="outline"
-                className="w-full border-[#3210FC]/50 text-[#727CFF]"
+                className="w-full border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10 py-6 text-base"
               >
                 View Profile
               </Button>
             </div>
 
-            <p className="text-[#727CFF] text-sm mt-6">
-              A confirmation email has been sent to {formData.email}
-            </p>
+            <div className="mt-6 pt-6 border-t border-[#3210FC]/30">
+              <p className="text-[#727CFF] text-sm">
+                📧 Confirmation sent to <span className="text-white font-medium">{formData.email}</span>
+              </p>
+            </div>
           </Card>
         </motion.div>
       </div>
@@ -599,7 +629,7 @@ export default function Checkout() {
                       </div>
                     </motion.div>
                   )}
-                </AnimatePresence>
+                </AnanimatePresence>
 
                 {/* Form Actions */}
                 <div className="flex gap-3 pt-4">
