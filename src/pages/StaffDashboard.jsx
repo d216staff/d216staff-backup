@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
@@ -11,9 +11,19 @@ import {
   ArrowRight, Clock, TrendingUp
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
+import InteractiveCalendar from "../components/staff/InteractiveCalendar";
+import QuickCreateMenu from "../components/staff/QuickCreateMenu";
+import EventFormModal from "../components/events/EventFormModal";
+import EventDetailsModal from "../components/staff/EventDetailsModal";
 
 export default function StaffDashboard() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [viewingEvent, setViewingEvent] = useState(null);
 
   const { data: user, isLoading } = useQuery({
     queryKey: ['user'],
@@ -25,6 +35,12 @@ export default function StaffDashboard() {
       }
       return user;
     },
+  });
+
+  const { data: allEvents } = useQuery({
+    queryKey: ['all-staff-events'],
+    queryFn: () => base44.entities.Event.list('-date', 100),
+    initialData: [],
   });
 
   const { data: todayEvents } = useQuery({
@@ -50,6 +66,38 @@ export default function StaffDashboard() {
     },
     initialData: null,
   });
+
+  const deleteEventMutation = useMutation({
+    mutationFn: (eventId) => base44.entities.Event.delete(eventId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-staff-events'] });
+      queryClient.invalidateQueries({ queryKey: ['today-events'] });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      toast.success('Event deleted successfully');
+    },
+    onError: (error) => {
+      toast.error(`Failed to delete event: ${error.message}`);
+    }
+  });
+
+  const handleCreateEvent = () => {
+    setEditingEvent(null);
+    setShowEventForm(true);
+  };
+
+  const handleEditEvent = (event) => {
+    setEditingEvent(event);
+    setViewingEvent(null);
+    setShowEventForm(true);
+  };
+
+  const handleEventClick = (event) => {
+    setViewingEvent(event);
+  };
+
+  const handleDeleteEvent = (eventId) => {
+    deleteEventMutation.mutate(eventId);
+  };
 
   const staffSections = [
     {
@@ -127,14 +175,24 @@ export default function StaffDashboard() {
   return (
     <div className="min-h-screen p-6">
       <div className="max-w-7xl mx-auto">
-        {/* Header */}
+        {/* Header with Quick Create */}
         <div className="mb-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
+            className="flex items-start justify-between gap-4"
           >
-            <h1 className="text-3xl font-bold text-white mb-2">D216 Staff Dashboard</h1>
-            <p className="text-[#727CFF]">Event management and operations control center</p>
+            <div>
+              <h1 className="text-3xl font-bold text-white mb-2">D216 Staff Dashboard</h1>
+              <p className="text-[#727CFF]">Event management and operations control center</p>
+            </div>
+            <QuickCreateMenu
+              onCreateEvent={handleCreateEvent}
+              onCreateVolunteer={() => navigate(createPageUrl("StaffVolunteers"))}
+              onCreateComp={() => navigate(createPageUrl("StaffVolunteers"))}
+              onCreateTask={() => navigate(createPageUrl("StaffChecklist"))}
+              onCreateVendor={() => navigate(createPageUrl("StaffVendors"))}
+            />
           </motion.div>
         </div>
 
@@ -170,14 +228,28 @@ export default function StaffDashboard() {
                 <TrendingUp className="w-6 h-6 text-purple-400" />
               </div>
               <div>
-                <p className="text-2xl font-bold text-white">Active</p>
-                <p className="text-sm text-purple-300">System Status</p>
+                <p className="text-2xl font-bold text-white">{allEvents.length}</p>
+                <p className="text-sm text-purple-300">Total Events</p>
               </div>
             </div>
           </Card>
         </div>
 
+        {/* Interactive Calendar */}
+        <div className="mb-8">
+          <InteractiveCalendar
+            events={allEvents}
+            onEventClick={handleEventClick}
+            onEditEvent={handleEditEvent}
+            onDeleteEvent={handleDeleteEvent}
+          />
+        </div>
+
         {/* Staff Sections Grid */}
+        <div className="mb-6">
+          <h2 className="text-2xl font-bold text-white mb-4">Staff Tools</h2>
+        </div>
+        
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {staffSections.map((section, index) => {
             const Icon = section.icon;
@@ -222,6 +294,28 @@ export default function StaffDashboard() {
           })}
         </div>
       </div>
+
+      {/* Event Form Modal */}
+      {showEventForm && (
+        <EventFormModal
+          event={editingEvent}
+          onClose={() => {
+            setShowEventForm(false);
+            setEditingEvent(null);
+            queryClient.invalidateQueries({ queryKey: ['all-staff-events'] });
+          }}
+        />
+      )}
+
+      {/* Event Details Modal */}
+      {viewingEvent && (
+        <EventDetailsModal
+          event={viewingEvent}
+          onClose={() => setViewingEvent(null)}
+          onEdit={handleEditEvent}
+          onDelete={handleDeleteEvent}
+        />
+      )}
     </div>
   );
 }
