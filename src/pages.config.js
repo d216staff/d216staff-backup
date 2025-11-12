@@ -21,6 +21,8 @@ import Shop from './pages/Shop';
 import AdminPlans from './pages/AdminPlans';
 import StaffDashboard from './pages/StaffDashboard';
 import StaffEvents from './pages/StaffEvents';
+import StaffTonightList from './pages/StaffTonightList';
+import StaffDoorSales from './pages/StaffDoorSales';
 import Layout from './Layout.jsx';
 
 
@@ -48,6 +50,8 @@ export const PAGES = {
     "AdminPlans": AdminPlans,
     "StaffDashboard": StaffDashboard,
     "StaffEvents": StaffEvents,
+    "StaffTonightList": StaffTonightList,
+    "StaffDoorSales": StaffDoorSales,
 }
 
 export const pagesConfig = {
