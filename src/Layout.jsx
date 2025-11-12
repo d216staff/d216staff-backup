@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X, Plus, ShoppingCart, Grid3x3 } from "lucide-react";
+import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X, ShoppingCart, Grid3x3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import QuickAccessMenu from "./components/shared/QuickAccessMenu";
 import NotificationBell from "./components/shared/NotificationBell";
 import ShoppingCartModal from "./components/shop/ShoppingCartModal";
+import AdminQuickCreate from "./components/shared/AdminQuickCreate";
 
 const navigationItems = [
   { title: "Home", url: createPageUrl("Home"), icon: Home },
@@ -23,7 +24,7 @@ const menuItems = [
   { title: "Marquee Events", url: createPageUrl("Events") },
   { title: "Online Memberships", url: createPageUrl("Memberships") },
   { title: "Journal (Blog)", url: createPageUrl("Journal") },
-  { title: "Shop", url: createPageUrl("Shop") }, // Added 'Shop' item
+  { title: "Shop", url: createPageUrl("Shop") },
   { title: "About D216", url: createPageUrl("About") },
   { title: "Login", url: createPageUrl("Profile") },
 ];
@@ -184,17 +185,7 @@ export default function Layout({ children, currentPageName }) {
                 )}
               </Button>
 
-              {isAdmin && (
-                <Link to={createPageUrl("Admin")}>
-                  <Button 
-                    size="icon" 
-                    variant="ghost"
-                    className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200"
-                  >
-                    <Plus className="w-5 h-5" />
-                  </Button>
-                </Link>
-              )}
+              {isAdmin && <AdminQuickCreate />}
 
               {user && <NotificationBell user={user} />}
 
