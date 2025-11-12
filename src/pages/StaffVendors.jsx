@@ -1,0 +1,347 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { 
+  ArrowLeft, Package, Clock, CheckCircle, 
+  AlertCircle, Search, Plus
+} from "lucide-react";
+import { format } from "date-fns";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+
+export default function StaffVendors() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCheckIn, setShowCheckIn] = useState(false);
+  const [selectedVendorId, setSelectedVendorId] = useState("");
+
+  const { data: user } = useQuery({
+    queryKey: ['user'],
+    queryFn: async () => {
+      const user = await base44.auth.me();
+      if (!user || user.role !== 'admin') {
+        navigate(createPageUrl("Home"));
+        return null;
+      }
+      return user;
+    },
+  });
+
+  const { data: tonightEvent } = useQuery({
+    queryKey: ['tonight-event'],
+    queryFn: async () => {
+      const events = await base44.entities.Event.filter({ is_tonight_list: true });
+      return events[0] || null;
+    },
+    initialData: null,
+  });
+
+  const { data: vendors } = useQuery({
+    queryKey: ['all-vendors'],
+    queryFn: () => base44.entities.Vendor.filter({ is_active: true }),
+    initialData: [],
+  });
+
+  const { data: vendorCheckIns } = useQuery({
+    queryKey: ['vendor-checkins', tonightEvent?.id],
+    queryFn: () => base44.entities.VendorCheckIn.filter({ event_id: tonightEvent.id }),
+    initialData: [],
+    enabled: !!tonightEvent,
+  });
+
+  const checkInMutation = useMutation({
+    mutationFn: (data) => base44.entities.VendorCheckIn.create({
+      ...data,
+      event_id: tonightEvent.id,
+      check_in_time: new Date().toISOString(),
+      status: 'checked_in'
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
+      setShowCheckIn(false);
+      setSelectedVendorId("");
+      toast.success('Vendor checked in!');
+    },
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ id, status }) => base44.entities.VendorCheckIn.update(id, { 
+      status,
+      check_out_time: status === 'checked_out' ? new Date().toISOString() : null
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
+      toast.success('Status updated!');
+    },
+  });
+
+  const handleCheckIn = (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const vendor = vendors.find(v => v.id === selectedVendorId);
+    
+    checkInMutation.mutate({
+      vendor_id: selectedVendorId,
+      vendor_name: vendor.name,
+      contact_person: formData.get('contact_person'),
+      setup_location: formData.get('setup_location'),
+      equipment_notes: formData.get('equipment_notes') || null
+    });
+  };
+
+  if (!user) {
+    return null;
+  }
+
+  if (!tonightEvent || tonightEvent.event_type !== 'marquee') {
+    return (
+      <div className="min-h-screen p-6">
+        <div className="max-w-4xl mx-auto">
+          <Button
+            variant="ghost"
+            onClick={() => navigate(createPageUrl("StaffDashboard"))}
+            className="text-[#727CFF] hover:text-white mb-4"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Dashboard
+          </Button>
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+            <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+            <h2 className="text-2xl font-bold text-white mb-3">Marquee Events Only</h2>
+            <p className="text-[#727CFF] mb-6">
+              Vendor check-in is only available for Marquee events
+            </p>
+            <Button 
+              onClick={() => navigate(createPageUrl("StaffEvents"))}
+              className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+            >
+              Go to Event Management
+            </Button>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  const filteredCheckIns = searchQuery 
+    ? vendorCheckIns.filter(v => 
+        v.vendor_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        v.contact_person?.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : vendorCheckIns;
+
+  const statusGroups = {
+    pending: filteredCheckIns.filter(v => v.status === 'pending'),
+    checked_in: filteredCheckIns.filter(v => v.status === 'checked_in'),
+    setup_complete: filteredCheckIns.filter(v => v.status === 'setup_complete'),
+    checked_out: filteredCheckIns.filter(v => v.status === 'checked_out')
+  };
+
+  return (
+    <div className="min-h-screen p-6">
+      <div className="max-w-6xl mx-auto">
+        <div className="mb-8">
+          <Button
+            variant="ghost"
+            onClick={() => navigate(createPageUrl("StaffDashboard"))}
+            className="text-[#727CFF] hover:text-white mb-4"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Dashboard
+          </Button>
+          <h1 className="text-3xl font-bold text-white mb-2">Vendor Check-In</h1>
+          <p className="text-[#727CFF]">{tonightEvent.title}</p>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-4 gap-4 mb-6">
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4 text-center">
+            <div className="text-2xl font-bold text-white">{vendorCheckIns.length}</div>
+            <div className="text-sm text-[#727CFF]">Total</div>
+          </Card>
+          <Card className="bg-gradient-to-br from-yellow-900/20 to-transparent border-yellow-700/50 p-4 text-center">
+            <div className="text-2xl font-bold text-white">{statusGroups.pending.length}</div>
+            <div className="text-sm text-yellow-300">Pending</div>
+          </Card>
+          <Card className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-700/50 p-4 text-center">
+            <div className="text-2xl font-bold text-white">{statusGroups.checked_in.length}</div>
+            <div className="text-sm text-blue-300">Checked In</div>
+          </Card>
+          <Card className="bg-gradient-to-br from-green-900/20 to-transparent border-green-700/50 p-4 text-center">
+            <div className="text-2xl font-bold text-white">{statusGroups.setup_complete.length}</div>
+            <div className="text-sm text-green-300">Setup Done</div>
+          </Card>
+        </div>
+
+        {/* Search and Add */}
+        <div className="flex gap-4 mb-6">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#727CFF]" />
+            <Input
+              placeholder="Search vendors..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+            />
+          </div>
+          <Button
+            onClick={() => setShowCheckIn(true)}
+            className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            Check In Vendor
+          </Button>
+        </div>
+
+        {/* Vendor List */}
+        <div className="space-y-3">
+          {filteredCheckIns.length === 0 ? (
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+              <Package className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
+              <p className="text-[#FEFEFE]">No vendors checked in yet</p>
+            </Card>
+          ) : (
+            filteredCheckIns.map((vendor, index) => (
+              <motion.div
+                key={vendor.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.02 }}
+              >
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6 hover:border-[#3210FC] transition-all">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-start gap-4 flex-1">
+                      <div className="p-3 bg-[#3210FC]/20 rounded-lg">
+                        <Package className="w-6 h-6 text-[#3210FC]" />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="text-xl font-bold text-white mb-2">{vendor.vendor_name}</h3>
+                        <div className="space-y-1 text-sm">
+                          <p className="text-[#FEFEFE]">
+                            Contact: {vendor.contact_person}
+                          </p>
+                          {vendor.setup_location && (
+                            <p className="text-[#727CFF]">
+                              Location: {vendor.setup_location}
+                            </p>
+                          )}
+                          <div className="flex items-center gap-2 text-[#727CFF]">
+                            <Clock className="w-4 h-4" />
+                            Checked in: {format(new Date(vendor.check_in_time), "h:mm a")}
+                          </div>
+                          {vendor.equipment_notes && (
+                            <p className="text-[#727CFF] text-xs mt-2">
+                              Notes: {vendor.equipment_notes}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-2">
+                      <Badge className={
+                        vendor.status === 'pending' ? 'bg-yellow-600' :
+                        vendor.status === 'checked_in' ? 'bg-blue-600' :
+                        vendor.status === 'setup_complete' ? 'bg-green-600' :
+                        'bg-gray-600'
+                      }>
+                        {vendor.status.replace('_', ' ').toUpperCase()}
+                      </Badge>
+
+                      <Select 
+                        value={vendor.status}
+                        onValueChange={(status) => updateStatusMutation.mutate({ id: vendor.id, status })}
+                      >
+                        <SelectTrigger className="w-40 bg-[#3210FC]/20 border-[#3210FC]/50 text-white text-sm">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="pending">Pending</SelectItem>
+                          <SelectItem value="checked_in">Checked In</SelectItem>
+                          <SelectItem value="setup_complete">Setup Complete</SelectItem>
+                          <SelectItem value="checked_out">Checked Out</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </Card>
+              </motion.div>
+            ))
+          )}
+        </div>
+
+        {/* Check In Dialog */}
+        <Dialog open={showCheckIn} onOpenChange={setShowCheckIn}>
+          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+            <DialogHeader>
+              <DialogTitle className="text-white">Check In Vendor</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleCheckIn} className="space-y-4">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Vendor *</label>
+                <Select value={selectedVendorId} onValueChange={setSelectedVendorId} required>
+                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                    <SelectValue placeholder="Select vendor..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {vendors.map(v => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {v.name} - {v.category}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Contact Person *</label>
+                <Input
+                  name="contact_person"
+                  placeholder="Name of person checking in"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Setup Location *</label>
+                <Input
+                  name="setup_location"
+                  placeholder="e.g., Booth 12, Main Hall"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Equipment Notes</label>
+                <Input
+                  name="equipment_notes"
+                  placeholder="Special equipment or requirements"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+
+              <Button 
+                type="submit" 
+                className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+                disabled={checkInMutation.isPending}
+              >
+                Check In Vendor
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </div>
+  );
+}
