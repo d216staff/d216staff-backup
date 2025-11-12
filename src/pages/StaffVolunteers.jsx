@@ -1,0 +1,525 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { 
+  ArrowLeft, Plus, UserCheck, Gift, Trash2, 
+  Search, AlertCircle, Mail, Phone
+} from "lucide-react";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+
+export default function StaffVolunteers() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showAddVolunteer, setShowAddVolunteer] = useState(false);
+  const [showAddComp, setShowAddComp] = useState(false);
+
+  const { data: user } = useQuery({
+    queryKey: ['user'],
+    queryFn: async () => {
+      const user = await base44.auth.me();
+      if (!user || user.role !== 'admin') {
+        navigate(createPageUrl("Home"));
+        return null;
+      }
+      return user;
+    },
+  });
+
+  const { data: tonightEvent } = useQuery({
+    queryKey: ['tonight-event'],
+    queryFn: async () => {
+      const events = await base44.entities.Event.filter({ is_tonight_list: true });
+      return events[0] || null;
+    },
+    initialData: null,
+  });
+
+  const { data: volunteers } = useQuery({
+    queryKey: ['volunteers', tonightEvent?.id],
+    queryFn: () => base44.entities.Volunteer.filter({ event_id: tonightEvent.id }),
+    initialData: [],
+    enabled: !!tonightEvent,
+  });
+
+  const { data: comps } = useQuery({
+    queryKey: ['comps', tonightEvent?.id],
+    queryFn: () => base44.entities.Comp.filter({ event_id: tonightEvent.id }),
+    initialData: [],
+    enabled: !!tonightEvent,
+  });
+
+  const createVolunteerMutation = useMutation({
+    mutationFn: (data) => base44.entities.Volunteer.create({
+      ...data,
+      event_id: tonightEvent.id,
+      status: 'pending'
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['volunteers'] });
+      setShowAddVolunteer(false);
+      toast.success('Volunteer added!');
+    },
+  });
+
+  const deleteVolunteerMutation = useMutation({
+    mutationFn: (id) => base44.entities.Volunteer.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['volunteers'] });
+      toast.success('Volunteer removed!');
+    },
+  });
+
+  const createCompMutation = useMutation({
+    mutationFn: (data) => base44.entities.Comp.create({
+      ...data,
+      event_id: tonightEvent.id,
+      status: 'pending',
+      approved_by: user.full_name
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comps'] });
+      setShowAddComp(false);
+      toast.success('Comp added!');
+    },
+  });
+
+  const deleteCompMutation = useMutation({
+    mutationFn: (id) => base44.entities.Comp.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comps'] });
+      toast.success('Comp removed!');
+    },
+  });
+
+  const handleAddVolunteer = (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    createVolunteerMutation.mutate({
+      name: formData.get('name'),
+      email: formData.get('email'),
+      phone: formData.get('phone') || null,
+      role: formData.get('role') || null,
+      notes: formData.get('notes') || null
+    });
+  };
+
+  const handleAddComp = (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    createCompMutation.mutate({
+      name: formData.get('name'),
+      email: formData.get('email'),
+      phone: formData.get('phone') || null,
+      num_tickets: parseInt(formData.get('num_tickets')) || 1,
+      reason: formData.get('reason'),
+      notes: formData.get('notes') || null
+    });
+  };
+
+  if (!user) {
+    return null;
+  }
+
+  if (!tonightEvent) {
+    return (
+      <div className="min-h-screen p-6">
+        <div className="max-w-4xl mx-auto">
+          <Button
+            variant="ghost"
+            onClick={() => navigate(createPageUrl("StaffDashboard"))}
+            className="text-[#727CFF] hover:text-white mb-4"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Dashboard
+          </Button>
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+            <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+            <h2 className="text-2xl font-bold text-white mb-3">No Event Selected</h2>
+            <p className="text-[#727CFF] mb-6">
+              Please select an event as "Tonight's List" from Event Management
+            </p>
+            <Button 
+              onClick={() => navigate(createPageUrl("StaffEvents"))}
+              className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+            >
+              Go to Event Management
+            </Button>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  const filteredVolunteers = searchQuery 
+    ? volunteers.filter(v => 
+        v.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        v.email?.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : volunteers;
+
+  const filteredComps = searchQuery 
+    ? comps.filter(c => 
+        c.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.email?.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : comps;
+
+  return (
+    <div className="min-h-screen p-6">
+      <div className="max-w-6xl mx-auto">
+        <div className="mb-8">
+          <Button
+            variant="ghost"
+            onClick={() => navigate(createPageUrl("StaffDashboard"))}
+            className="text-[#727CFF] hover:text-white mb-4"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Dashboard
+          </Button>
+          <h1 className="text-3xl font-bold text-white mb-2">Volunteers & Comps</h1>
+          <p className="text-[#727CFF]">{tonightEvent.title}</p>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 gap-4 mb-6">
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6 text-center">
+            <UserCheck className="w-8 h-8 text-[#3210FC] mx-auto mb-2" />
+            <div className="text-3xl font-bold text-white">{volunteers.length}</div>
+            <div className="text-sm text-[#727CFF]">Volunteers</div>
+          </Card>
+          <Card className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-700/50 p-6 text-center">
+            <Gift className="w-8 h-8 text-purple-400 mx-auto mb-2" />
+            <div className="text-3xl font-bold text-white">{comps.length}</div>
+            <div className="text-sm text-purple-300">Comps</div>
+          </Card>
+        </div>
+
+        {/* Search */}
+        <div className="relative mb-6">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#727CFF]" />
+          <Input
+            placeholder="Search by name or email..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+          />
+        </div>
+
+        {/* Tabs */}
+        <Tabs defaultValue="volunteers" className="space-y-6">
+          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 grid grid-cols-2 w-full">
+            <TabsTrigger value="volunteers">Volunteers ({volunteers.length})</TabsTrigger>
+            <TabsTrigger value="comps">Comps ({comps.length})</TabsTrigger>
+          </TabsList>
+
+          {/* Volunteers Tab */}
+          <TabsContent value="volunteers" className="space-y-4">
+            <Button
+              onClick={() => setShowAddVolunteer(true)}
+              className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+            >
+              <Plus className="w-5 h-5 mr-2" />
+              Add Volunteer
+            </Button>
+
+            {filteredVolunteers.length === 0 ? (
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+                <UserCheck className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
+                <p className="text-[#FEFEFE]">No volunteers yet</p>
+              </Card>
+            ) : (
+              <div className="space-y-3">
+                {filteredVolunteers.map((v, index) => (
+                  <motion.div
+                    key={v.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.02 }}
+                  >
+                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <h3 className="text-white font-semibold text-lg mb-1">{v.name}</h3>
+                          <div className="space-y-1">
+                            {v.email && (
+                              <div className="flex items-center gap-2 text-[#727CFF] text-sm">
+                                <Mail className="w-3 h-3" />
+                                {v.email}
+                              </div>
+                            )}
+                            {v.phone && (
+                              <div className="flex items-center gap-2 text-[#727CFF] text-sm">
+                                <Phone className="w-3 h-3" />
+                                {v.phone}
+                              </div>
+                            )}
+                            {v.role && (
+                              <Badge variant="outline" className="border-[#3210FC] text-[#3210FC] mt-2">
+                                {v.role}
+                              </Badge>
+                            )}
+                            {v.status === 'checked_in' && (
+                              <Badge className="bg-green-600 text-white mt-2">Checked In</Badge>
+                            )}
+                            {v.notes && (
+                              <p className="text-[#727CFF] text-xs mt-2">Notes: {v.notes}</p>
+                            )}
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => deleteVolunteerMutation.mutate(v.id)}
+                          className="text-red-400 hover:text-red-300"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </Card>
+                  </motion.div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Comps Tab */}
+          <TabsContent value="comps" className="space-y-4">
+            <Button
+              onClick={() => setShowAddComp(true)}
+              className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+            >
+              <Plus className="w-5 h-5 mr-2" />
+              Add Comp
+            </Button>
+
+            {filteredComps.length === 0 ? (
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+                <Gift className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
+                <p className="text-[#FEFEFE]">No comps yet</p>
+              </Card>
+            ) : (
+              <div className="space-y-3">
+                {filteredComps.map((c, index) => (
+                  <motion.div
+                    key={c.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.02 }}
+                  >
+                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <h3 className="text-white font-semibold text-lg mb-1">{c.name}</h3>
+                          <div className="space-y-1">
+                            {c.email && (
+                              <div className="flex items-center gap-2 text-[#727CFF] text-sm">
+                                <Mail className="w-3 h-3" />
+                                {c.email}
+                              </div>
+                            )}
+                            {c.phone && (
+                              <div className="flex items-center gap-2 text-[#727CFF] text-sm">
+                                <Phone className="w-3 h-3" />
+                                {c.phone}
+                              </div>
+                            )}
+                            <div className="flex items-center gap-2 mt-2">
+                              {c.reason && (
+                                <Badge variant="outline" className="border-purple-500 text-purple-400">
+                                  {c.reason}
+                                </Badge>
+                              )}
+                              <Badge variant="outline" className="border-[#727CFF] text-[#727CFF]">
+                                {c.num_tickets} ticket{c.num_tickets > 1 ? 's' : ''}
+                              </Badge>
+                              {c.status === 'checked_in' && (
+                                <Badge className="bg-green-600 text-white">Checked In</Badge>
+                              )}
+                            </div>
+                            {c.approved_by && (
+                              <p className="text-[#727CFF] text-xs mt-2">Approved by: {c.approved_by}</p>
+                            )}
+                            {c.notes && (
+                              <p className="text-[#727CFF] text-xs mt-1">Notes: {c.notes}</p>
+                            )}
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => deleteCompMutation.mutate(c.id)}
+                          className="text-red-400 hover:text-red-300"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </Card>
+                  </motion.div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+
+        {/* Add Volunteer Dialog */}
+        <Dialog open={showAddVolunteer} onOpenChange={setShowAddVolunteer}>
+          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+            <DialogHeader>
+              <DialogTitle className="text-white">Add Volunteer</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleAddVolunteer} className="space-y-4">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Name *</label>
+                <Input
+                  name="name"
+                  placeholder="Full name"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Email</label>
+                <Input
+                  name="email"
+                  type="email"
+                  placeholder="volunteer@example.com"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Phone</label>
+                <Input
+                  name="phone"
+                  type="tel"
+                  placeholder="(555) 123-4567"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Role/Task</label>
+                <Input
+                  name="role"
+                  placeholder="e.g., Door greeter, Setup crew"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
+                <Textarea
+                  name="notes"
+                  placeholder="Additional notes..."
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  rows={3}
+                />
+              </div>
+
+              <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
+                Add Volunteer
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Comp Dialog */}
+        <Dialog open={showAddComp} onOpenChange={setShowAddComp}>
+          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+            <DialogHeader>
+              <DialogTitle className="text-white">Add Comp</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleAddComp} className="space-y-4">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Name *</label>
+                <Input
+                  name="name"
+                  placeholder="Full name"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Email</label>
+                <Input
+                  name="email"
+                  type="email"
+                  placeholder="guest@example.com"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Phone</label>
+                <Input
+                  name="phone"
+                  type="tel"
+                  placeholder="(555) 123-4567"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Number of Tickets *</label>
+                <Input
+                  name="num_tickets"
+                  type="number"
+                  min="1"
+                  defaultValue="1"
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Reason *</label>
+                <Select name="reason" required>
+                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                    <SelectValue placeholder="Select reason..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="VIP">VIP</SelectItem>
+                    <SelectItem value="Press">Press</SelectItem>
+                    <SelectItem value="Partner">Partner</SelectItem>
+                    <SelectItem value="Speaker">Speaker</SelectItem>
+                    <SelectItem value="Sponsor">Sponsor</SelectItem>
+                    <SelectItem value="Staff">Staff</SelectItem>
+                    <SelectItem value="Other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
+                <Textarea
+                  name="notes"
+                  placeholder="Additional notes..."
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  rows={3}
+                />
+              </div>
+
+              <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
+                Add Comp
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </div>
+  );
+}

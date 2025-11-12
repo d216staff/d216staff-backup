@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -270,6 +269,13 @@ export default function Layout({ children, currentPageName }) {
                       className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
                     >
                       Admin Dashboard
+                    </Link>
+                    <Link
+                      to={createPageUrl("StaffDashboard")}
+                      onClick={() => setMenuOpen(false)}
+                      className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
+                    >
+                      Staff Dashboard
                     </Link>
                     <Link
                       to={createPageUrl("MediaLibrary")}
