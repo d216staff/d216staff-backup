@@ -73,9 +73,30 @@ export default function StaffEvents() {
     }
   });
 
+  const syncHumanitixMutation = useMutation({
+    mutationFn: async (eventId) => {
+      const response = await base44.functions.invoke('syncHumanitix', { event_id: eventId });
+      return response.data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['staff-events'] });
+      toast.success(data.message || 'Humanitix data synced!');
+      setSyncing(null);
+    },
+    onError: (error) => {
+      toast.error(`Sync failed: ${error.message}`);
+      setSyncing(null);
+    }
+  });
+
   const handleSyncEventbrite = (eventId) => {
     setSyncing(eventId);
     syncEventbriteMutation.mutate(eventId);
+  };
+
+  const handleSyncHumanitix = (eventId) => {
+    setSyncing(eventId);
+    syncHumanitixMutation.mutate(eventId);
   };
 
   const now = new Date();
@@ -145,7 +166,12 @@ export default function StaffEvents() {
                         )}
                         {event.eventbrite_last_sync && (
                           <p className="text-green-400 text-xs mt-2">
-                            Last synced: {format(new Date(event.eventbrite_last_sync), "MMM d, h:mm a")}
+                            Eventbrite synced: {format(new Date(event.eventbrite_last_sync), "MMM d, h:mm a")}
+                          </p>
+                        )}
+                        {event.humanitix_last_sync && (
+                          <p className="text-purple-400 text-xs mt-2">
+                            Humanitix synced: {format(new Date(event.humanitix_last_sync), "MMM d, h:mm a")}
                           </p>
                         )}
                       </div>
@@ -173,7 +199,18 @@ export default function StaffEvents() {
                           disabled={syncing === event.id}
                         >
                           <RefreshCw className={`w-4 h-4 mr-2 ${syncing === event.id ? 'animate-spin' : ''}`} />
-                          Sync
+                          Eventbrite
+                        </Button>
+                      )}
+                      {event.humanitix_id && (
+                        <Button
+                          onClick={() => handleSyncHumanitix(event.id)}
+                          variant="outline"
+                          className="border-purple-500/50 text-purple-400"
+                          disabled={syncing === event.id}
+                        >
+                          <RefreshCw className={`w-4 h-4 mr-2 ${syncing === event.id ? 'animate-spin' : ''}`} />
+                          Humanitix
                         </Button>
                       )}
                     </div>

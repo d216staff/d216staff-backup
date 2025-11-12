@@ -33,13 +33,13 @@ export default function StaffDoorSales() {
   });
 
   const { data: events } = useQuery({
-    queryKey: ['eventbrite-events'],
+    queryKey: ['ticket-events'],
     queryFn: async () => {
       const allEvents = await base44.entities.Event.list('-date', 30);
       const now = new Date();
       return allEvents.filter(e => 
         new Date(e.date) >= now && 
-        (e.eventbrite_url || e.eventbrite_discount_url)
+        (e.eventbrite_url || e.eventbrite_discount_url || e.humanitix_url)
       );
     },
     initialData: [],
@@ -73,12 +73,17 @@ export default function StaffDoorSales() {
     if (!selectedEvent) return;
     
     let url;
-    if (ticketType === "discount" && selectedEvent.eventbrite_discount_url) {
+    // For Marquee events, use Humanitix
+    if (selectedEvent.event_type === 'marquee' && selectedEvent.humanitix_url) {
+      url = selectedEvent.humanitix_url;
+    } 
+    // For District House events, use Eventbrite
+    else if (ticketType === "discount" && selectedEvent.eventbrite_discount_url) {
       url = selectedEvent.eventbrite_discount_url;
     } else if (selectedEvent.eventbrite_url) {
       url = selectedEvent.eventbrite_url;
     } else {
-      toast.error('No Eventbrite URL configured for this event');
+      toast.error('No ticket URL configured for this event');
       return;
     }
     
@@ -87,6 +92,11 @@ export default function StaffDoorSales() {
 
   const getTicketUrl = () => {
     if (!selectedEvent) return "";
+    // For Marquee events, use Humanitix
+    if (selectedEvent.event_type === 'marquee' && selectedEvent.humanitix_url) {
+      return selectedEvent.humanitix_url;
+    }
+    // For District House events, use Eventbrite
     if (ticketType === "discount" && selectedEvent.eventbrite_discount_url) {
       return selectedEvent.eventbrite_discount_url;
     }
@@ -186,30 +196,40 @@ export default function StaffDoorSales() {
                     )}
                   </div>
 
-                  <div>
-                    <label className="block text-sm text-[#727CFF] mb-2">Ticket Type</label>
-                    <Select value={ticketType} onValueChange={setTicketType}>
-                      <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="full">
-                          <div className="flex items-center gap-2">
-                            <DollarSign className="w-4 h-4" />
-                            Full Price (General Public)
-                          </div>
-                        </SelectItem>
-                        {selectedEvent.eventbrite_discount_url && (
-                          <SelectItem value="discount">
+                  {selectedEvent.event_type !== 'marquee' && (
+                    <div>
+                      <label className="block text-sm text-[#727CFF] mb-2">Ticket Type</label>
+                      <Select value={ticketType} onValueChange={setTicketType}>
+                        <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="full">
                             <div className="flex items-center gap-2">
                               <DollarSign className="w-4 h-4" />
-                              25% Discount (Online Members)
+                              Full Price (General Public)
                             </div>
                           </SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                          {selectedEvent.eventbrite_discount_url && (
+                            <SelectItem value="discount">
+                              <div className="flex items-center gap-2">
+                                <DollarSign className="w-4 h-4" />
+                                25% Discount (Online Members)
+                              </div>
+                            </SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  
+                  {selectedEvent.event_type === 'marquee' && (
+                    <div className="bg-purple-900/20 border border-purple-700/50 rounded-lg p-4">
+                      <p className="text-purple-300 text-sm">
+                        <strong>Marquee Event:</strong> Using Humanitix for ticket sales
+                      </p>
+                    </div>
+                  )}
 
                   <Button 
                     onClick={handleGenerateQR}
@@ -233,7 +253,11 @@ export default function StaffDoorSales() {
             <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8">
               <div className="text-center mb-6">
                 <Badge className="bg-[#3210FC] text-white text-lg px-4 py-2 mb-4">
-                  {ticketType === "discount" ? "25% Discount - Online Members" : "Full Price"}
+                  {selectedEvent.event_type === 'marquee' 
+                    ? "Humanitix Tickets" 
+                    : ticketType === "discount" 
+                      ? "25% Discount - Online Members" 
+                      : "Full Price"}
                 </Badge>
                 <h3 className="text-2xl font-bold text-white mb-2">{selectedEvent.title}</h3>
                 <p className="text-[#727CFF]">Scan to purchase tickets</p>

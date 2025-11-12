@@ -97,7 +97,7 @@ export default function StaffSync() {
       type: 'eventbrite',
       icon: Ticket,
       color: 'from-orange-500 to-red-600',
-      description: 'Sync event attendees and tickets',
+      description: 'Sync District House event tickets',
       status: 'webhook',
       features: [
         'Real-time ticket purchases',
@@ -106,6 +106,21 @@ export default function StaffSync() {
         'Check-in code generation'
       ],
       webhookUrl: `${window.location.origin}/api/functions/eventbriteWebhook`
+    },
+    {
+      name: 'Humanitix',
+      type: 'humanitix',
+      icon: Ticket,
+      color: 'from-purple-500 to-pink-600',
+      description: 'Sync Marquee event tickets',
+      status: 'webhook',
+      features: [
+        'Real-time ticket purchases',
+        'Marquee event attendees',
+        'Event-specific sync',
+        'Check-in code generation'
+      ],
+      webhookUrl: `${window.location.origin}/api/functions/humanitixWebhook`
     }
   ];
 
@@ -134,7 +149,7 @@ export default function StaffSync() {
               <p className="text-blue-300 text-sm mb-3">
                 Configure API keys in your environment settings to enable automatic syncing.
                 Required secrets: WORDPRESS_API_URL, WORDPRESS_API_KEY, CIRCLE_SO_API_KEY, 
-                CIRCLE_SO_COMMUNITY_ID, EVENTBRITE_API_KEY
+                CIRCLE_SO_COMMUNITY_ID, EVENTBRITE_API_KEY, HUMANITIX_API_KEY
               </p>
               <p className="text-blue-300 text-sm">
                 For webhook integrations, configure the webhook URLs in your external platforms 
@@ -262,13 +277,27 @@ export default function StaffSync() {
             <div>
               <h4 className="text-white font-semibold mb-2 flex items-center gap-2">
                 <Ticket className="w-5 h-5 text-orange-400" />
-                Eventbrite Integration
+                Eventbrite Integration (District House Events)
               </h4>
               <ol className="text-[#FEFEFE] text-sm space-y-1 ml-7 list-decimal">
                 <li>Get Private Token from Eventbrite account settings</li>
                 <li>Set EVENTBRITE_API_KEY in environment</li>
                 <li>Configure webhook in Eventbrite for order.placed events</li>
                 <li>Set eventbrite_id on events in Event Management</li>
+                <li>Use Event Management page for per-event manual syncs</li>
+              </ol>
+            </div>
+
+            <div>
+              <h4 className="text-white font-semibold mb-2 flex items-center gap-2">
+                <Ticket className="w-5 h-5 text-purple-400" />
+                Humanitix Integration (Marquee Events)
+              </h4>
+              <ol className="text-[#FEFEFE] text-sm space-y-1 ml-7 list-decimal">
+                <li>Get API key from Humanitix account settings</li>
+                <li>Set HUMANITIX_API_KEY in environment</li>
+                <li>Configure webhook in Humanitix for ticket.purchased events</li>
+                <li>Set humanitix_id on Marquee events in Event Management</li>
                 <li>Use Event Management page for per-event manual syncs</li>
               </ol>
             </div>
