@@ -19,6 +19,8 @@ import Marketplace from './pages/Marketplace';
 import Checkout from './pages/Checkout';
 import Shop from './pages/Shop';
 import AdminPlans from './pages/AdminPlans';
+import StaffDashboard from './pages/StaffDashboard';
+import StaffEvents from './pages/StaffEvents';
 import Layout from './Layout.jsx';
 
 
@@ -44,6 +46,8 @@ export const PAGES = {
     "Checkout": Checkout,
     "Shop": Shop,
     "AdminPlans": AdminPlans,
+    "StaffDashboard": StaffDashboard,
+    "StaffEvents": StaffEvents,
 }
 
 export const pagesConfig = {
