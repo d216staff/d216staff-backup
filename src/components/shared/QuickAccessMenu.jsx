@@ -1,4 +1,3 @@
-
 import React from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -21,6 +20,7 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
 
   const adminShortcuts = [
     { title: "Dashboard", icon: BarChart, url: createPageUrl("Admin"), color: "from-purple-600 to-indigo-600" },
+    { title: "Staff", icon: Shield, url: createPageUrl("StaffDashboard"), color: "from-red-600 to-pink-600" },
     { title: "Events", icon: Calendar, url: createPageUrl("Events"), color: "from-blue-600 to-cyan-600" },
     { title: "Check-In", icon: QrCode, url: createPageUrl("EventScanner"), color: "from-green-600 to-emerald-600" },
     { title: "Media", icon: Image, url: createPageUrl("MediaLibrary"), color: "from-pink-600 to-rose-600" },
