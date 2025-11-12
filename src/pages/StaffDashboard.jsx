@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -8,22 +8,35 @@ import { createPageUrl } from "@/utils";
 import { 
   Calendar, Users, CheckSquare, Package, 
   ListChecks, UserCheck, ShoppingBag, Settings,
-  ArrowRight, Clock, TrendingUp
+  ArrowRight, Clock, TrendingUp, AlertCircle, Star,
+  CalendarDays, CalendarCheck, CalendarX
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { startOfDay, endOfDay, addDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 import InteractiveCalendar from "../components/staff/InteractiveCalendar";
 import QuickCreateMenu from "../components/staff/QuickCreateMenu";
 import EventFormModal from "../components/events/EventFormModal";
 import EventDetailsModal from "../components/staff/EventDetailsModal";
+import StatsWidget from "../components/staff/StatsWidget";
+import SearchFilterBar from "../components/staff/SearchFilterBar";
 
 export default function StaffDashboard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const calendarRef = useRef(null);
   
   const [showEventForm, setShowEventForm] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
   const [viewingEvent, setViewingEvent] = useState(null);
+  const [activeWidget, setActiveWidget] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filters, setFilters] = useState({
+    eventType: "all",
+    category: "all",
+    dateRange: "all",
+    location: "all"
+  });
 
   const { data: user, isLoading } = useQuery({
     queryKey: ['user'],
@@ -40,21 +53,6 @@ export default function StaffDashboard() {
   const { data: allEvents } = useQuery({
     queryKey: ['all-staff-events'],
     queryFn: () => base44.entities.Event.list('-date', 100),
-    initialData: [],
-  });
-
-  const { data: todayEvents } = useQuery({
-    queryKey: ['today-events'],
-    queryFn: async () => {
-      const events = await base44.entities.Event.list('-date', 20);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      return events.filter(e => {
-        const eventDate = new Date(e.date);
-        eventDate.setHours(0, 0, 0, 0);
-        return eventDate.getTime() === today.getTime();
-      });
-    },
     initialData: [],
   });
 
@@ -79,6 +77,151 @@ export default function StaffDashboard() {
       toast.error(`Failed to delete event: ${error.message}`);
     }
   });
+
+  // Filter and search events
+  const filteredEvents = allEvents.filter(event => {
+    const now = new Date();
+    const eventDate = new Date(event.date);
+    
+    // Search filter
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase();
+      const matchesSearch = 
+        event.title?.toLowerCase().includes(searchLower) ||
+        event.description?.toLowerCase().includes(searchLower) ||
+        event.location?.toLowerCase().includes(searchLower) ||
+        event.speaker_names?.some(s => s.toLowerCase().includes(searchLower));
+      
+      if (!matchesSearch) return false;
+    }
+
+    // Event type filter
+    if (filters.eventType !== "all" && event.event_type !== filters.eventType) {
+      return false;
+    }
+
+    // Category filter
+    if (filters.category !== "all" && event.category !== filters.category) {
+      return false;
+    }
+
+    // Date range filter
+    if (filters.dateRange !== "all") {
+      const today = startOfDay(now);
+      const tomorrow = startOfDay(addDays(now, 1));
+      const weekStart = startOfWeek(now);
+      const weekEnd = endOfWeek(now);
+      const nextWeekStart = addDays(weekStart, 7);
+      const nextWeekEnd = addDays(weekEnd, 7);
+      const monthStart = startOfMonth(now);
+      const monthEnd = endOfMonth(now);
+
+      switch (filters.dateRange) {
+        case "today":
+          if (eventDate < today || eventDate > endOfDay(today)) return false;
+          break;
+        case "tomorrow":
+          if (eventDate < tomorrow || eventDate > endOfDay(tomorrow)) return false;
+          break;
+        case "this_week":
+          if (eventDate < weekStart || eventDate > weekEnd) return false;
+          break;
+        case "next_week":
+          if (eventDate < nextWeekStart || eventDate > nextWeekEnd) return false;
+          break;
+        case "this_month":
+          if (eventDate < monthStart || eventDate > monthEnd) return false;
+          break;
+        case "past":
+          if (eventDate >= now) return false;
+          break;
+      }
+    }
+
+    // Location filter
+    if (filters.location !== "all") {
+      if (filters.location === "district_house" && !event.location?.toLowerCase().includes("district house")) {
+        return false;
+      }
+      if (filters.location === "online" && event.event_type !== "online") {
+        return false;
+      }
+      if (filters.location === "other" && (event.location?.toLowerCase().includes("district house") || event.event_type === "online")) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  // Calculate stats
+  const now = new Date();
+  const today = startOfDay(now);
+  const tomorrow = startOfDay(addDays(now, 1));
+  const weekStart = startOfWeek(now);
+  const weekEnd = endOfWeek(now);
+
+  const todayEvents = allEvents.filter(e => {
+    const eventDate = new Date(e.date);
+    return eventDate >= today && eventDate <= endOfDay(today);
+  });
+
+  const tomorrowEvents = allEvents.filter(e => {
+    const eventDate = new Date(e.date);
+    return eventDate >= tomorrow && eventDate <= endOfDay(tomorrow);
+  });
+
+  const thisWeekEvents = allEvents.filter(e => {
+    const eventDate = new Date(e.date);
+    return eventDate >= weekStart && eventDate <= weekEnd;
+  });
+
+  const upcomingEvents = allEvents.filter(e => new Date(e.date) >= now);
+  
+  const eventsNeedingAttention = allEvents.filter(e => {
+    const eventDate = new Date(e.date);
+    return eventDate >= now && (!e.eventbrite_id && !e.humanitix_id);
+  });
+
+  const handleWidgetClick = (widgetType) => {
+    setActiveWidget(widgetType);
+    
+    // Reset other filters
+    const newFilters = {
+      eventType: "all",
+      category: "all",
+      dateRange: "all",
+      location: "all"
+    };
+
+    switch (widgetType) {
+      case "today":
+        newFilters.dateRange = "today";
+        break;
+      case "tomorrow":
+        newFilters.dateRange = "tomorrow";
+        break;
+      case "week":
+        newFilters.dateRange = "this_week";
+        break;
+      case "tonight":
+        // Just scroll to calendar
+        break;
+      case "attention":
+        // No specific filter, will highlight in calendar
+        break;
+      default:
+        setActiveWidget(null);
+        return;
+    }
+
+    setFilters(newFilters);
+    
+    // Scroll to calendar
+    setTimeout(() => {
+      calendarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
 
   const handleCreateEvent = () => {
     setEditingEvent(null);
@@ -196,54 +339,91 @@ export default function StaffDashboard() {
           </motion.div>
         </div>
 
-        {/* Quick Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6">
-            <div className="flex items-center gap-4">
-              <div className="p-3 bg-[#3210FC]/20 rounded-lg">
-                <Calendar className="w-6 h-6 text-[#3210FC]" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-white">{todayEvents.length}</p>
-                <p className="text-sm text-[#727CFF]">Events Today</p>
-              </div>
-            </div>
-          </Card>
+        {/* Interactive Stats Widgets */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
+          <StatsWidget
+            icon={CalendarCheck}
+            title="Events Today"
+            value={todayEvents.length}
+            subtitle="Click to view"
+            color="border-[#3210FC]"
+            bgColor="from-[#3210FC]/20 to-transparent"
+            onClick={() => handleWidgetClick("today")}
+            isActive={activeWidget === "today"}
+          />
 
-          <Card className="bg-gradient-to-br from-green-900/20 to-transparent border-green-700/50 p-6">
-            <div className="flex items-center gap-4">
-              <div className="p-3 bg-green-500/20 rounded-lg">
-                <Clock className="w-6 h-6 text-green-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-white">{tonightEvent ? '1' : '0'}</p>
-                <p className="text-sm text-green-300">Tonight's List Active</p>
-              </div>
-            </div>
-          </Card>
+          <StatsWidget
+            icon={CalendarDays}
+            title="Tomorrow"
+            value={tomorrowEvents.length}
+            subtitle="Click to view"
+            color="border-blue-500"
+            bgColor="from-blue-900/20 to-transparent"
+            onClick={() => handleWidgetClick("tomorrow")}
+            isActive={activeWidget === "tomorrow"}
+          />
 
-          <Card className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-700/50 p-6">
-            <div className="flex items-center gap-4">
-              <div className="p-3 bg-purple-500/20 rounded-lg">
-                <TrendingUp className="w-6 h-6 text-purple-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-white">{allEvents.length}</p>
-                <p className="text-sm text-purple-300">Total Events</p>
-              </div>
-            </div>
-          </Card>
+          <StatsWidget
+            icon={Calendar}
+            title="This Week"
+            value={thisWeekEvents.length}
+            subtitle="Click to view"
+            color="border-purple-500"
+            bgColor="from-purple-900/20 to-transparent"
+            onClick={() => handleWidgetClick("week")}
+            isActive={activeWidget === "week"}
+          />
+
+          <StatsWidget
+            icon={Star}
+            title="Tonight's List"
+            value={tonightEvent ? '1' : '0'}
+            subtitle={tonightEvent ? tonightEvent.title : "None set"}
+            color="border-yellow-500"
+            bgColor="from-yellow-900/20 to-transparent"
+            onClick={() => handleWidgetClick("tonight")}
+            isActive={activeWidget === "tonight"}
+          />
+
+          <StatsWidget
+            icon={AlertCircle}
+            title="Needs Attention"
+            value={eventsNeedingAttention.length}
+            subtitle="No ticket links"
+            color="border-orange-500"
+            bgColor="from-orange-900/20 to-transparent"
+            onClick={() => handleWidgetClick("attention")}
+            isActive={activeWidget === "attention"}
+          />
+        </div>
+
+        {/* Search and Filter Bar */}
+        <div className="mb-8">
+          <SearchFilterBar
+            onSearch={setSearchTerm}
+            onFilterChange={setFilters}
+            activeFilters={filters}
+          />
         </div>
 
         {/* Interactive Calendar */}
-        <div className="mb-8">
+        <div className="mb-8" ref={calendarRef}>
           <InteractiveCalendar
-            events={allEvents}
+            events={filteredEvents}
             onEventClick={handleEventClick}
             onEditEvent={handleEditEvent}
             onDeleteEvent={handleDeleteEvent}
           />
         </div>
+
+        {/* Results Summary */}
+        {(searchTerm || Object.values(filters).some(f => f !== "all")) && (
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4 mb-8">
+            <p className="text-white">
+              Showing <span className="font-bold text-[#3210FC]">{filteredEvents.length}</span> of {allEvents.length} events
+            </p>
+          </Card>
+        )}
 
         {/* Staff Sections Grid */}
         <div className="mb-6">
