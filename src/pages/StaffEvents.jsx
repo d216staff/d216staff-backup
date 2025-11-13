@@ -3,19 +3,20 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Calendar, Star, StarOff, ArrowLeft, RefreshCw } from "lucide-react";
+import { Calendar, Star, StarOff, ArrowLeft, RefreshCw, Download } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import BulkEventbriteImport from "../components/staff/BulkEventbriteImport";
 
 export default function StaffEvents() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [syncing, setSyncing] = useState(null);
+  const [showBulkImport, setShowBulkImport] = useState(false);
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -119,8 +120,21 @@ export default function StaffEvents() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <h1 className="text-3xl font-bold text-white mb-2">Event Management</h1>
-          <p className="text-[#727CFF]">Select tonight's event and sync Eventbrite data</p>
+          
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-white mb-2">Event Management</h1>
+              <p className="text-[#727CFF]">Select tonight's event and sync Eventbrite data</p>
+            </div>
+            
+            <Button
+              onClick={() => setShowBulkImport(true)}
+              className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Import from Eventbrite
+            </Button>
+          </div>
         </div>
 
         {/* Upcoming Events */}
@@ -155,6 +169,16 @@ export default function StaffEvents() {
                           {event.is_tonight_list && (
                             <Badge className="bg-gradient-to-r from-purple-500 to-pink-500 text-white">
                               Tonight's List
+                            </Badge>
+                          )}
+                          {event.eventbrite_id && (
+                            <Badge className="bg-green-600 text-white">
+                              Eventbrite
+                            </Badge>
+                          )}
+                          {event.humanitix_id && (
+                            <Badge className="bg-purple-600 text-white">
+                              Humanitix
                             </Badge>
                           )}
                         </div>
@@ -241,6 +265,12 @@ export default function StaffEvents() {
           </div>
         )}
       </div>
+
+      {/* Bulk Import Modal */}
+      <BulkEventbriteImport
+        isOpen={showBulkImport}
+        onClose={() => setShowBulkImport(false)}
+      />
     </div>
   );
 }

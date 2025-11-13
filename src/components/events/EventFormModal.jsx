@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { ExternalLink, Info } from "lucide-react";
 import ImageUpload from "../shared/ImageUpload";
 
 export default function EventFormModal({ event, onClose }) {
@@ -26,7 +27,12 @@ export default function EventFormModal({ event, onClose }) {
     image_url: event?.image_url || "",
     speaker_names: event?.speaker_names?.join(", ") || "",
     max_attendees: event?.max_attendees || "",
-    required_tier: event?.required_tier || "online"
+    required_tier: event?.required_tier || "online",
+    eventbrite_id: event?.eventbrite_id || "",
+    eventbrite_url: event?.eventbrite_url || "",
+    eventbrite_discount_url: event?.eventbrite_discount_url || "",
+    humanitix_id: event?.humanitix_id || "",
+    humanitix_url: event?.humanitix_url || ""
   });
 
   const saveMutation = useMutation({
@@ -34,7 +40,12 @@ export default function EventFormModal({ event, onClose }) {
       const eventData = {
         ...data,
         speaker_names: data.speaker_names.split(",").map(s => s.trim()).filter(Boolean),
-        max_attendees: data.max_attendees ? parseInt(data.max_attendees) : null
+        max_attendees: data.max_attendees ? parseInt(data.max_attendees) : null,
+        eventbrite_id: data.eventbrite_id || null,
+        eventbrite_url: data.eventbrite_url || null,
+        eventbrite_discount_url: data.eventbrite_discount_url || null,
+        humanitix_id: data.humanitix_id || null,
+        humanitix_url: data.humanitix_url || null
       };
       
       if (event) {
@@ -46,6 +57,8 @@ export default function EventFormModal({ event, onClose }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['marquee-events'] });
+      queryClient.invalidateQueries({ queryKey: ['all-staff-events'] });
+      queryClient.invalidateQueries({ queryKey: ['staff-events'] });
       toast.success(event ? 'Event updated!' : 'Event created!');
       onClose();
     },
@@ -180,6 +193,79 @@ export default function EventFormModal({ event, onClose }) {
                   <SelectItem value="business">Business</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          {/* Eventbrite Integration Section */}
+          <div className="pt-4 border-t border-[#3210FC]/30">
+            <div className="flex items-center gap-2 mb-3">
+              <ExternalLink className="w-4 h-4 text-[#3210FC]" />
+              <h3 className="text-white font-semibold">Eventbrite Integration</h3>
+            </div>
+            
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2 flex items-center gap-2">
+                  Eventbrite Event ID
+                  <Info className="w-3 h-3" title="Find this in your Eventbrite event URL" />
+                </label>
+                <Input
+                  value={formData.eventbrite_id}
+                  onChange={(e) => setFormData({...formData, eventbrite_id: e.target.value})}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  placeholder="123456789"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Eventbrite Full Price URL</label>
+                <Input
+                  value={formData.eventbrite_url}
+                  onChange={(e) => setFormData({...formData, eventbrite_url: e.target.value})}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  placeholder="https://www.eventbrite.com/e/..."
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Eventbrite Discount URL (Online Members)</label>
+                <Input
+                  value={formData.eventbrite_discount_url}
+                  onChange={(e) => setFormData({...formData, eventbrite_discount_url: e.target.value})}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  placeholder="https://www.eventbrite.com/e/...?discount=..."
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Humanitix Integration Section */}
+          <div className="pt-4 border-t border-[#3210FC]/30">
+            <div className="flex items-center gap-2 mb-3">
+              <ExternalLink className="w-4 h-4 text-purple-500" />
+              <h3 className="text-white font-semibold">Humanitix Integration (Marquee)</h3>
+            </div>
+            
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Humanitix Event ID</label>
+                <Input
+                  value={formData.humanitix_id}
+                  onChange={(e) => setFormData({...formData, humanitix_id: e.target.value})}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  placeholder="abc123"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Humanitix Ticket URL</label>
+                <Input
+                  value={formData.humanitix_url}
+                  onChange={(e) => setFormData({...formData, humanitix_url: e.target.value})}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  placeholder="https://humanitix.com/..."
+                />
+              </div>
             </div>
           </div>
 
