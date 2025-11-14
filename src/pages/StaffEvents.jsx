@@ -137,7 +137,6 @@ export default function StaffEventsPage() {
           </div>
         </div>
 
-        {/* Upcoming Events */}
         <div className="mb-8">
           <h2 className="text-2xl font-bold text-white mb-4">Upcoming Events</h2>
           {upcomingEvents.length === 0 ? (
@@ -192,7 +191,6 @@ export default function StaffEventsPage() {
                       </div>
 
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-                        {/* Eventbrite Sync */}
                         {event.eventbrite_id && (
                           <Card className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-500/50 p-4">
                             <div className="flex items-center justify-between">
@@ -219,7 +217,6 @@ export default function StaffEventsPage() {
                           </Card>
                         )}
 
-                        {/* Humanitix Sync */}
                         {event.event_type === 'marquee' && (
                           <HumanitixSyncCard
                             event={event}
@@ -261,7 +258,6 @@ export default function StaffEventsPage() {
           )}
         </div>
 
-        {/* Past Events */}
         {pastEvents.length > 0 && (
           <div>
             <h2 className="text-2xl font-bold text-white mb-4">Past Events</h2>
@@ -282,7 +278,6 @@ export default function StaffEventsPage() {
         )}
       </div>
 
-      {/* Bulk Import Modal */}
       <BulkEventbriteImport
         isOpen={showBulkImport}
         onClose={() => setShowBulkImport(false)}
