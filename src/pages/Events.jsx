@@ -1,19 +1,23 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Calendar, Users, MapPin, Plus } from "lucide-react";
+import { Calendar, Users, MapPin, Plus, Search } from "lucide-react";
 import { format } from "date-fns";
 import EventCard from "../components/events/EventCard";
 import EventDetailsModal from "../components/events/EventDetailsModal";
 import EventFormModal from "../components/events/EventFormModal";
 import { toast } from "sonner";
 import { createPageUrl } from "@/utils";
+import { Input } from "@/components/ui/input";
 
 export default function Events() {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const queryClient = useQueryClient();
 
   const { data: user } = useQuery({
@@ -89,8 +93,24 @@ export default function Events() {
   });
 
   const now = new Date();
-  const upcomingEvents = events.filter(e => new Date(e.date) >= now);
-  const pastEvents = events.filter(e => new Date(e.date) < now);
+  
+  const filteredEvents = events.filter(e => {
+    if (searchTerm) {
+      const search = searchTerm.toLowerCase();
+      if (!e.title?.toLowerCase().includes(search) && 
+          !e.description?.toLowerCase().includes(search) &&
+          !e.location?.toLowerCase().includes(search)) {
+        return false;
+      }
+    }
+    if (categoryFilter !== "all" && e.category !== categoryFilter) {
+      return false;
+    }
+    return true;
+  });
+
+  const upcomingEvents = filteredEvents.filter(e => new Date(e.date) >= now);
+  const pastEvents = filteredEvents.filter(e => new Date(e.date) < now);
 
   const myEvents = upcomingEvents.filter(event => 
     allRsvps.some(rsvp => rsvp.event_id === event.id && rsvp.status === 'going')
@@ -105,9 +125,9 @@ export default function Events() {
   }
 
   return (
-    <div className="min-h-screen p-6">
+    <div className="min-h-screen p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
           <div>
             <h1 className="text-3xl font-bold text-white mb-2">Events</h1>
             <p className="text-[#727CFF]">Discover and join our community gatherings</p>
@@ -123,21 +143,55 @@ export default function Events() {
           )}
         </div>
 
+        <div className="space-y-4 mb-6">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#727CFF]" />
+            <Input
+              placeholder="Search events by title, description, or location..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={() => setCategoryFilter("all")}
+              variant={categoryFilter === "all" ? "default" : "outline"}
+              size="sm"
+              className={categoryFilter === "all" ? "bg-[#3210FC]" : "border-[#3210FC]/50 text-[#727CFF]"}
+            >
+              All
+            </Button>
+            {["interview", "roundtable", "screening", "workshop", "panel", "experience"].map(cat => (
+              <Button
+                key={cat}
+                onClick={() => setCategoryFilter(cat)}
+                variant={categoryFilter === cat ? "default" : "outline"}
+                size="sm"
+                className={categoryFilter === cat ? "bg-[#3210FC]" : "border-[#3210FC]/50 text-[#727CFF] capitalize"}
+              >
+                {cat}
+              </Button>
+            ))}
+          </div>
+        </div>
+
         <Tabs defaultValue="upcoming" className="space-y-6">
           <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50">
-            <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
+            <TabsTrigger value="upcoming">Upcoming ({upcomingEvents.length})</TabsTrigger>
             {user && <TabsTrigger value="my-events">My Events ({myEvents.length})</TabsTrigger>}
-            <TabsTrigger value="past">Past</TabsTrigger>
+            <TabsTrigger value="past">Past ({pastEvents.length})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="upcoming" className="space-y-6">
             {upcomingEvents.length === 0 ? (
               <div className="text-center py-12">
                 <Calendar className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
-                <p className="text-[#727CFF]">No upcoming events</p>
+                <p className="text-[#727CFF]">No upcoming events {searchTerm || categoryFilter !== "all" ? 'matching your filters' : ''}</p>
               </div>
             ) : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {upcomingEvents.map(event => (
                   <EventCard
                     key={event.id}
@@ -159,7 +213,7 @@ export default function Events() {
                 <p className="text-[#727CFF]">You haven't RSVP'd to any events yet</p>
               </div>
             ) : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {myEvents.map(event => (
                   <EventCard
                     key={event.id}
@@ -181,7 +235,7 @@ export default function Events() {
                 <p className="text-[#727CFF]">No past events</p>
               </div>
             ) : (
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {pastEvents.map(event => (
                   <EventCard
                     key={event.id}
