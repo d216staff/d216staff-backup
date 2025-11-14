@@ -5,9 +5,11 @@ import { Plus, Calendar, Video, BookOpen, Package2, Users, FileText, Image, X, S
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import EventFormModal from "../events/EventFormModal";
 
 export default function AdminQuickCreate() {
   const [isOpen, setIsOpen] = useState(false);
+  const [showEventForm, setShowEventForm] = useState(false);
   const navigate = useNavigate();
 
   const createActions = [
@@ -18,7 +20,7 @@ export default function AdminQuickCreate() {
       color: "from-blue-500 to-cyan-600",
       action: () => {
         setIsOpen(false);
-        navigate(createPageUrl("AdminEvents"));
+        setShowEventForm(true);
       }
     },
     {
@@ -84,73 +86,82 @@ export default function AdminQuickCreate() {
   ];
 
   return (
-    <div className="relative">
-      <Button
-        onClick={() => setIsOpen(!isOpen)}
-        size="icon"
-        variant="ghost"
-        className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200 relative"
-      >
-        {isOpen ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
-      </Button>
+    <>
+      <div className="relative">
+        <Button
+          onClick={() => setIsOpen(!isOpen)}
+          size="icon"
+          variant="ghost"
+          className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200 relative"
+        >
+          {isOpen ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+        </Button>
 
-      <AnimatePresence>
-        {isOpen && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsOpen(false)}
-              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
-            />
+        <AnimatePresence>
+          {isOpen && (
+            <>
+              {/* Backdrop */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setIsOpen(false)}
+                className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
+              />
 
-            {/* Dropdown Menu */}
-            <motion.div
-              initial={{ opacity: 0, y: -10, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.95 }}
-              className="absolute top-full right-0 mt-2 z-50 w-[320px]"
-            >
-              <Card className="bg-[#20124D] border-[#3210FC]/50 p-3 shadow-2xl">
-                <div className="flex items-center gap-2 mb-3 pb-3 border-b border-[#3210FC]/30">
-                  <Sparkles className="w-5 h-5 text-[#3210FC]" />
-                  <h3 className="text-white font-semibold">Quick Create</h3>
-                </div>
+              {/* Dropdown Menu */}
+              <motion.div
+                initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                className="absolute top-full right-0 mt-2 z-50 w-[320px]"
+              >
+                <Card className="bg-[#20124D] border-[#3210FC]/50 p-3 shadow-2xl">
+                  <div className="flex items-center gap-2 mb-3 pb-3 border-b border-[#3210FC]/30">
+                    <Sparkles className="w-5 h-5 text-[#3210FC]" />
+                    <h3 className="text-white font-semibold">Quick Create</h3>
+                  </div>
 
-                <div className="space-y-2 max-h-[70vh] overflow-y-auto">
-                  {createActions.map((action, idx) => {
-                    const Icon = action.icon;
-                    return (
-                      <motion.button
-                        key={action.label}
-                        onClick={action.action}
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: idx * 0.05 }}
-                        className="w-full text-left p-3 rounded-lg hover:bg-[#3210FC]/20 transition-all group"
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className={`p-2 bg-gradient-to-br ${action.color} rounded-lg group-hover:scale-110 transition-transform flex-shrink-0`}>
-                            <Icon className="w-4 h-4 text-white" />
+                  <div className="space-y-2 max-h-[70vh] overflow-y-auto">
+                    {createActions.map((action, idx) => {
+                      const Icon = action.icon;
+                      return (
+                        <motion.button
+                          key={action.label}
+                          onClick={action.action}
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: idx * 0.05 }}
+                          className="w-full text-left p-3 rounded-lg hover:bg-[#3210FC]/20 transition-all group"
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className={`p-2 bg-gradient-to-br ${action.color} rounded-lg group-hover:scale-110 transition-transform flex-shrink-0`}>
+                              <Icon className="w-4 h-4 text-white" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className="text-white font-medium text-sm group-hover:text-[#3210FC] transition-colors">
+                                {action.label}
+                              </h4>
+                              <p className="text-[#727CFF] text-xs truncate">{action.description}</p>
+                            </div>
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <h4 className="text-white font-medium text-sm group-hover:text-[#3210FC] transition-colors">
-                              {action.label}
-                            </h4>
-                            <p className="text-[#727CFF] text-xs truncate">{action.description}</p>
-                          </div>
-                        </div>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              </Card>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-    </div>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </Card>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Event Form Modal */}
+      {showEventForm && (
+        <EventFormModal
+          onClose={() => setShowEventForm(false)}
+        />
+      )}
+    </>
   );
 }
