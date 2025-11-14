@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -12,7 +13,7 @@ import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { 
   ArrowLeft, Plus, CheckSquare, Square, Trash2, 
-  AlertCircle, User, Clock, CheckCircle2
+  AlertCircle, User, Clock, CheckCircle2, Edit
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -67,6 +68,7 @@ export default function StaffChecklist() {
     onSuccess: async (task) => {
       queryClient.invalidateQueries({ queryKey: ['checklist-tasks'] });
       setShowAddTask(false);
+      setEditingTask(null); // Clear editing task state
       toast.success('Task added!');
       
       // Send notification if assigned to volunteer
@@ -85,6 +87,8 @@ export default function StaffChecklist() {
     mutationFn: ({ id, data }) => base44.entities.EventChecklistTask.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['checklist-tasks'] });
+      setShowAddTask(false);
+      setEditingTask(null); // Clear editing task state
       toast.success('Task updated!');
     },
   });
@@ -125,14 +129,20 @@ export default function StaffChecklist() {
     const volunteerEmail = formData.get('assigned_volunteer');
     const volunteer = volunteers.find(v => v.email === volunteerEmail);
 
-    createTaskMutation.mutate({
+    const data = {
       task_name: formData.get('task_name'),
       task_category: formData.get('task_category'),
       priority: formData.get('priority'),
       assigned_volunteer_email: volunteerEmail || null,
       assigned_volunteer_name: volunteer?.name || null,
       notes: formData.get('notes') || null
-    });
+    };
+
+    if (editingTask) {
+      updateTaskMutation.mutate({ id: editingTask.id, data });
+    } else {
+      createTaskMutation.mutate(data);
+    }
   };
 
   if (!user) {
@@ -180,7 +190,7 @@ export default function StaffChecklist() {
   const progress = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
 
   return (
-    <div className="min-h-screen p-6">
+    <div className="min-h-screen p-4 md:p-6">
       <div className="max-w-6xl mx-auto">
         <div className="mb-8">
           <Button
@@ -221,7 +231,10 @@ export default function StaffChecklist() {
 
         {/* Add Task Button */}
         <Button
-          onClick={() => setShowAddTask(true)}
+          onClick={() => {
+            setEditingTask(null); // Clear any editing context
+            setShowAddTask(true);
+          }}
           className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white mb-6"
         >
           <Plus className="w-5 h-5 mr-2" />
@@ -235,7 +248,7 @@ export default function StaffChecklist() {
             <div key={group.category} className="mb-6">
               <h2 className="text-xl font-bold text-white mb-3 capitalize flex items-center gap-2">
                 <CheckSquare className="w-5 h-5" />
-                {group.category}
+                {group.category} ({group.tasks.length})
               </h2>
               <div className="space-y-3">
                 {group.tasks.map((task, index) => (
@@ -264,7 +277,7 @@ export default function StaffChecklist() {
                         
                         <div className="flex-1">
                           <div className="flex items-start justify-between mb-2">
-                            <div>
+                            <div className="flex-1">
                               <h3 className={`text-lg font-semibold ${
                                 task.is_completed ? 'text-gray-400 line-through' : 'text-white'
                               }`}>
@@ -276,15 +289,30 @@ export default function StaffChecklist() {
                             </div>
                             <div className="flex items-center gap-2">
                               {task.priority === 'high' && (
-                                <Badge className="bg-red-600 text-white">High Priority</Badge>
+                                <Badge className="bg-red-600 text-white">High</Badge>
                               )}
                               {task.priority === 'medium' && (
-                                <Badge className="bg-yellow-600 text-white">Medium</Badge>
+                                <Badge className="bg-yellow-600 text-white">Med</Badge>
                               )}
                               <Button
                                 size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setEditingTask(task);
+                                  setShowAddTask(true);
+                                }}
+                                className="border-[#3210FC]/50 text-[#727CFF]"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                size="sm"
                                 variant="ghost"
-                                onClick={() => deleteTaskMutation.mutate(task.id)}
+                                onClick={() => {
+                                  if (window.confirm('Are you sure you want to delete this task?')) {
+                                    deleteTaskMutation.mutate(task.id);
+                                  }
+                                }}
                                 className="text-red-400 hover:text-red-300"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -295,7 +323,7 @@ export default function StaffChecklist() {
                           {task.assigned_volunteer_name && (
                             <div className="flex items-center gap-2 text-sm text-[#FEFEFE] bg-[#3210FC]/10 rounded px-3 py-1 w-fit">
                               <User className="w-4 h-4 text-[#727CFF]" />
-                              Assigned to {task.assigned_volunteer_name}
+                              {task.assigned_volunteer_name}
                             </div>
                           )}
                           
@@ -323,17 +351,23 @@ export default function StaffChecklist() {
           </Card>
         )}
 
-        {/* Add Task Dialog */}
-        <Dialog open={showAddTask} onOpenChange={setShowAddTask}>
+        {/* Add/Edit Task Dialog */}
+        <Dialog open={showAddTask} onOpenChange={(open) => {
+          setShowAddTask(open);
+          if (!open) setEditingTask(null); // Clear editingTask when dialog closes
+        }}>
           <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
             <DialogHeader>
-              <DialogTitle className="text-white">Add Checklist Task</DialogTitle>
+              <DialogTitle className="text-white">
+                {editingTask ? 'Edit Task' : 'Add Checklist Task'}
+              </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmitTask} className="space-y-4">
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Task Name *</label>
                 <Input
                   name="task_name"
+                  defaultValue={editingTask?.task_name || ''}
                   placeholder="e.g., Set up chairs"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   required
@@ -342,7 +376,7 @@ export default function StaffChecklist() {
 
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Category *</label>
-                <Select name="task_category" defaultValue="breakdown" required>
+                <Select name="task_category" defaultValue={editingTask?.task_category || "setup"} required>
                   <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
                     <SelectValue />
                   </SelectTrigger>
@@ -358,7 +392,7 @@ export default function StaffChecklist() {
 
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Priority *</label>
-                <Select name="priority" defaultValue="medium" required>
+                <Select name="priority" defaultValue={editingTask?.priority || "medium"} required>
                   <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
                     <SelectValue />
                   </SelectTrigger>
@@ -372,12 +406,12 @@ export default function StaffChecklist() {
 
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Assign to Volunteer</label>
-                <Select name="assigned_volunteer">
+                <Select name="assigned_volunteer" defaultValue={editingTask?.assigned_volunteer_email || ""}>
                   <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
                     <SelectValue placeholder="Select volunteer..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={null}>Unassigned</SelectItem>
+                    <SelectItem value={null}>Unassigned</SelectItem> {/* Use empty string for unassigned */}
                     {volunteers.map(v => (
                       <SelectItem key={v.id} value={v.email}>
                         {v.name}
@@ -391,6 +425,7 @@ export default function StaffChecklist() {
                 <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
                 <Textarea
                   name="notes"
+                  defaultValue={editingTask?.notes || ''}
                   placeholder="Additional details..."
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   rows={3}
@@ -398,7 +433,7 @@ export default function StaffChecklist() {
               </div>
 
               <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
-                Add Task
+                {editingTask ? 'Update Task' : 'Add Task'}
               </Button>
             </form>
           </DialogContent>

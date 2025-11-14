@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -11,9 +12,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { 
-  ArrowLeft, Plus, UserCheck, Gift, Trash2, 
-  Search, AlertCircle, Mail, Phone
+import {
+  ArrowLeft, Plus, UserCheck, Gift, Trash2,
+  Search, AlertCircle, Mail, Phone, Edit
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -24,6 +25,8 @@ export default function StaffVolunteers() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showAddVolunteer, setShowAddVolunteer] = useState(false);
   const [showAddComp, setShowAddComp] = useState(false);
+  const [editingVolunteer, setEditingVolunteer] = useState(null);
+  const [editingComp, setEditingComp] = useState(null);
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -69,7 +72,18 @@ export default function StaffVolunteers() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
       setShowAddVolunteer(false);
+      setEditingVolunteer(null);
       toast.success('Volunteer added!');
+    },
+  });
+
+  const updateVolunteerMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.Volunteer.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['volunteers'] });
+      setShowAddVolunteer(false);
+      setEditingVolunteer(null);
+      toast.success('Volunteer updated!');
     },
   });
 
@@ -91,7 +105,18 @@ export default function StaffVolunteers() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['comps'] });
       setShowAddComp(false);
+      setEditingComp(null);
       toast.success('Comp added!');
+    },
+  });
+
+  const updateCompMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.Comp.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comps'] });
+      setShowAddComp(false);
+      setEditingComp(null);
+      toast.success('Comp updated!');
     },
   });
 
@@ -106,26 +131,38 @@ export default function StaffVolunteers() {
   const handleAddVolunteer = (e) => {
     e.preventDefault();
     const formData = new FormData(e.target);
-    createVolunteerMutation.mutate({
+    const data = {
       name: formData.get('name'),
       email: formData.get('email'),
       phone: formData.get('phone') || null,
       role: formData.get('role') || null,
       notes: formData.get('notes') || null
-    });
+    };
+
+    if (editingVolunteer) {
+      updateVolunteerMutation.mutate({ id: editingVolunteer.id, data });
+    } else {
+      createVolunteerMutation.mutate(data);
+    }
   };
 
   const handleAddComp = (e) => {
     e.preventDefault();
     const formData = new FormData(e.target);
-    createCompMutation.mutate({
+    const data = {
       name: formData.get('name'),
       email: formData.get('email'),
       phone: formData.get('phone') || null,
       num_tickets: parseInt(formData.get('num_tickets')) || 1,
       reason: formData.get('reason'),
       notes: formData.get('notes') || null
-    });
+    };
+
+    if (editingComp) {
+      updateCompMutation.mutate({ id: editingComp.id, data });
+    } else {
+      createCompMutation.mutate(data);
+    }
   };
 
   if (!user) {
@@ -150,7 +187,7 @@ export default function StaffVolunteers() {
             <p className="text-[#727CFF] mb-6">
               Please select an event as "Tonight's List" from Event Management
             </p>
-            <Button 
+            <Button
               onClick={() => navigate(createPageUrl("StaffEvents"))}
               className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
             >
@@ -162,22 +199,22 @@ export default function StaffVolunteers() {
     );
   }
 
-  const filteredVolunteers = searchQuery 
-    ? volunteers.filter(v => 
+  const filteredVolunteers = searchQuery
+    ? volunteers.filter(v =>
         v.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         v.email?.toLowerCase().includes(searchQuery.toLowerCase())
       )
     : volunteers;
 
-  const filteredComps = searchQuery 
-    ? comps.filter(c => 
+  const filteredComps = searchQuery
+    ? comps.filter(c =>
         c.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.email?.toLowerCase().includes(searchQuery.toLowerCase())
       )
     : comps;
 
   return (
-    <div className="min-h-screen p-6">
+    <div className="min-h-screen p-4 md:p-6">
       <div className="max-w-6xl mx-auto">
         <div className="mb-8">
           <Button
@@ -227,7 +264,10 @@ export default function StaffVolunteers() {
           {/* Volunteers Tab */}
           <TabsContent value="volunteers" className="space-y-4">
             <Button
-              onClick={() => setShowAddVolunteer(true)}
+              onClick={() => {
+                setEditingVolunteer(null); // Ensure we're adding, not editing
+                setShowAddVolunteer(true);
+              }}
               className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
             >
               <Plus className="w-5 h-5 mr-2" />
@@ -278,14 +318,31 @@ export default function StaffVolunteers() {
                             )}
                           </div>
                         </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => deleteVolunteerMutation.mutate(v.id)}
-                          className="text-red-400 hover:text-red-300"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingVolunteer(v);
+                              setShowAddVolunteer(true);
+                            }}
+                            className="border-[#3210FC]/50 text-[#727CFF]"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              if (window.confirm('Are you sure you want to remove this volunteer?')) {
+                                deleteVolunteerMutation.mutate(v.id);
+                              }
+                            }}
+                            className="text-red-400 hover:text-red-300"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
                     </Card>
                   </motion.div>
@@ -297,7 +354,10 @@ export default function StaffVolunteers() {
           {/* Comps Tab */}
           <TabsContent value="comps" className="space-y-4">
             <Button
-              onClick={() => setShowAddComp(true)}
+              onClick={() => {
+                setEditingComp(null); // Ensure we're adding, not editing
+                setShowAddComp(true);
+              }}
               className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
             >
               <Plus className="w-5 h-5 mr-2" />
@@ -356,14 +416,31 @@ export default function StaffVolunteers() {
                             )}
                           </div>
                         </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => deleteCompMutation.mutate(c.id)}
-                          className="text-red-400 hover:text-red-300"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingComp(c);
+                              setShowAddComp(true);
+                            }}
+                            className="border-[#3210FC]/50 text-[#727CFF]"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              if (window.confirm('Are you sure you want to remove this comp?')) {
+                                deleteCompMutation.mutate(c.id);
+                              }
+                            }}
+                            className="text-red-400 hover:text-red-300"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
                     </Card>
                   </motion.div>
@@ -373,17 +450,23 @@ export default function StaffVolunteers() {
           </TabsContent>
         </Tabs>
 
-        {/* Add Volunteer Dialog */}
-        <Dialog open={showAddVolunteer} onOpenChange={setShowAddVolunteer}>
+        {/* Add/Edit Volunteer Dialog */}
+        <Dialog open={showAddVolunteer} onOpenChange={(open) => {
+          setShowAddVolunteer(open);
+          if (!open) setEditingVolunteer(null); // Clear editing state when dialog closes
+        }}>
           <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
             <DialogHeader>
-              <DialogTitle className="text-white">Add Volunteer</DialogTitle>
+              <DialogTitle className="text-white">
+                {editingVolunteer ? 'Edit Volunteer' : 'Add Volunteer'}
+              </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleAddVolunteer} className="space-y-4">
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Name *</label>
                 <Input
                   name="name"
+                  defaultValue={editingVolunteer?.name}
                   placeholder="Full name"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   required
@@ -395,6 +478,7 @@ export default function StaffVolunteers() {
                 <Input
                   name="email"
                   type="email"
+                  defaultValue={editingVolunteer?.email}
                   placeholder="volunteer@example.com"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                 />
@@ -405,6 +489,7 @@ export default function StaffVolunteers() {
                 <Input
                   name="phone"
                   type="tel"
+                  defaultValue={editingVolunteer?.phone}
                   placeholder="(555) 123-4567"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                 />
@@ -414,6 +499,7 @@ export default function StaffVolunteers() {
                 <label className="block text-sm text-[#727CFF] mb-2">Role/Task</label>
                 <Input
                   name="role"
+                  defaultValue={editingVolunteer?.role}
                   placeholder="e.g., Door greeter, Setup crew"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                 />
@@ -423,6 +509,7 @@ export default function StaffVolunteers() {
                 <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
                 <Textarea
                   name="notes"
+                  defaultValue={editingVolunteer?.notes}
                   placeholder="Additional notes..."
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   rows={3}
@@ -430,23 +517,29 @@ export default function StaffVolunteers() {
               </div>
 
               <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
-                Add Volunteer
+                {editingVolunteer ? 'Update Volunteer' : 'Add Volunteer'}
               </Button>
             </form>
           </DialogContent>
         </Dialog>
 
-        {/* Add Comp Dialog */}
-        <Dialog open={showAddComp} onOpenChange={setShowAddComp}>
+        {/* Add/Edit Comp Dialog */}
+        <Dialog open={showAddComp} onOpenChange={(open) => {
+          setShowAddComp(open);
+          if (!open) setEditingComp(null); // Clear editing state when dialog closes
+        }}>
           <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
             <DialogHeader>
-              <DialogTitle className="text-white">Add Comp</DialogTitle>
+              <DialogTitle className="text-white">
+                {editingComp ? 'Edit Comp' : 'Add Comp'}
+              </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleAddComp} className="space-y-4">
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Name *</label>
                 <Input
                   name="name"
+                  defaultValue={editingComp?.name}
                   placeholder="Full name"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   required
@@ -458,6 +551,7 @@ export default function StaffVolunteers() {
                 <Input
                   name="email"
                   type="email"
+                  defaultValue={editingComp?.email}
                   placeholder="guest@example.com"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                 />
@@ -468,6 +562,7 @@ export default function StaffVolunteers() {
                 <Input
                   name="phone"
                   type="tel"
+                  defaultValue={editingComp?.phone}
                   placeholder="(555) 123-4567"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                 />
@@ -479,7 +574,7 @@ export default function StaffVolunteers() {
                   name="num_tickets"
                   type="number"
                   min="1"
-                  defaultValue="1"
+                  defaultValue={editingComp?.num_tickets || "1"}
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   required
                 />
@@ -487,7 +582,7 @@ export default function StaffVolunteers() {
 
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Reason *</label>
-                <Select name="reason" required>
+                <Select name="reason" defaultValue={editingComp?.reason} required>
                   <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
                     <SelectValue placeholder="Select reason..." />
                   </SelectTrigger>
@@ -507,6 +602,7 @@ export default function StaffVolunteers() {
                 <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
                 <Textarea
                   name="notes"
+                  defaultValue={editingComp?.notes}
                   placeholder="Additional notes..."
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   rows={3}
@@ -514,7 +610,7 @@ export default function StaffVolunteers() {
               </div>
 
               <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
-                Add Comp
+                {editingComp ? 'Update Comp' : 'Add Comp'}
               </Button>
             </form>
           </DialogContent>

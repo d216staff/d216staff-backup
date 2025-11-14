@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -77,7 +78,9 @@ export default function StaffCheckIn() {
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['checkin-volunteers'] });
+      queryClient.invalidateQueries({ queryKey: ['tonight-volunteers'] }); // Added
       toast.success('Volunteer checked in!');
+      setSearchQuery(""); // Added
     },
   });
 
@@ -88,7 +91,9 @@ export default function StaffCheckIn() {
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['checkin-comps'] });
+      queryClient.invalidateQueries({ queryKey: ['tonight-comps'] }); // Added
       toast.success('Comp checked in!');
+      setSearchQuery(""); // Added
     },
   });
 
@@ -122,6 +127,7 @@ export default function StaffCheckIn() {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
       queryClient.invalidateQueries({ queryKey: ['tonight-guests'] });
       toast.success('Guest checked in! Guest pass deducted.');
+      setSearchQuery(""); // Added
     },
     onError: (error) => {
       toast.error(error.message);
@@ -143,6 +149,7 @@ export default function StaffCheckIn() {
       queryClient.invalidateQueries();
       toast.success('Member/Attendee checked in!');
       setPinInput("");
+      setSearchQuery(""); // Added
     },
   });
 
@@ -226,7 +233,7 @@ export default function StaffCheckIn() {
   const filteredEventbriteRsvps = filterBySearch(eventbriteRsvps, 'user_name', 'user_email');
 
   return (
-    <div className="min-h-screen p-6">
+    <div className="min-h-screen p-4 md:p-6"> {/* Updated padding */}
       <div className="max-w-6xl mx-auto">
         <div className="mb-8">
           <Button

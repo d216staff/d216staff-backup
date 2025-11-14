@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,9 +10,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { 
-  ArrowLeft, Package, Clock, CheckCircle, 
-  AlertCircle, Search, Plus
+import {
+  ArrowLeft, Package, Clock, CheckCircle,
+  AlertCircle, Search, Plus, Trash2, Edit
 } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
@@ -23,6 +24,7 @@ export default function StaffVendors() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showCheckIn, setShowCheckIn] = useState(false);
   const [selectedVendorId, setSelectedVendorId] = useState("");
+  const [editingCheckIn, setEditingCheckIn] = useState(null);
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -69,12 +71,31 @@ export default function StaffVendors() {
       queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
       setShowCheckIn(false);
       setSelectedVendorId("");
+      setEditingCheckIn(null); // Clear editing state after successful check-in
       toast.success('Vendor checked in!');
     },
   });
 
+  const updateCheckInMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.VendorCheckIn.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
+      setShowCheckIn(false);
+      setEditingCheckIn(null); // Clear editing state after successful update
+      toast.success('Vendor updated!');
+    },
+  });
+
+  const deleteCheckInMutation = useMutation({
+    mutationFn: (id) => base44.entities.VendorCheckIn.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
+      toast.success('Vendor check-in removed');
+    },
+  });
+
   const updateStatusMutation = useMutation({
-    mutationFn: ({ id, status }) => base44.entities.VendorCheckIn.update(id, { 
+    mutationFn: ({ id, status }) => base44.entities.VendorCheckIn.update(id, {
       status,
       check_out_time: status === 'checked_out' ? new Date().toISOString() : null
     }),
@@ -87,15 +108,22 @@ export default function StaffVendors() {
   const handleCheckIn = (e) => {
     e.preventDefault();
     const formData = new FormData(e.target);
-    const vendor = vendors.find(v => v.id === selectedVendorId);
-    
-    checkInMutation.mutate({
-      vendor_id: selectedVendorId,
-      vendor_name: vendor.name,
+    const vendorIdToUse = editingCheckIn ? editingCheckIn.vendor_id : selectedVendorId;
+    const vendor = vendors.find(v => v.id === vendorIdToUse);
+
+    const data = {
+      vendor_id: vendorIdToUse,
+      vendor_name: vendor?.name,
       contact_person: formData.get('contact_person'),
       setup_location: formData.get('setup_location'),
       equipment_notes: formData.get('equipment_notes') || null
-    });
+    };
+
+    if (editingCheckIn) {
+      updateCheckInMutation.mutate({ id: editingCheckIn.id, data });
+    } else {
+      checkInMutation.mutate(data);
+    }
   };
 
   if (!user) {
@@ -104,7 +132,7 @@ export default function StaffVendors() {
 
   if (!tonightEvent || tonightEvent.event_type !== 'marquee') {
     return (
-      <div className="min-h-screen p-6">
+      <div className="min-h-screen p-4 md:p-6">
         <div className="max-w-4xl mx-auto">
           <Button
             variant="ghost"
@@ -120,7 +148,7 @@ export default function StaffVendors() {
             <p className="text-[#727CFF] mb-6">
               Vendor check-in is only available for Marquee events
             </p>
-            <Button 
+            <Button
               onClick={() => navigate(createPageUrl("StaffEvents"))}
               className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
             >
@@ -132,8 +160,8 @@ export default function StaffVendors() {
     );
   }
 
-  const filteredCheckIns = searchQuery 
-    ? vendorCheckIns.filter(v => 
+  const filteredCheckIns = searchQuery
+    ? vendorCheckIns.filter(v =>
         v.vendor_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         v.contact_person?.toLowerCase().includes(searchQuery.toLowerCase())
       )
@@ -147,7 +175,7 @@ export default function StaffVendors() {
   };
 
   return (
-    <div className="min-h-screen p-6">
+    <div className="min-h-screen p-4 md:p-6">
       <div className="max-w-6xl mx-auto">
         <div className="mb-8">
           <Button
@@ -163,7 +191,7 @@ export default function StaffVendors() {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
           <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4 text-center">
             <div className="text-2xl font-bold text-white">{vendorCheckIns.length}</div>
             <div className="text-sm text-[#727CFF]">Total</div>
@@ -194,7 +222,11 @@ export default function StaffVendors() {
             />
           </div>
           <Button
-            onClick={() => setShowCheckIn(true)}
+            onClick={() => {
+              setEditingCheckIn(null);
+              setSelectedVendorId(""); // Ensure no vendor is pre-selected for new check-in
+              setShowCheckIn(true);
+            }}
             className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
           >
             <Plus className="w-5 h-5 mr-2" />
@@ -218,7 +250,7 @@ export default function StaffVendors() {
                 transition={{ delay: index * 0.02 }}
               >
                 <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6 hover:border-[#3210FC] transition-all">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-4">
                     <div className="flex items-start gap-4 flex-1">
                       <div className="p-3 bg-[#3210FC]/20 rounded-lg">
                         <Package className="w-6 h-6 text-[#3210FC]" />
@@ -257,20 +289,48 @@ export default function StaffVendors() {
                         {vendor.status.replace('_', ' ').toUpperCase()}
                       </Badge>
 
-                      <Select 
-                        value={vendor.status}
-                        onValueChange={(status) => updateStatusMutation.mutate({ id: vendor.id, status })}
-                      >
-                        <SelectTrigger className="w-40 bg-[#3210FC]/20 border-[#3210FC]/50 text-white text-sm">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="pending">Pending</SelectItem>
-                          <SelectItem value="checked_in">Checked In</SelectItem>
-                          <SelectItem value="setup_complete">Setup Complete</SelectItem>
-                          <SelectItem value="checked_out">Checked Out</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <div className="flex gap-2">
+                        <Select
+                          value={vendor.status}
+                          onValueChange={(status) => updateStatusMutation.mutate({ id: vendor.id, status })}
+                        >
+                          <SelectTrigger className="w-36 bg-[#3210FC]/20 border-[#3210FC]/50 text-white text-sm">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="pending">Pending</SelectItem>
+                            <SelectItem value="checked_in">Checked In</SelectItem>
+                            <SelectItem value="setup_complete">Setup Complete</SelectItem>
+                            <SelectItem value="checked_out">Checked Out</SelectItem>
+                          </SelectContent>
+                        </Select>
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingCheckIn(vendor);
+                            setSelectedVendorId(vendor.vendor_id); // Set for the dialog's Select
+                            setShowCheckIn(true);
+                          }}
+                          className="border-[#3210FC]/50 text-[#727CFF] p-2 h-auto"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
+
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            if (window.confirm('Are you sure you want to remove this vendor check-in?')) {
+                              deleteCheckInMutation.mutate(vendor.id);
+                            }
+                          }}
+                          className="text-red-400 hover:text-red-300 p-2 h-auto"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </Card>
@@ -279,16 +339,29 @@ export default function StaffVendors() {
           )}
         </div>
 
-        {/* Check In Dialog */}
-        <Dialog open={showCheckIn} onOpenChange={setShowCheckIn}>
+        {/* Check In / Edit Dialog */}
+        <Dialog open={showCheckIn} onOpenChange={(open) => {
+          setShowCheckIn(open);
+          if (!open) { // When closing, reset editing state
+            setEditingCheckIn(null);
+            setSelectedVendorId("");
+          }
+        }}>
           <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
             <DialogHeader>
-              <DialogTitle className="text-white">Check In Vendor</DialogTitle>
+              <DialogTitle className="text-white">
+                {editingCheckIn ? 'Edit Vendor Check-In' : 'Check In Vendor'}
+              </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleCheckIn} className="space-y-4">
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Vendor *</label>
-                <Select value={selectedVendorId} onValueChange={setSelectedVendorId} required>
+                <Select
+                  value={selectedVendorId}
+                  onValueChange={setSelectedVendorId}
+                  required
+                  disabled={!!editingCheckIn} // Disable vendor selection when editing
+                >
                   <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
                     <SelectValue placeholder="Select vendor..." />
                   </SelectTrigger>
@@ -306,6 +379,7 @@ export default function StaffVendors() {
                 <label className="block text-sm text-[#727CFF] mb-2">Contact Person *</label>
                 <Input
                   name="contact_person"
+                  defaultValue={editingCheckIn?.contact_person || ""}
                   placeholder="Name of person checking in"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   required
@@ -316,6 +390,7 @@ export default function StaffVendors() {
                 <label className="block text-sm text-[#727CFF] mb-2">Setup Location *</label>
                 <Input
                   name="setup_location"
+                  defaultValue={editingCheckIn?.setup_location || ""}
                   placeholder="e.g., Booth 12, Main Hall"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   required
@@ -326,17 +401,18 @@ export default function StaffVendors() {
                 <label className="block text-sm text-[#727CFF] mb-2">Equipment Notes</label>
                 <Input
                   name="equipment_notes"
+                  defaultValue={editingCheckIn?.equipment_notes || ""}
                   placeholder="Special equipment or requirements"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                 />
               </div>
 
-              <Button 
-                type="submit" 
+              <Button
+                type="submit"
                 className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
-                disabled={checkInMutation.isPending}
+                disabled={checkInMutation.isPending || updateCheckInMutation.isPending}
               >
-                Check In Vendor
+                {editingCheckIn ? 'Update Vendor' : 'Check In Vendor'}
               </Button>
             </form>
           </DialogContent>
