@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -8,8 +8,8 @@ import { createPageUrl } from "@/utils";
 import { 
   Calendar, Users, CheckSquare, Package, 
   ListChecks, UserCheck, ShoppingBag, Settings,
-  ArrowRight, Clock, TrendingUp, AlertCircle, Star,
-  CalendarDays, CalendarCheck, CalendarX
+  ArrowRight, AlertCircle, Star,
+  CalendarDays, CalendarCheck
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -50,10 +50,10 @@ export default function StaffDashboard() {
     },
   });
 
-  const { data: allEvents } = useQuery({
+  const { data: allEvents = [] } = useQuery({
     queryKey: ['all-staff-events'],
     queryFn: () => base44.entities.Event.list('-date', 100),
-    initialData: [],
+    enabled: !!user,
   });
 
   const { data: tonightEvent } = useQuery({
@@ -62,7 +62,7 @@ export default function StaffDashboard() {
       const events = await base44.entities.Event.filter({ is_tonight_list: true });
       return events[0] || null;
     },
-    initialData: null,
+    enabled: !!user,
   });
 
   const deleteEventMutation = useMutation({
@@ -71,6 +71,8 @@ export default function StaffDashboard() {
       queryClient.invalidateQueries({ queryKey: ['all-staff-events'] });
       queryClient.invalidateQueries({ queryKey: ['today-events'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['tonight-list'] });
+      setViewingEvent(null);
       toast.success('Event deleted successfully');
     },
     onError: (error) => {
@@ -78,12 +80,10 @@ export default function StaffDashboard() {
     }
   });
 
-  // Filter and search events
   const filteredEvents = allEvents.filter(event => {
     const now = new Date();
     const eventDate = new Date(event.date);
     
-    // Search filter
     if (searchTerm) {
       const searchLower = searchTerm.toLowerCase();
       const matchesSearch = 
@@ -95,17 +95,14 @@ export default function StaffDashboard() {
       if (!matchesSearch) return false;
     }
 
-    // Event type filter
     if (filters.eventType !== "all" && event.event_type !== filters.eventType) {
       return false;
     }
 
-    // Category filter
     if (filters.category !== "all" && event.category !== filters.category) {
       return false;
     }
 
-    // Date range filter
     if (filters.dateRange !== "all") {
       const today = startOfDay(now);
       const tomorrow = startOfDay(addDays(now, 1));
@@ -138,7 +135,6 @@ export default function StaffDashboard() {
       }
     }
 
-    // Location filter
     if (filters.location !== "all") {
       if (filters.location === "district_house" && !event.location?.toLowerCase().includes("district house")) {
         return false;
@@ -154,7 +150,6 @@ export default function StaffDashboard() {
     return true;
   });
 
-  // Calculate stats
   const now = new Date();
   const today = startOfDay(now);
   const tomorrow = startOfDay(addDays(now, 1));
@@ -175,8 +170,6 @@ export default function StaffDashboard() {
     const eventDate = new Date(e.date);
     return eventDate >= weekStart && eventDate <= weekEnd;
   });
-
-  const upcomingEvents = allEvents.filter(e => new Date(e.date) >= now);
   
   const eventsNeedingAttention = allEvents.filter(e => {
     const eventDate = new Date(e.date);
@@ -186,7 +179,6 @@ export default function StaffDashboard() {
   const handleWidgetClick = (widgetType) => {
     setActiveWidget(widgetType);
     
-    // Reset other filters
     const newFilters = {
       eventType: "all",
       category: "all",
@@ -205,10 +197,11 @@ export default function StaffDashboard() {
         newFilters.dateRange = "this_week";
         break;
       case "tonight":
-        // Just scroll to calendar
-        break;
+        if (tonightEvent) {
+          navigate(createPageUrl("StaffTonightList"));
+        }
+        return;
       case "attention":
-        // No specific filter, will highlight in calendar
         break;
       default:
         setActiveWidget(null);
@@ -217,7 +210,6 @@ export default function StaffDashboard() {
 
     setFilters(newFilters);
     
-    // Scroll to calendar
     setTimeout(() => {
       calendarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 100);
@@ -239,7 +231,9 @@ export default function StaffDashboard() {
   };
 
   const handleDeleteEvent = (eventId) => {
-    deleteEventMutation.mutate(eventId);
+    if (window.confirm('Are you sure you want to delete this event?')) {
+      deleteEventMutation.mutate(eventId);
+    }
   };
 
   const staffSections = [
@@ -306,7 +300,7 @@ export default function StaffDashboard() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="text-[#727CFF]">Loading...</div>
+        <div className="text-[#727CFF] text-lg">Loading Staff Dashboard...</div>
       </div>
     );
   }
@@ -316,14 +310,13 @@ export default function StaffDashboard() {
   }
 
   return (
-    <div className="min-h-screen p-6">
+    <div className="min-h-screen p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
-        {/* Header with Quick Create */}
         <div className="mb-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex items-start justify-between gap-4"
+            className="flex flex-col sm:flex-row items-start justify-between gap-4"
           >
             <div>
               <h1 className="text-3xl font-bold text-white mb-2">D216 Staff Dashboard</h1>
@@ -339,7 +332,6 @@ export default function StaffDashboard() {
           </motion.div>
         </div>
 
-        {/* Interactive Stats Widgets */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
           <StatsWidget
             icon={CalendarCheck}
@@ -397,7 +389,6 @@ export default function StaffDashboard() {
           />
         </div>
 
-        {/* Search and Filter Bar */}
         <div className="mb-8">
           <SearchFilterBar
             onSearch={setSearchTerm}
@@ -406,7 +397,6 @@ export default function StaffDashboard() {
           />
         </div>
 
-        {/* Interactive Calendar */}
         <div className="mb-8" ref={calendarRef}>
           <InteractiveCalendar
             events={filteredEvents}
@@ -416,7 +406,6 @@ export default function StaffDashboard() {
           />
         </div>
 
-        {/* Results Summary */}
         {(searchTerm || Object.values(filters).some(f => f !== "all")) && (
           <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4 mb-8">
             <p className="text-white">
@@ -425,12 +414,11 @@ export default function StaffDashboard() {
           </Card>
         )}
 
-        {/* Staff Sections Grid */}
         <div className="mb-6">
           <h2 className="text-2xl font-bold text-white mb-4">Staff Tools</h2>
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8">
           {staffSections.map((section, index) => {
             const Icon = section.icon;
             return (
@@ -475,7 +463,6 @@ export default function StaffDashboard() {
         </div>
       </div>
 
-      {/* Event Form Modal */}
       {showEventForm && (
         <EventFormModal
           event={editingEvent}
@@ -487,7 +474,6 @@ export default function StaffDashboard() {
         />
       )}
 
-      {/* Event Details Modal */}
       {viewingEvent && (
         <EventDetailsModal
           event={viewingEvent}
