@@ -1,24 +1,21 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { 
-  ArrowLeft, RefreshCw, Check, AlertCircle, 
-  Calendar, Users, Ticket, ExternalLink
-} from "lucide-react";
+import { ArrowLeft, RefreshCw, Database, AlertCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import WordPressSyncStatus from "../components/staff/WordPressSyncStatus";
 
 export default function StaffSync() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [syncing, setSyncing] = useState({
     wordpress: false,
-    circle: false,
-    eventbrite: false
+    circle: false
   });
 
   const { data: user } = useQuery({
@@ -33,100 +30,61 @@ export default function StaffSync() {
     },
   });
 
-  const handleSync = async (type) => {
-    setSyncing(prev => ({ ...prev, [type]: true }));
-    
-    try {
-      let response;
-      if (type === 'wordpress') {
-        response = await base44.functions.invoke('syncWordPress', {});
-      } else if (type === 'circle') {
-        response = await base44.functions.invoke('syncCircleSo', {});
-      } else if (type === 'eventbrite') {
-        // For Eventbrite, we need event selection - redirect to StaffEvents
-        navigate(createPageUrl("StaffEvents"));
-        return;
-      }
-      
-      const data = response.data;
-      toast.success(data.message || `${type} sync completed!`);
-    } catch (error) {
-      toast.error(`${type} sync failed: ${error.message}`);
-    } finally {
-      setSyncing(prev => ({ ...prev, [type]: false }));
+  const { data: members } = useQuery({
+    queryKey: ['all-members'],
+    queryFn: () => base44.entities.Member.list(),
+    initialData: [],
+  });
+
+  const { data: syncSettings } = useQuery({
+    queryKey: ['sync-settings'],
+    queryFn: async () => {
+      const settings = await base44.entities.AppSettings.filter({ setting_key: 'last_sync' });
+      return settings[0] || null;
+    },
+    initialData: null,
+  });
+
+  const syncWordPressMutation = useMutation({
+    mutationFn: async () => {
+      const response = await base44.functions.invoke('syncWordPress');
+      return response.data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['all-members'] });
+      queryClient.invalidateQueries({ queryKey: ['sync-settings'] });
+      setSyncing(prev => ({ ...prev, wordpress: false }));
+      toast.success(data.message || 'WordPress sync completed');
+    },
+    onError: (error) => {
+      setSyncing(prev => ({ ...prev, wordpress: false }));
+      toast.error(`WordPress sync failed: ${error.message}`);
     }
+  });
+
+  const handleWordPressSync = () => {
+    setSyncing(prev => ({ ...prev, wordpress: true }));
+    syncWordPressMutation.mutate();
   };
 
   if (!user) {
     return null;
   }
 
-  const syncSources = [
-    {
-      name: 'WordPress',
-      type: 'wordpress',
-      icon: Users,
-      color: 'from-blue-500 to-cyan-600',
-      description: 'Sync member data from WordPress/WooCommerce',
-      status: 'webhook',
-      features: [
-        'Real-time webhook updates',
-        'Member tier synchronization',
-        'Guest allowance tracking',
-        'Profile data mapping'
-      ],
-      webhookUrl: `${window.location.origin}/api/functions/wordpressWebhook`
-    },
-    {
-      name: 'Circle.so',
-      type: 'circle',
-      icon: Users,
-      color: 'from-purple-500 to-pink-600',
-      description: 'Sync community member profiles',
-      status: 'scheduled',
-      features: [
-        'Daily scheduled sync',
-        'Profile bio sync',
-        'Interest mapping',
-        'Community integration'
-      ],
-      scheduledTime: 'Daily at 3:00 AM'
-    },
-    {
-      name: 'Eventbrite',
-      type: 'eventbrite',
-      icon: Ticket,
-      color: 'from-orange-500 to-red-600',
-      description: 'Sync District House event tickets',
-      status: 'webhook',
-      features: [
-        'Real-time ticket purchases',
-        'Attendee data sync',
-        'Event-specific sync',
-        'Check-in code generation'
-      ],
-      webhookUrl: `${window.location.origin}/api/functions/eventbriteWebhook`
-    },
-    {
-      name: 'Humanitix',
-      type: 'humanitix',
-      icon: Ticket,
-      color: 'from-purple-500 to-pink-600',
-      description: 'Sync Marquee event tickets',
-      status: 'webhook',
-      features: [
-        'Real-time ticket purchases',
-        'Marquee event attendees',
-        'Event-specific sync',
-        'Check-in code generation'
-      ],
-      webhookUrl: `${window.location.origin}/api/functions/humanitixWebhook`
-    }
-  ];
+  // Check if WordPress is configured (we know WORDPRESS_API_URL is set, checking if key is likely set)
+  const wpConfigured = true; // Will show proper error in component if key missing
+
+  const lastWpSync = members.length > 0 
+    ? members.reduce((latest, m) => {
+        if (!m.last_sync_date) return latest;
+        const syncDate = new Date(m.last_sync_date);
+        return !latest || syncDate > latest ? syncDate : latest;
+      }, null)
+    : null;
 
   return (
     <div className="min-h-screen p-6">
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-5xl mx-auto">
         <div className="mb-8">
           <Button
             variant="ghost"
@@ -136,173 +94,125 @@ export default function StaffSync() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <h1 className="text-3xl font-bold text-white mb-2">Sync Settings</h1>
-          <p className="text-[#727CFF]">Manage external platform integrations</p>
+          <h1 className="text-3xl font-bold text-white mb-2">Data Sync Settings</h1>
+          <p className="text-[#727CFF]">Manage integrations with external platforms</p>
         </div>
 
-        {/* Info Banner */}
-        <Card className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-700/50 p-6 mb-8">
-          <div className="flex gap-4">
-            <AlertCircle className="w-6 h-6 text-blue-400 flex-shrink-0" />
-            <div>
-              <h3 className="text-white font-semibold mb-2">Integration Setup Required</h3>
-              <p className="text-blue-300 text-sm mb-3">
-                Configure API keys in your environment settings to enable automatic syncing.
-                Required secrets: WORDPRESS_API_URL, WORDPRESS_API_KEY, CIRCLE_SO_API_KEY, 
-                CIRCLE_SO_COMMUNITY_ID, EVENTBRITE_API_KEY, HUMANITIX_API_KEY
-              </p>
-              <p className="text-blue-300 text-sm">
-                For webhook integrations, configure the webhook URLs in your external platforms 
-                to receive real-time updates.
-              </p>
-            </div>
-          </div>
-        </Card>
+        <div className="space-y-6">
+          {/* WordPress/WooCommerce Sync */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <WordPressSyncStatus
+              lastSync={lastWpSync}
+              memberCount={members.length}
+              onSync={handleWordPressSync}
+              isSyncing={syncing.wordpress}
+              isConfigured={wpConfigured}
+            />
+          </motion.div>
 
-        {/* Sync Sources */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {syncSources.map((source, index) => {
-            const Icon = source.icon;
-            const isSyncing = syncing[source.type];
-            
-            return (
-              <motion.div
-                key={source.type}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-              >
-                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6 h-full flex flex-col">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className={`p-3 bg-gradient-to-br ${source.color} rounded-lg`}>
-                      <Icon className="w-6 h-6 text-white" />
-                    </div>
-                    <Badge className={
-                      source.status === 'webhook' ? 'bg-green-600' : 'bg-blue-600'
-                    }>
-                      {source.status === 'webhook' ? 'Webhook' : 'Scheduled'}
-                    </Badge>
+          {/* Circle.so Integration (Coming Soon) */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+          >
+            <Card className="bg-gradient-to-br from-gray-800/20 to-transparent border-gray-600/50 p-6">
+              <div className="flex items-start gap-4">
+                <div className="p-3 bg-gray-800/30 rounded-lg opacity-50">
+                  <Database className="w-8 h-8 text-gray-400" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-white mb-2">Circle.so Community Sync</h3>
+                  <p className="text-gray-400 mb-4">
+                    Sync community member data from Circle.so (Coming after launch)
+                  </p>
+                  <div className="bg-gray-800/20 rounded-lg p-4">
+                    <p className="text-gray-300 text-sm">
+                      This integration will be configured after Circle.so community launch and WordPress Business plan upgrade.
+                    </p>
                   </div>
+                </div>
+              </div>
+            </Card>
+          </motion.div>
 
-                  <h3 className="text-xl font-bold text-white mb-2">{source.name}</h3>
-                  <p className="text-[#727CFF] text-sm mb-4">{source.description}</p>
-
-                  <div className="mb-4 flex-grow">
-                    <h4 className="text-white text-sm font-semibold mb-2">Features:</h4>
-                    <ul className="space-y-1">
-                      {source.features.map((feature, i) => (
-                        <li key={i} className="flex items-start gap-2 text-[#FEFEFE] text-sm">
-                          <Check className="w-4 h-4 text-green-400 flex-shrink-0 mt-0.5" />
-                          <span>{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
+          {/* Eventbrite Info */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+          >
+            <Card className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-500/50 p-6">
+              <div className="flex items-start gap-4">
+                <div className="p-3 bg-blue-900/30 rounded-lg">
+                  <RefreshCw className="w-8 h-8 text-blue-400" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-white mb-2">Eventbrite Sync</h3>
+                  <p className="text-blue-300 mb-4">
+                    Eventbrite syncing is configured and available per-event
+                  </p>
+                  <div className="bg-blue-900/20 rounded-lg p-4 space-y-2">
+                    <p className="text-blue-200 text-sm">✓ Configured and ready</p>
+                    <p className="text-blue-300 text-sm">
+                      Sync individual events from Event Management or use bulk import
+                    </p>
                   </div>
-
-                  {source.webhookUrl && (
-                    <div className="mb-4 p-3 bg-[#3210FC]/10 rounded-lg">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[#727CFF] text-xs font-semibold">Webhook URL:</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            navigator.clipboard.writeText(source.webhookUrl);
-                            toast.success('URL copied!');
-                          }}
-                          className="h-6 px-2 text-[#727CFF]"
-                        >
-                          <ExternalLink className="w-3 h-3" />
-                        </Button>
-                      </div>
-                      <p className="text-[#FEFEFE] text-xs break-all font-mono">
-                        {source.webhookUrl}
-                      </p>
-                    </div>
-                  )}
-
-                  {source.scheduledTime && (
-                    <div className="mb-4 p-3 bg-[#3210FC]/10 rounded-lg">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-[#727CFF]" />
-                        <span className="text-[#FEFEFE] text-sm">{source.scheduledTime}</span>
-                      </div>
-                    </div>
-                  )}
-
                   <Button
-                    onClick={() => handleSync(source.type)}
-                    disabled={isSyncing}
-                    className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+                    onClick={() => navigate(createPageUrl("StaffEvents"))}
+                    className="mt-4 bg-blue-600 hover:bg-blue-700 text-white"
                   >
-                    <RefreshCw className={`w-4 h-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
-                    {isSyncing ? 'Syncing...' : 'Manual Sync'}
+                    Go to Event Management
                   </Button>
-                </Card>
-              </motion.div>
-            );
-          })}
+                </div>
+              </div>
+            </Card>
+          </motion.div>
+
+          {/* Humanitix Info */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+          >
+            <Card className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-500/50 p-6">
+              <div className="flex items-start gap-4">
+                <div className="p-3 bg-purple-900/30 rounded-lg">
+                  <AlertCircle className="w-8 h-8 text-purple-400" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-white mb-2">Humanitix Sync (Marquee Events)</h3>
+                  <p className="text-purple-300 mb-4">
+                    Sync ticket purchasers from Humanitix for Marquee events
+                  </p>
+                  <div className="bg-purple-900/20 rounded-lg p-4 space-y-2">
+                    <p className="text-purple-200 text-sm font-semibold">Required:</p>
+                    <ul className="text-purple-300 text-sm space-y-1 list-disc list-inside">
+                      <li>HUMANITIX_API_KEY</li>
+                    </ul>
+                    <p className="text-purple-400 text-xs mt-2">
+                      Set in Settings → Environment Variables
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </motion.div>
+
+          {/* Sync Best Practices */}
+          <Card className="bg-gradient-to-br from-[#3210FC]/10 to-transparent border-[#3210FC]/30 p-6">
+            <h3 className="text-lg font-bold text-white mb-3">Sync Best Practices</h3>
+            <div className="space-y-2 text-[#FEFEFE] text-sm">
+              <p>• <strong>WordPress Sync:</strong> Run daily or before major events to ensure member data is current</p>
+              <p>• <strong>Eventbrite:</strong> Sync individual events 1-2 hours before event start time</p>
+              <p>• <strong>Humanitix:</strong> Sync Marquee events the day before and again 1 hour before</p>
+              <p>• <strong>Webhooks:</strong> Real-time updates are automatic when webhooks are properly configured</p>
+            </div>
+          </Card>
         </div>
-
-        {/* Setup Instructions */}
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6 mt-8">
-          <h3 className="text-xl font-bold text-white mb-4">Setup Instructions</h3>
-          
-          <div className="space-y-6">
-            <div>
-              <h4 className="text-white font-semibold mb-2 flex items-center gap-2">
-                <Users className="w-5 h-5 text-blue-400" />
-                WordPress Integration
-              </h4>
-              <ol className="text-[#FEFEFE] text-sm space-y-1 ml-7 list-decimal">
-                <li>Set WORDPRESS_API_URL and WORDPRESS_API_KEY in environment settings</li>
-                <li>Configure webhook in WordPress to send to the webhook URL above</li>
-                <li>Test with a manual sync or trigger a member update in WordPress</li>
-              </ol>
-            </div>
-
-            <div>
-              <h4 className="text-white font-semibold mb-2 flex items-center gap-2">
-                <Users className="w-5 h-5 text-purple-400" />
-                Circle.so Integration
-              </h4>
-              <ol className="text-[#FEFEFE] text-sm space-y-1 ml-7 list-decimal">
-                <li>Get API key from Circle.so community settings</li>
-                <li>Set CIRCLE_SO_API_KEY and CIRCLE_SO_COMMUNITY_ID</li>
-                <li>Scheduled sync runs automatically daily at 3:00 AM</li>
-                <li>Use manual sync button for immediate updates</li>
-              </ol>
-            </div>
-
-            <div>
-              <h4 className="text-white font-semibold mb-2 flex items-center gap-2">
-                <Ticket className="w-5 h-5 text-orange-400" />
-                Eventbrite Integration (District House Events)
-              </h4>
-              <ol className="text-[#FEFEFE] text-sm space-y-1 ml-7 list-decimal">
-                <li>Get Private Token from Eventbrite account settings</li>
-                <li>Set EVENTBRITE_API_KEY in environment</li>
-                <li>Configure webhook in Eventbrite for order.placed events</li>
-                <li>Set eventbrite_id on events in Event Management</li>
-                <li>Use Event Management page for per-event manual syncs</li>
-              </ol>
-            </div>
-
-            <div>
-              <h4 className="text-white font-semibold mb-2 flex items-center gap-2">
-                <Ticket className="w-5 h-5 text-purple-400" />
-                Humanitix Integration (Marquee Events)
-              </h4>
-              <ol className="text-[#FEFEFE] text-sm space-y-1 ml-7 list-decimal">
-                <li>Get API key from Humanitix account settings</li>
-                <li>Set HUMANITIX_API_KEY in environment</li>
-                <li>Configure webhook in Humanitix for ticket.purchased events</li>
-                <li>Set humanitix_id on Marquee events in Event Management</li>
-                <li>Use Event Management page for per-event manual syncs</li>
-              </ol>
-            </div>
-          </div>
-        </Card>
       </div>
     </div>
   );

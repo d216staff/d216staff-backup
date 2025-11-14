@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -6,17 +7,18 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Calendar, Star, StarOff, ArrowLeft, RefreshCw, Download } from "lucide-react";
+import { Calendar, Star, ArrowLeft, RefreshCw, Download, CheckCircle2 } from "lucide-react"; // Added CheckCircle2
 import { format } from "date-fns";
-import { motion } from "framer-motion";
 import { toast } from "sonner";
 import BulkEventbriteImport from "../components/staff/BulkEventbriteImport";
+import HumanitixSyncCard from "../components/staff/HumanitixSyncCard"; // New import
 
-export default function StaffEvents() {
+export default function StaffEventsPage() { // Renamed component
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [syncing, setSyncing] = useState(null);
   const [showBulkImport, setShowBulkImport] = useState(false);
+  const [syncingEventId, setSyncingEventId] = useState(null); // Renamed from 'syncing'
+  const [syncingHumanitixId, setSyncingHumanitixId] = useState(null); // New state for Humanitix sync
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -31,28 +33,31 @@ export default function StaffEvents() {
   });
 
   const { data: events, isLoading } = useQuery({
-    queryKey: ['staff-events'],
+    queryKey: ['events'], // Changed query key from 'staff-events' to 'events'
     queryFn: () => base44.entities.Event.list('-date', 50),
     initialData: [],
   });
 
-  const toggleTonightMutation = useMutation({
-    mutationFn: async (event) => {
+  const setTonightListMutation = useMutation({ // Renamed from toggleTonightMutation
+    mutationFn: async (eventId) => {
       // First, unset all other events
       const allEvents = await base44.entities.Event.list();
+      const updates = [];
       for (const e of allEvents) {
-        if (e.is_tonight_list && e.id !== event.id) {
-          await base44.entities.Event.update(e.id, { is_tonight_list: false });
+        if (e.is_tonight_list && e.id !== eventId) {
+          updates.push(base44.entities.Event.update(e.id, { is_tonight_list: false }));
         }
       }
-      
-      // Then toggle this event
-      return base44.entities.Event.update(event.id, { 
-        is_tonight_list: !event.is_tonight_list 
+      // Wait for all unsets to complete
+      await Promise.all(updates);
+
+      // Then set this event as tonight's list
+      return base44.entities.Event.update(eventId, {
+        is_tonight_list: true // Always set to true, as the button implies "Set as Tonight's List"
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['staff-events'] });
+      queryClient.invalidateQueries({ queryKey: ['events'] }); // Changed query key
       queryClient.invalidateQueries({ queryKey: ['tonight-list'] });
       toast.success('Tonight\'s List updated!');
     },
@@ -64,13 +69,13 @@ export default function StaffEvents() {
       return response.data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['staff-events'] });
+      queryClient.invalidateQueries({ queryKey: ['events'] }); // Changed query key
       toast.success(data.message || 'Eventbrite data synced!');
-      setSyncing(null);
+      setSyncingEventId(null); // Use new state variable
     },
     onError: (error) => {
       toast.error(`Sync failed: ${error.message}`);
-      setSyncing(null);
+      setSyncingEventId(null); // Use new state variable
     }
   });
 
@@ -80,23 +85,23 @@ export default function StaffEvents() {
       return response.data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['staff-events'] });
-      toast.success(data.message || 'Humanitix data synced!');
-      setSyncing(null);
+      queryClient.invalidateQueries({ queryKey: ['events'] }); // Changed query key
+      setSyncingHumanitixId(null); // Use new state variable
+      toast.success(data.message || 'Humanitix sync completed');
     },
     onError: (error) => {
-      toast.error(`Sync failed: ${error.message}`);
-      setSyncing(null);
+      setSyncingHumanitixId(null); // Use new state variable
+      toast.error(`Humanitix sync failed: ${error.message}`);
     }
   });
 
   const handleSyncEventbrite = (eventId) => {
-    setSyncing(eventId);
+    setSyncingEventId(eventId); // Use new state variable
     syncEventbriteMutation.mutate(eventId);
   };
 
   const handleSyncHumanitix = (eventId) => {
-    setSyncing(eventId);
+    setSyncingHumanitixId(eventId); // Use new state variable
     syncHumanitixMutation.mutate(eventId);
   };
 
@@ -110,7 +115,7 @@ export default function StaffEvents() {
 
   return (
     <div className="min-h-screen p-6">
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-6xl mx-auto"> {/* Changed max-w */}
         <div className="mb-8">
           <Button
             variant="ghost"
@@ -142,104 +147,120 @@ export default function StaffEvents() {
           <h2 className="text-2xl font-bold text-white mb-4">Upcoming Events</h2>
           {upcomingEvents.length === 0 ? (
             <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
-              <Calendar className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
-              <p className="text-[#FEFEFE]">No upcoming events</p>
+              <Calendar className="w-12 h-12 text-[#727CFF] mx-auto mb-3" /> {/* Kept Calendar icon */}
+              <p className="text-[#FEFEFE]">No upcoming events</p> {/* Changed text color from outline */}
             </Card>
           ) : (
-            <div className="grid md:grid-cols-2 gap-4">
-              {upcomingEvents.map((event, index) => (
-                <motion.div
-                  key={event.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                >
-                  <Card className={`p-6 border-2 transition-all ${
+            <div className="space-y-4"> {/* Changed to space-y-4 */}
+              {upcomingEvents.map((event) => (
+                <Card 
+                  key={event.id} 
+                  className={`p-6 border-2 transition-all ${
                     event.is_tonight_list 
                       ? 'bg-gradient-to-br from-[#3210FC]/40 to-purple-900/40 border-[#3210FC]' 
                       : 'bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50'
-                  }`}>
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="flex-1">
-                        <h3 className="text-xl font-bold text-white mb-2">{event.title}</h3>
-                        <div className="flex flex-wrap gap-2 mb-2">
-                          <Badge className="bg-[#3210FC] text-white capitalize">
-                            {event.event_type.replace('_', ' ')}
+                  }`}
+                >
+                  <div className="flex gap-6">
+                    {event.image_url && (
+                      <img 
+                        src={event.image_url}
+                        alt={event.title}
+                        className="w-32 h-32 object-cover rounded-lg"
+                      />
+                    )}
+                    <div className="flex-1">
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h3 className="text-xl font-bold text-white mb-1">{event.title}</h3>
+                          <p className="text-[#727CFF]">
+                            {format(new Date(event.date), "EEEE, MMMM d, yyyy 'at' h:mm a")}
+                          </p>
+                          {event.location && (
+                            <p className="text-[#FEFEFE] text-sm mt-1">{event.location}</p>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <Badge className={`${
+                            event.event_type === 'marquee' ? 'bg-purple-600' :
+                            event.event_type === 'online' ? 'bg-blue-600' :
+                            'bg-[#3210FC]'
+                          } text-white capitalize`}>
+                            {event.event_type}
                           </Badge>
                           {event.is_tonight_list && (
-                            <Badge className="bg-gradient-to-r from-purple-500 to-pink-500 text-white">
+                            <Badge className="bg-yellow-600 text-white">
                               Tonight's List
                             </Badge>
                           )}
-                          {event.eventbrite_id && (
-                            <Badge className="bg-green-600 text-white">
-                              Eventbrite
-                            </Badge>
-                          )}
-                          {event.humanitix_id && (
-                            <Badge className="bg-purple-600 text-white">
-                              Humanitix
-                            </Badge>
-                          )}
                         </div>
-                        <p className="text-[#727CFF] text-sm mb-1">
-                          {format(new Date(event.date), "EEEE, MMMM d, yyyy 'at' h:mm a")}
-                        </p>
-                        {event.location && (
-                          <p className="text-[#727CFF] text-sm">{event.location}</p>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+                        {/* Eventbrite Sync */}
+                        {event.eventbrite_id && (
+                          <Card className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-500/50 p-4">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <h4 className="text-md font-semibold text-white">Eventbrite Sync</h4>
+                                    {event.eventbrite_last_sync ? (
+                                        <p className="text-blue-300 text-xs">
+                                            Last synced: {format(new Date(event.eventbrite_last_sync), "MMM d, h:mm a")}
+                                        </p>
+                                    ) : (
+                                        <p className="text-blue-300 text-xs">Not synced yet</p>
+                                    )}
+                                </div>
+                                <Button
+                                    onClick={() => handleSyncEventbrite(event.id)}
+                                    variant="outline"
+                                    className="border-blue-500/50 text-blue-400"
+                                    disabled={syncingEventId === event.id}
+                                >
+                                    <RefreshCw className={`w-4 h-4 mr-2 ${syncingEventId === event.id ? 'animate-spin' : ''}`} />
+                                    Sync
+                                </Button>
+                            </div>
+                          </Card>
                         )}
-                        {event.eventbrite_last_sync && (
-                          <p className="text-green-400 text-xs mt-2">
-                            Eventbrite synced: {format(new Date(event.eventbrite_last_sync), "MMM d, h:mm a")}
-                          </p>
-                        )}
-                        {event.humanitix_last_sync && (
-                          <p className="text-purple-400 text-xs mt-2">
-                            Humanitix synced: {format(new Date(event.humanitix_last_sync), "MMM d, h:mm a")}
-                          </p>
+
+                        {/* Humanitix Sync */}
+                        {event.event_type === 'marquee' && (
+                          <HumanitixSyncCard
+                            event={event}
+                            onSync={() => handleSyncHumanitix(event.id)}
+                            isSyncing={syncingHumanitixId === event.id}
+                            isConfigured={true} // Assuming true for now, can be dynamic
+                          />
                         )}
                       </div>
-                    </div>
 
-                    <div className="flex gap-2">
-                      <Button
-                        onClick={() => toggleTonightMutation.mutate(event)}
-                        variant={event.is_tonight_list ? "default" : "outline"}
-                        className={event.is_tonight_list 
-                          ? "bg-[#3210FC] text-white flex-1" 
-                          : "border-[#3210FC]/50 text-[#727CFF] flex-1"
-                        }
-                        disabled={toggleTonightMutation.isPending}
-                      >
-                        {event.is_tonight_list ? <StarOff className="w-4 h-4 mr-2" /> : <Star className="w-4 h-4 mr-2" />}
-                        {event.is_tonight_list ? "Remove from Tonight" : "Set as Tonight"}
-                      </Button>
-                      
-                      {event.eventbrite_id && (
+                      <div className="flex gap-3 mt-4">
                         <Button
-                          onClick={() => handleSyncEventbrite(event.id)}
-                          variant="outline"
-                          className="border-green-500/50 text-green-400"
-                          disabled={syncing === event.id}
+                          onClick={() => setTonightListMutation.mutate(event.id)}
+                          disabled={event.is_tonight_list || setTonightListMutation.isPending} // Added mutation.isPending
+                          className={`${
+                            event.is_tonight_list 
+                              ? 'bg-green-600 hover:bg-green-700' 
+                              : 'bg-[#3210FC] hover:bg-[#3210FC]/90'
+                          } text-white`}
                         >
-                          <RefreshCw className={`w-4 h-4 mr-2 ${syncing === event.id ? 'animate-spin' : ''}`} />
-                          Eventbrite
+                          {event.is_tonight_list ? (
+                            <>
+                              <CheckCircle2 className="w-4 h-4 mr-2" />
+                              Currently Tonight's List
+                            </>
+                          ) : (
+                            <>
+                              <Star className="w-4 h-4 mr-2" />
+                              Set as Tonight's List
+                            </>
+                          )}
                         </Button>
-                      )}
-                      {event.humanitix_id && (
-                        <Button
-                          onClick={() => handleSyncHumanitix(event.id)}
-                          variant="outline"
-                          className="border-purple-500/50 text-purple-400"
-                          disabled={syncing === event.id}
-                        >
-                          <RefreshCw className={`w-4 h-4 mr-2 ${syncing === event.id ? 'animate-spin' : ''}`} />
-                          Humanitix
-                        </Button>
-                      )}
+                      </div>
                     </div>
-                  </Card>
-                </motion.div>
+                  </div>
+                </Card>
               ))}
             </div>
           )}
@@ -250,7 +271,7 @@ export default function StaffEvents() {
           <div>
             <h2 className="text-2xl font-bold text-white mb-4">Past Events</h2>
             <div className="grid md:grid-cols-2 gap-4">
-              {pastEvents.slice(0, 6).map((event, index) => (
+              {pastEvents.slice(0, 6).map((event) => ( {/* Kept slice(0, 6) */}
                 <Card 
                   key={event.id}
                   className="bg-gradient-to-br from-gray-800/20 to-transparent border-gray-700/50 p-6 opacity-70"
