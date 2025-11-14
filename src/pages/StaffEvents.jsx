@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,18 +6,18 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Calendar, Star, ArrowLeft, RefreshCw, Download, CheckCircle2 } from "lucide-react"; // Added CheckCircle2
+import { Calendar, Star, ArrowLeft, RefreshCw, Download, CheckCircle2 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import BulkEventbriteImport from "../components/staff/BulkEventbriteImport";
-import HumanitixSyncCard from "../components/staff/HumanitixSyncCard"; // New import
+import HumanitixSyncCard from "../components/staff/HumanitixSyncCard";
 
-export default function StaffEventsPage() { // Renamed component
+export default function StaffEventsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [showBulkImport, setShowBulkImport] = useState(false);
-  const [syncingEventId, setSyncingEventId] = useState(null); // Renamed from 'syncing'
-  const [syncingHumanitixId, setSyncingHumanitixId] = useState(null); // New state for Humanitix sync
+  const [syncingEventId, setSyncingEventId] = useState(null);
+  const [syncingHumanitixId, setSyncingHumanitixId] = useState(null);
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -33,14 +32,13 @@ export default function StaffEventsPage() { // Renamed component
   });
 
   const { data: events, isLoading } = useQuery({
-    queryKey: ['events'], // Changed query key from 'staff-events' to 'events'
+    queryKey: ['events'],
     queryFn: () => base44.entities.Event.list('-date', 50),
     initialData: [],
   });
 
-  const setTonightListMutation = useMutation({ // Renamed from toggleTonightMutation
+  const setTonightListMutation = useMutation({
     mutationFn: async (eventId) => {
-      // First, unset all other events
       const allEvents = await base44.entities.Event.list();
       const updates = [];
       for (const e of allEvents) {
@@ -48,16 +46,13 @@ export default function StaffEventsPage() { // Renamed component
           updates.push(base44.entities.Event.update(e.id, { is_tonight_list: false }));
         }
       }
-      // Wait for all unsets to complete
       await Promise.all(updates);
-
-      // Then set this event as tonight's list
       return base44.entities.Event.update(eventId, {
-        is_tonight_list: true // Always set to true, as the button implies "Set as Tonight's List"
+        is_tonight_list: true
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['events'] }); // Changed query key
+      queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['tonight-list'] });
       toast.success('Tonight\'s List updated!');
     },
@@ -69,13 +64,13 @@ export default function StaffEventsPage() { // Renamed component
       return response.data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['events'] }); // Changed query key
+      queryClient.invalidateQueries({ queryKey: ['events'] });
       toast.success(data.message || 'Eventbrite data synced!');
-      setSyncingEventId(null); // Use new state variable
+      setSyncingEventId(null);
     },
     onError: (error) => {
       toast.error(`Sync failed: ${error.message}`);
-      setSyncingEventId(null); // Use new state variable
+      setSyncingEventId(null);
     }
   });
 
@@ -85,23 +80,23 @@ export default function StaffEventsPage() { // Renamed component
       return response.data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['events'] }); // Changed query key
-      setSyncingHumanitixId(null); // Use new state variable
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      setSyncingHumanitixId(null);
       toast.success(data.message || 'Humanitix sync completed');
     },
     onError: (error) => {
-      setSyncingHumanitixId(null); // Use new state variable
+      setSyncingHumanitixId(null);
       toast.error(`Humanitix sync failed: ${error.message}`);
     }
   });
 
   const handleSyncEventbrite = (eventId) => {
-    setSyncingEventId(eventId); // Use new state variable
+    setSyncingEventId(eventId);
     syncEventbriteMutation.mutate(eventId);
   };
 
   const handleSyncHumanitix = (eventId) => {
-    setSyncingHumanitixId(eventId); // Use new state variable
+    setSyncingHumanitixId(eventId);
     syncHumanitixMutation.mutate(eventId);
   };
 
@@ -115,7 +110,7 @@ export default function StaffEventsPage() { // Renamed component
 
   return (
     <div className="min-h-screen p-6">
-      <div className="max-w-6xl mx-auto"> {/* Changed max-w */}
+      <div className="max-w-6xl mx-auto">
         <div className="mb-8">
           <Button
             variant="ghost"
@@ -147,11 +142,11 @@ export default function StaffEventsPage() { // Renamed component
           <h2 className="text-2xl font-bold text-white mb-4">Upcoming Events</h2>
           {upcomingEvents.length === 0 ? (
             <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
-              <Calendar className="w-12 h-12 text-[#727CFF] mx-auto mb-3" /> {/* Kept Calendar icon */}
-              <p className="text-[#FEFEFE]">No upcoming events</p> {/* Changed text color from outline */}
+              <Calendar className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
+              <p className="text-[#FEFEFE]">No upcoming events</p>
             </Card>
           ) : (
-            <div className="space-y-4"> {/* Changed to space-y-4 */}
+            <div className="space-y-4">
               {upcomingEvents.map((event) => (
                 <Card 
                   key={event.id} 
@@ -230,7 +225,7 @@ export default function StaffEventsPage() { // Renamed component
                             event={event}
                             onSync={() => handleSyncHumanitix(event.id)}
                             isSyncing={syncingHumanitixId === event.id}
-                            isConfigured={true} // Assuming true for now, can be dynamic
+                            isConfigured={true}
                           />
                         )}
                       </div>
@@ -238,7 +233,7 @@ export default function StaffEventsPage() { // Renamed component
                       <div className="flex gap-3 mt-4">
                         <Button
                           onClick={() => setTonightListMutation.mutate(event.id)}
-                          disabled={event.is_tonight_list || setTonightListMutation.isPending} // Added mutation.isPending
+                          disabled={event.is_tonight_list || setTonightListMutation.isPending}
                           className={`${
                             event.is_tonight_list 
                               ? 'bg-green-600 hover:bg-green-700' 
@@ -271,7 +266,7 @@ export default function StaffEventsPage() { // Renamed component
           <div>
             <h2 className="text-2xl font-bold text-white mb-4">Past Events</h2>
             <div className="grid md:grid-cols-2 gap-4">
-              {pastEvents.slice(0, 6).map((event) => ( {/* Kept slice(0, 6) */}
+              {pastEvents.slice(0, 6).map((event) => (
                 <Card 
                   key={event.id}
                   className="bg-gradient-to-br from-gray-800/20 to-transparent border-gray-700/50 p-6 opacity-70"
