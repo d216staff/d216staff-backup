@@ -5,15 +5,13 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import {
   ArrowLeft, Search, CheckCircle, Users, Gift,
-  Star, UserCheck, AlertCircle, QrCode, Hash,
-  CheckCircle2, Ticket
+  UserCheck, AlertCircle, QrCode, Hash,
+  CheckCircle2, Ticket, Package
 } from "lucide-react";
-import { motion } from "framer-motion";
 import { toast } from "sonner";
 
 export default function StaffCheckIn() {
@@ -62,6 +60,12 @@ export default function StaffCheckIn() {
     enabled: !!tonightEvent,
   });
 
+  const { data: vendorCheckIns = [] } = useQuery({
+    queryKey: ['vendor-checkins', tonightEvent?.id],
+    queryFn: () => base44.entities.VendorCheckIn.filter({ event_id: tonightEvent.id }),
+    enabled: !!tonightEvent && tonightEvent.event_type === 'marquee',
+  });
+
   const { data: allMembers = [] } = useQuery({
     queryKey: ['all-members-for-checkin'],
     queryFn: () => base44.entities.Member.list(),
@@ -96,6 +100,17 @@ export default function StaffCheckIn() {
       queryClient.invalidateQueries({ queryKey: ['comps'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
       toast.success('Comp checked in successfully');
+    },
+  });
+
+  const checkInVendorMutation = useMutation({
+    mutationFn: ({ id }) => base44.entities.VendorCheckIn.update(id, {
+      status: 'checked_in',
+      check_in_time: new Date().toISOString()
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
+      toast.success('Vendor checked in successfully');
     },
   });
 
@@ -233,6 +248,7 @@ export default function StaffCheckIn() {
   const filteredComps = filterBySearch(comps, 'name');
   const filteredMembers = filterBySearch(memberRsvps, 'user_name', 'user_email');
   const filteredEventbriteRSVPs = filterBySearch(eventbriteRsvps, 'user_name', 'user_email');
+  const filteredVendors = filterBySearch(vendorCheckIns, 'vendor_name', 'contact_person');
 
   return (
     <div className="min-h-screen pt-20 p-4 md:p-6">
@@ -294,10 +310,10 @@ export default function StaffCheckIn() {
                         </div>
                         <Button
                           onClick={() => checkInVolunteerMutation.mutate({ id: volunteer.id, volunteer })}
-                          disabled={volunteer.status === 'checked_in'}
-                          className={volunteer.status === 'checked_in' ? 'bg-green-600' : 'bg-purple-600 hover:bg-purple-700'}
+                          disabled={volunteer.status === 'checked_in' || volunteer.status === 'clocked_in'}
+                          className={volunteer.status === 'checked_in' || volunteer.status === 'clocked_in' ? 'bg-green-600' : 'bg-purple-600 hover:bg-purple-700'}
                         >
-                          {volunteer.status === 'checked_in' ? (
+                          {volunteer.status === 'checked_in' || volunteer.status === 'clocked_in' ? (
                             <>
                               <CheckCircle2 className="w-4 h-4 mr-2" />
                               Checked In
@@ -453,7 +469,43 @@ export default function StaffCheckIn() {
               </div>
             )}
 
-            {searchQuery && !filteredVolunteers.length && !filteredComps.length && !filteredMembers.length && !filteredEventbriteRSVPs.length && (
+            {tonightEvent.event_type === 'marquee' && filteredVendors.length > 0 && (
+              <div>
+                <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
+                  <Package className="w-5 h-5 text-cyan-400" />
+                  Vendors ({filteredVendors.length})
+                </h3>
+                <div className="space-y-2">
+                  {filteredVendors.map(vendor => (
+                    <Card key={vendor.id} className="bg-gradient-to-br from-cyan-900/20 to-transparent border-cyan-500/50 p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-semibold text-white">{vendor.vendor_name}</p>
+                          <p className="text-sm text-cyan-300">{vendor.contact_person}</p>
+                          {vendor.setup_location && <p className="text-xs text-cyan-400">{vendor.setup_location}</p>}
+                        </div>
+                        <Button
+                          onClick={() => checkInVendorMutation.mutate({ id: vendor.id })}
+                          disabled={vendor.status === 'checked_in' || vendor.status === 'setup_complete'}
+                          className={vendor.status === 'checked_in' || vendor.status === 'setup_complete' ? 'bg-green-600' : 'bg-cyan-600 hover:bg-cyan-700'}
+                        >
+                          {vendor.status === 'checked_in' || vendor.status === 'setup_complete' ? (
+                            <>
+                              <CheckCircle2 className="w-4 h-4 mr-2" />
+                              Checked In
+                            </>
+                          ) : (
+                            'Check In'
+                          )}
+                        </Button>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {searchQuery && !filteredVolunteers.length && !filteredComps.length && !filteredMembers.length && !filteredEventbriteRSVPs.length && !filteredVendors.length && (
               <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
                 <AlertCircle className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
                 <p className="text-[#FEFEFE]">No results found</p>
