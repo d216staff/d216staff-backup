@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ import { ArrowLeft, Plus, Edit, Trash2, Users, Clock, Calendar, CheckCircle2, XC
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import BulkMessageDialog from "../components/volunteer/BulkMessageDialog";
 
 export default function StaffVolunteerManagement() {
   const navigate = useNavigate();
@@ -41,6 +43,8 @@ export default function StaffVolunteerManagement() {
   const [assignmentForm, setAssignmentForm] = useState({
     event_id: "", shift_id: "", volunteer_email: "", volunteer_name: "", status: "pending", notes: ""
   });
+
+  const [showBulkMessage, setShowBulkMessage] = useState(false);
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -229,6 +233,37 @@ export default function StaffVolunteerManagement() {
     },
   });
 
+  const sendBulkRemindersMutation = useMutation({
+    mutationFn: async () => {
+      const confirmedAssignments = assignments.filter(a => a.status === 'confirmed' && !a.reminder_sent);
+      let sent = 0;
+
+      for (const assignment of confirmedAssignments) {
+        try {
+          await sendReminderMutation.mutateAsync(assignment);
+          sent++;
+        } catch (error) {
+          console.error('Failed to send reminder to', assignment.volunteer_email, error);
+          toast.error(`Failed to send reminder to ${assignment.volunteer_name}`);
+        }
+      }
+
+      return sent;
+    },
+    onSuccess: (count) => {
+      queryClient.invalidateQueries({ queryKey: ['volunteer-assignments'] });
+      if (count > 0) {
+        toast.success(`Sent ${count} reminder(s) successfully`);
+      } else {
+        toast.info("No confirmed assignments found needing reminders.");
+      }
+    },
+    onError: (error) => {
+      console.error("Bulk reminder sending failed:", error);
+      toast.error("Failed to send bulk reminders.");
+    }
+  });
+
   const resetRoleForm = () => {
     setRoleForm({ name: "", description: "", category: "during_event", required_skills: "", positions_needed: 1, is_active: true });
   };
@@ -311,6 +346,10 @@ export default function StaffVolunteerManagement() {
 
   if (!user) return null;
 
+  const confirmedNeedingReminders = assignments.filter(a => 
+    a.status === 'confirmed' && !a.reminder_sent
+  ).length;
+
   return (
     <div className="min-h-screen pt-20 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
@@ -328,6 +367,27 @@ export default function StaffVolunteerManagement() {
             <div>
               <h1 className="text-3xl font-bold text-white mb-2">Volunteer Management</h1>
               <p className="text-[#727CFF]">Manage volunteer roles, shifts, and assignments</p>
+            </div>
+            
+            <div className="flex gap-2">
+              <Button
+                onClick={() => setShowBulkMessage(true)}
+                className="bg-gradient-to-r from-blue-600 to-cyan-600 text-white"
+              >
+                <Send className="w-4 h-4 mr-2" />
+                Bulk Message
+              </Button>
+              
+              {confirmedNeedingReminders > 0 && (
+                <Button
+                  onClick={() => sendBulkRemindersMutation.mutate()}
+                  disabled={sendBulkRemindersMutation.isPending}
+                  className="bg-gradient-to-r from-orange-600 to-red-600 text-white"
+                >
+                  <AlertCircle className="w-4 h-4 mr-2" />
+                  Send {confirmedNeedingReminders} Reminder(s)
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -782,6 +842,14 @@ export default function StaffVolunteerManagement() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <BulkMessageDialog
+        isOpen={showBulkMessage}
+        onClose={() => setShowBulkMessage(false)}
+        events={events}
+        roles={roles}
+        assignments={assignments}
+      />
     </div>
   );
 }
