@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +12,7 @@ import {
   ArrowLeft, Search, CheckCircle, Users, Gift,
   Star, UserCheck, AlertCircle, QrCode, Hash,
   CheckCircle2, Ticket
-} from "lucide-react"; // Added CheckCircle2, Ticket
+} from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 
@@ -22,7 +21,7 @@ export default function StaffCheckIn() {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [pinInput, setPinInput] = useState("");
-  const [checkInMethod, setCheckInMethod] = useState("search"); // search, pin, qr
+  const [checkInMethod, setCheckInMethod] = useState("search");
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -45,35 +44,35 @@ export default function StaffCheckIn() {
     initialData: null,
   });
 
-  const { data: volunteers = [] } = useQuery({ // Changed initialData to []
-    queryKey: ['volunteers', tonightEvent?.id], // Updated queryKey
+  const { data: volunteers = [] } = useQuery({
+    queryKey: ['volunteers', tonightEvent?.id],
     queryFn: () => base44.entities.Volunteer.filter({ event_id: tonightEvent.id }),
     enabled: !!tonightEvent,
   });
 
-  const { data: comps = [] } = useQuery({ // Changed initialData to []
-    queryKey: ['comps', tonightEvent?.id], // Updated queryKey
+  const { data: comps = [] } = useQuery({
+    queryKey: ['comps', tonightEvent?.id],
     queryFn: () => base44.entities.Comp.filter({ event_id: tonightEvent.id }),
     enabled: !!tonightEvent,
   });
 
-  const { data: rsvps = [] } = useQuery({ // Changed initialData to []
-    queryKey: ['rsvps', tonightEvent?.id], // Updated queryKey
-    queryFn: () => base44.entities.RSVP.filter({ event_id: tonightEvent.id, status: { '$ne': 'canceled' } }), // Added filter to exclude canceled
+  const { data: rsvps = [] } = useQuery({
+    queryKey: ['rsvps', tonightEvent?.id],
+    queryFn: () => base44.entities.RSVP.filter({ event_id: tonightEvent.id, status: { '$ne': 'canceled' } }),
     enabled: !!tonightEvent,
   });
 
-  const { data: allMembers = [] } = useQuery({ // Renamed data to allMembers
-    queryKey: ['all-members-for-checkin'], // Updated queryKey
+  const { data: allMembers = [] } = useQuery({
+    queryKey: ['all-members-for-checkin'],
     queryFn: () => base44.entities.Member.list(),
-    enabled: !!user && !!tonightEvent, // Added enabled condition
+    enabled: !!user && !!tonightEvent,
   });
 
-  const { data: eventCheckIns = [] } = useQuery({ // New query for existing check-ins
+  const { data: eventCheckIns = [] } = useQuery({
     queryKey: ['event-check-ins', tonightEvent?.id],
     queryFn: () => base44.entities.EventCheckIn.filter({ event_id: tonightEvent.id }),
     enabled: !!tonightEvent,
-    staleTime: 1000 * 10 // 10 seconds
+    staleTime: 1000 * 10
   });
 
   const checkInVolunteerMutation = useMutation({
@@ -82,10 +81,9 @@ export default function StaffCheckIn() {
       check_in_time: new Date().toISOString()
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['volunteers'] }); // Updated queryKey
-      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] }); // Added
-      toast.success('Volunteer checked in successfully'); // Updated message
-      // setSearchQuery(""); // Removed as per outline
+      queryClient.invalidateQueries({ queryKey: ['volunteers'] });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      toast.success('Volunteer checked in successfully');
     },
   });
 
@@ -95,16 +93,15 @@ export default function StaffCheckIn() {
       check_in_time: new Date().toISOString()
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['comps'] }); // Updated queryKey
-      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] }); // Added
-      toast.success('Comp checked in successfully'); // Updated message
-      // setSearchQuery(""); // Removed as per outline
+      queryClient.invalidateQueries({ queryKey: ['comps'] });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      toast.success('Comp checked in successfully');
     },
   });
 
   const checkInGuestMutation = useMutation({
     mutationFn: async ({ memberEmail, guestName }) => {
-      const member = allMembers.find(m => m.created_by === memberEmail); // Use allMembers
+      const member = allMembers.find(m => m.created_by === memberEmail);
 
       if (!member) {
         throw new Error('Member not found');
@@ -117,7 +114,7 @@ export default function StaffCheckIn() {
       await base44.entities.GuestEntry.create({
         event_id: tonightEvent.id,
         member_email: memberEmail,
-        member_name: member.name || member.created_by, // Use member.name if available, otherwise email
+        member_name: member.name || member.created_by,
         guest_name: guestName,
         check_in_time: new Date().toISOString(),
         status: 'checked_in'
@@ -128,19 +125,18 @@ export default function StaffCheckIn() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['guest-entries'] }); // New query key
-      queryClient.invalidateQueries({ queryKey: ['all-members-for-checkin'] }); // Updated query key
-      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] }); // Added
+      queryClient.invalidateQueries({ queryKey: ['guest-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['all-members-for-checkin'] });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
       toast.success('Guest checked in and pass deducted');
-      // setSearchQuery(""); // Removed as per outline
     },
     onError: (error) => {
       toast.error(error.message);
     }
   });
 
-  const checkInRSVPMutation = useMutation({ // Renamed from createCheckInRecordMutation
-    mutationFn: async (rsvp) => { // Accepts rsvp object directly
+  const checkInRSVPMutation = useMutation({
+    mutationFn: async (rsvp) => {
       await base44.entities.EventCheckIn.create({
         event_id: tonightEvent.id,
         user_email: rsvp.user_email,
@@ -148,18 +144,12 @@ export default function StaffCheckIn() {
         check_in_time: new Date().toISOString(),
         check_in_method: checkInMethod === 'pin' ? 'manual' : checkInMethod === 'qr' ? 'qr_code' : 'manual'
       });
-
-      // Optionally update RSVP status if needed, but not strictly required for check-in
-      // await base44.entities.RSVP.update(rsvp.id, {
-      //   status: 'checked_in'
-      // });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] }); // Updated
-      queryClient.invalidateQueries({ queryKey: ['rsvps'] }); // Updated
-      toast.success('Member/Attendee checked in successfully'); // Updated message
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      queryClient.invalidateQueries({ queryKey: ['rsvps'] });
+      toast.success('Member/Attendee checked in successfully');
       setPinInput("");
-      // setSearchQuery(""); // Removed as per outline
     },
   });
 
@@ -198,10 +188,10 @@ export default function StaffCheckIn() {
   }
 
   const getMemberForEmail = (email) => {
-    return allMembers.find(m => m.created_by === email); // Use allMembers
+    return allMembers.find(m => m.created_by === email);
   };
 
-  const getMemberGuestsRemaining = (email) => { // New helper function
+  const getMemberGuestsRemaining = (email) => {
     const member = allMembers.find(m => m.created_by === email);
     return member?.guests_remaining || 0;
   };
@@ -216,7 +206,6 @@ export default function StaffCheckIn() {
     return !member || !member.membership_tier;
   });
 
-  // PIN check-in
   const handlePinCheckIn = () => {
     if (!pinInput || pinInput.length !== 5) {
       toast.error('Please enter a valid 5-digit PIN');
@@ -225,13 +214,12 @@ export default function StaffCheckIn() {
 
     const rsvp = rsvps.find(r => r.pin === pinInput);
     if (rsvp) {
-      checkInRSVPMutation.mutate(rsvp); // Call the new mutation
+      checkInRSVPMutation.mutate(rsvp);
     } else {
       toast.error('Invalid PIN. Please try again.');
     }
   };
 
-  // Filter by search
   const filterBySearch = (list, nameField, emailField = 'email') => {
     if (!searchQuery) return list;
     const query = searchQuery.toLowerCase();
@@ -243,8 +231,8 @@ export default function StaffCheckIn() {
 
   const filteredVolunteers = filterBySearch(volunteers, 'name');
   const filteredComps = filterBySearch(comps, 'name');
-  const filteredMembers = filterBySearch(memberRsvps, 'user_name', 'user_email'); // Renamed from filteredMemberRsvps
-  const filteredEventbriteRSVPs = filterBySearch(eventbriteRsvps, 'user_name', 'user_email'); // Renamed from filteredEventbriteRsvps
+  const filteredMembers = filterBySearch(memberRsvps, 'user_name', 'user_email');
+  const filteredEventbriteRSVPs = filterBySearch(eventbriteRsvps, 'user_name', 'user_email');
 
   return (
     <div className="min-h-screen pt-20 p-4 md:p-6">
@@ -262,8 +250,7 @@ export default function StaffCheckIn() {
           <p className="text-[#727CFF]">{tonightEvent.title}</p>
         </div>
 
-        {/* Check-In Method Tabs */}
-        <Tabs value={checkInMethod} onValueChange={setCheckInMethod} className="space-y-6"> {/* Added space-y-6 */}
+        <Tabs value={checkInMethod} onValueChange={setCheckInMethod} className="space-y-6">
           <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 grid w-full grid-cols-3">
             <TabsTrigger value="search">
               <Search className="w-4 h-4 mr-2" />
@@ -279,38 +266,36 @@ export default function StaffCheckIn() {
             </TabsTrigger>
           </TabsList>
 
-          {/* Search Method */}
           <TabsContent value="search" className="space-y-6 mt-6">
-            <div className="relative"> {/* Added relative for icon positioning */}
+            <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#727CFF]" />
               <Input
                 placeholder="Search by name or email..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF] text-lg py-6" // Retained original styling
+                className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF] text-lg py-6"
               />
             </div>
 
-            {/* Volunteers */}
             {filteredVolunteers.length > 0 && (
               <div>
                 <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                  <Users className="w-5 h-5 text-purple-400" /> {/* Updated icon color */}
+                  <Users className="w-5 h-5 text-purple-400" />
                   Volunteers ({filteredVolunteers.length})
                 </h3>
                 <div className="space-y-2">
                   {filteredVolunteers.map(volunteer => (
-                    <Card key={volunteer.id} className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-500/50 p-4"> {/* Updated card styling */}
+                    <Card key={volunteer.id} className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-500/50 p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="font-semibold text-white">{volunteer.name}</p>
                           <p className="text-sm text-purple-300">{volunteer.email}</p>
-                          <p className="text-xs text-purple-400">{volunteer.role || 'Volunteer'}</p> {/* Added role display */}
+                          <p className="text-xs text-purple-400">{volunteer.role || 'Volunteer'}</p>
                         </div>
                         <Button
                           onClick={() => checkInVolunteerMutation.mutate({ id: volunteer.id, volunteer })}
                           disabled={volunteer.status === 'checked_in'}
-                          className={volunteer.status === 'checked_in' ? 'bg-green-600' : 'bg-purple-600 hover:bg-purple-700'} {/* Conditional styling */}
+                          className={volunteer.status === 'checked_in' ? 'bg-green-600' : 'bg-purple-600 hover:bg-purple-700'}
                         >
                           {volunteer.status === 'checked_in' ? (
                             <>
@@ -328,26 +313,25 @@ export default function StaffCheckIn() {
               </div>
             )}
 
-            {/* Comps */}
             {filteredComps.length > 0 && (
               <div>
                 <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                  <Gift className="w-5 h-5 text-yellow-400" /> {/* Updated icon color */}
+                  <Gift className="w-5 h-5 text-yellow-400" />
                   Comps ({filteredComps.length})
                 </h3>
                 <div className="space-y-2">
                   {filteredComps.map(comp => (
-                    <Card key={comp.id} className="bg-gradient-to-br from-yellow-900/20 to-transparent border-yellow-500/50 p-4"> {/* Updated card styling */}
+                    <Card key={comp.id} className="bg-gradient-to-br from-yellow-900/20 to-transparent border-yellow-500/50 p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="font-semibold text-white">{comp.name}</p>
                           <p className="text-sm text-yellow-300">{comp.email}</p>
-                          {comp.reason && <p className="text-xs text-yellow-400">{comp.reason}</p>} {/* Added notes display */}
+                          {comp.reason && <p className="text-xs text-yellow-400">{comp.reason}</p>}
                         </div>
                         <Button
                           onClick={() => checkInCompMutation.mutate({ id: comp.id, comp })}
                           disabled={comp.status === 'checked_in'}
-                          className={comp.status === 'checked_in' ? 'bg-green-600' : 'bg-yellow-600 hover:bg-yellow-700'} {/* Conditional styling */}
+                          className={comp.status === 'checked_in' ? 'bg-green-600' : 'bg-yellow-600 hover:bg-yellow-700'}
                         >
                           {comp.status === 'checked_in' ? (
                             <>
@@ -365,11 +349,10 @@ export default function StaffCheckIn() {
               </div>
             )}
 
-            {/* Members */}
-            {filteredMembers.length > 0 && ( // Using filteredMembers
+            {filteredMembers.length > 0 && (
               <div>
                 <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                  <UserCheck className="w-5 h-5 text-blue-400" /> {/* Updated icon color */}
+                  <UserCheck className="w-5 h-5 text-blue-400" />
                   Members ({filteredMembers.length})
                 </h3>
                 <div className="space-y-2">
@@ -378,9 +361,9 @@ export default function StaffCheckIn() {
                     const alreadyCheckedIn = eventCheckIns.some(c => c.user_email === rsvp.user_email);
 
                     return (
-                      <Card key={rsvp.id} className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-500/50 p-4"> {/* Updated card styling */}
+                      <Card key={rsvp.id} className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-500/50 p-4">
                         <div className="flex items-center justify-between">
-                          <div className="flex-1"> {/* Added flex-1 for spacing */}
+                          <div className="flex-1">
                             <p className="font-semibold text-white">{rsvp.user_name}</p>
                             <p className="text-sm text-blue-300">{rsvp.user_email}</p>
                             {guestsRemaining > 0 && (
@@ -389,8 +372,8 @@ export default function StaffCheckIn() {
                               </p>
                             )}
                           </div>
-                          <div className="flex gap-2"> {/* Added flex gap for buttons */}
-                            {guestsRemaining > 0 && !alreadyCheckedIn && ( // Only show if guests remaining and member not checked in
+                          <div className="flex gap-2">
+                            {guestsRemaining > 0 && !alreadyCheckedIn && (
                               <Button
                                 onClick={() => {
                                   const guestName = prompt('Enter guest name:');
@@ -411,7 +394,7 @@ export default function StaffCheckIn() {
                             <Button
                               onClick={() => checkInRSVPMutation.mutate(rsvp)}
                               disabled={alreadyCheckedIn}
-                              className={alreadyCheckedIn ? 'bg-green-600' : 'bg-blue-600 hover:bg-blue-700'} {/* Conditional styling */}
+                              className={alreadyCheckedIn ? 'bg-green-600' : 'bg-blue-600 hover:bg-blue-700'}
                             >
                               {alreadyCheckedIn ? (
                                 <>
@@ -431,11 +414,10 @@ export default function StaffCheckIn() {
               </div>
             )}
 
-            {/* Eventbrite RSVPs Section */}
-            {filteredEventbriteRSVPs.length > 0 && ( // Using filteredEventbriteRSVPs
+            {filteredEventbriteRSVPs.length > 0 && (
               <div>
                 <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                  <Ticket className="w-5 h-5 text-orange-400" /> {/* Updated icon and color */}
+                  <Ticket className="w-5 h-5 text-orange-400" />
                   Eventbrite Tickets ({filteredEventbriteRSVPs.length})
                 </h3>
                 <div className="space-y-2">
@@ -443,7 +425,7 @@ export default function StaffCheckIn() {
                     const alreadyCheckedIn = eventCheckIns.some(c => c.user_email === rsvp.user_email);
 
                     return (
-                      <Card key={rsvp.id} className="bg-gradient-to-br from-orange-900/20 to-transparent border-orange-500/50 p-4"> {/* Updated card styling */}
+                      <Card key={rsvp.id} className="bg-gradient-to-br from-orange-900/20 to-transparent border-orange-500/50 p-4">
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="font-semibold text-white">{rsvp.user_name}</p>
@@ -452,7 +434,7 @@ export default function StaffCheckIn() {
                           <Button
                             onClick={() => checkInRSVPMutation.mutate(rsvp)}
                             disabled={alreadyCheckedIn}
-                            className={alreadyCheckedIn ? 'bg-green-600' : 'bg-orange-600 hover:bg-orange-700'} {/* Conditional styling */}
+                            className={alreadyCheckedIn ? 'bg-green-600' : 'bg-orange-600 hover:bg-orange-700'}
                           >
                             {alreadyCheckedIn ? (
                               <>
@@ -480,7 +462,6 @@ export default function StaffCheckIn() {
             )}
           </TabsContent>
 
-          {/* PIN Entry Method */}
           <TabsContent value="pin" className="space-y-6 mt-6">
             <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8">
               <div className="text-center mb-6">
@@ -509,7 +490,6 @@ export default function StaffCheckIn() {
             </Card>
           </TabsContent>
 
-          {/* QR Code Method */}
           <TabsContent value="qr" className="space-y-6 mt-6">
             <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
               <QrCode className="w-16 h-16 text-[#3210FC] mx-auto mb-4" />
