@@ -86,7 +86,7 @@ export default function QuickCreateMenu({ onCreateEvent, onCreateVolunteer, onCr
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="absolute top-full mt-2 right-0 z-50 w-[320px]"
+            className="fixed md:absolute top-20 md:top-full left-4 right-4 md:left-auto md:right-0 mt-2 z-50 max-w-[320px] md:w-[320px] mx-auto md:mx-0"
           >
             <Card className="bg-[#20124D] border-[#3210FC]/50 p-3 shadow-2xl">
               <div className="flex items-center gap-2 mb-3 pb-3 border-b border-[#3210FC]/30">
@@ -110,7 +110,7 @@ export default function QuickCreateMenu({ onCreateEvent, onCreateVolunteer, onCr
                         <div className={`p-2 bg-gradient-to-br ${action.color} rounded-lg group-hover:scale-110 transition-transform`}>
                           <Icon className="w-4 h-4 text-white" />
                         </div>
-                        <div className="flex-1">
+                        <div className="flex-1 min-w-0">
                           <h4 className="text-white font-medium text-sm group-hover:text-[#3210FC] transition-colors">
                             {action.label}
                           </h4>
