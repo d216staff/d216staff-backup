@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +23,7 @@ export default function EventFormModal({ event, onClose }) {
     event_type: event?.event_type || "district_house",
     category: event?.category || "workshop",
     date: event?.date ? new Date(event.date).toISOString().slice(0, 16) : "",
+    venue_id: event?.venue_id || "",
     location: event?.location || "",
     image_url: event?.image_url || "",
     speaker_names: event?.speaker_names?.join(", ") || "",
@@ -35,12 +36,22 @@ export default function EventFormModal({ event, onClose }) {
     humanitix_url: event?.humanitix_url || ""
   });
 
+  const { data: venues = [] } = useQuery({
+    queryKey: ['venues'],
+    queryFn: async () => {
+      const allVenues = await base44.entities.Venue.list();
+      return allVenues.filter(v => v.is_active);
+    },
+    initialData: [],
+  });
+
   const saveMutation = useMutation({
     mutationFn: (data) => {
       const eventData = {
         ...data,
         speaker_names: data.speaker_names.split(",").map(s => s.trim()).filter(Boolean),
         max_attendees: data.max_attendees ? parseInt(data.max_attendees) : null,
+        venue_id: data.venue_id || null,
         eventbrite_id: data.eventbrite_id || null,
         eventbrite_url: data.eventbrite_url || null,
         eventbrite_discount_url: data.eventbrite_discount_url || null,
@@ -143,12 +154,29 @@ export default function EventFormModal({ event, onClose }) {
           </div>
 
           <div>
-            <label className="block text-sm text-[#727CFF] mb-2">Location</label>
+            <label className="block text-sm text-[#727CFF] mb-2">Venue</label>
+            <Select value={formData.venue_id} onValueChange={(val) => setFormData({...formData, venue_id: val})}>
+              <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectValue placeholder="Select a venue..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={null}>None (use custom location)</SelectItem>
+                {venues.map(venue => (
+                  <SelectItem key={venue.id} value={venue.id}>
+                    {venue.name} - {venue.city}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <label className="block text-sm text-[#727CFF] mb-2">Location (Custom)</label>
             <Input
               value={formData.location}
               onChange={(e) => setFormData({...formData, location: e.target.value})}
               className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
-              placeholder="The District House, Santa Barbara"
+              placeholder="Use if no venue selected"
             />
           </div>
 

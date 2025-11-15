@@ -10,7 +10,7 @@ import {
   Calendar, Users, CheckSquare, Package, 
   ListChecks, UserCheck, ShoppingBag, Settings,
   ArrowRight, AlertCircle, Star,
-  CalendarDays, CalendarCheck
+  CalendarDays, CalendarCheck, MapPin
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -255,6 +255,13 @@ export default function StaffDashboard() {
       badge: todayEvents.length > 0 ? `${todayEvents.length} Today` : null
     },
     {
+      title: "Venue Management",
+      description: "Manage event locations and venues",
+      icon: MapPin,
+      url: createPageUrl("StaffVenues"),
+      color: "from-teal-500 to-green-600"
+    },
+    {
       title: "Check-In Station",
       description: "Quick check-in for guests and members",
       icon: UserCheck,
@@ -265,7 +272,7 @@ export default function StaffDashboard() {
       title: "Door Sales",
       description: "Sell tickets at the door via QR codes",
       icon: ShoppingBag,
-      url: createPageUrl("StaffDoorSales"),
+      url: createPagePageUrl("StaffDoorSales"),
       color: "from-orange-500 to-red-600"
     },
     {
