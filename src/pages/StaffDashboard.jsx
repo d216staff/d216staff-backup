@@ -272,7 +272,7 @@ export default function StaffDashboard() {
       title: "Door Sales",
       description: "Sell tickets at the door via QR codes",
       icon: ShoppingBag,
-      url: createPagePageUrl("StaffDoorSales"),
+      url: createPageUrl("StaffDoorSales"),
       color: "from-orange-500 to-red-600"
     },
     {
