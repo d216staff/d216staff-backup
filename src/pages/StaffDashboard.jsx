@@ -262,6 +262,13 @@ export default function StaffDashboard() {
       color: "from-teal-500 to-green-600"
     },
     {
+      title: "Volunteer Management",
+      description: "Manage volunteer roles, shifts & assignments",
+      icon: Users,
+      url: createPageUrl("StaffVolunteerManagement"),
+      color: "from-indigo-500 to-purple-600"
+    },
+    {
       title: "Check-In Station",
       description: "Quick check-in for guests and members",
       icon: UserCheck,
@@ -277,10 +284,10 @@ export default function StaffDashboard() {
     },
     {
       title: "Volunteers & Comps",
-      description: "Manage volunteers and comp lists",
+      description: "Manage event volunteers and comp lists",
       icon: Users,
       url: createPageUrl("StaffVolunteers"),
-      color: "from-indigo-500 to-purple-600"
+      color: "from-violet-500 to-purple-600"
     },
     {
       title: "Event Checklist",
@@ -417,7 +424,9 @@ export default function StaffDashboard() {
         {(searchTerm || Object.values(filters).some(f => f !== "all")) && (
           <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4 mb-8">
             <p className="text-white">
-              Showing <span className="font-bold text-[#3210FC]">{filteredEvents.length}</span> of {allEvents.length} events
+              Showing <span className="font-bold text-[#3210FC]">
+                {filteredEvents.length}
+              </span> of {allEvents.length} events
             </p>
           </Card>
         )}
