@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -83,7 +84,7 @@ export default function StaffSync() {
     : null;
 
   return (
-    <div className="min-h-screen p-6">
+    <div className="min-h-screen pt-20 p-6">
       <div className="max-w-5xl mx-auto">
         <div className="mb-8">
           <Button

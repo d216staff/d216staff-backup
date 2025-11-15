@@ -1,3 +1,4 @@
+
 import React, { useState, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -310,7 +311,7 @@ export default function StaffDashboard() {
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-6">
+    <div className="min-h-screen pt-20 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
         <div className="mb-8">
           <motion.div

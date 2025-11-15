@@ -233,7 +233,7 @@ export default function StaffCheckIn() {
   const filteredEventbriteRsvps = filterBySearch(eventbriteRsvps, 'user_name', 'user_email');
 
   return (
-    <div className="min-h-screen p-4 md:p-6"> {/* Updated padding */}
+    <div className="min-h-screen pt-20 p-4 md:p-6">
       <div className="max-w-6xl mx-auto">
         <div className="mb-8">
           <Button

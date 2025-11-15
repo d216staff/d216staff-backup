@@ -1,3 +1,4 @@
+
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -185,7 +186,20 @@ export default function StaffTonightList() {
   const checkedInCount = checkIns.length + volunteers.filter(v => v.status === 'checked_in').length + comps.filter(c => c.status === 'checked_in').length;
 
   const renderListSection = (title, items, Icon, type, deleteMutation) => {
-    if (items.length === 0) return null;
+    if (items.length === 0 && !searchQuery) return null; // Only hide if no items AND no search query
+    if (items.length === 0 && searchQuery) { // Show section with "No results" if search query is active
+      return (
+        <div className="mb-6">
+          <h3 className="text-xl font-bold text-white mb-3 flex items-center gap-2">
+            <Icon className="w-5 h-5" />
+            {title} (0)
+          </h3>
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
+            <p className="text-[#727CFF]">No results found for "{searchQuery}" in {title}</p>
+          </Card>
+        </div>
+      );
+    }
     return (
       <div className="mb-6">
         <h3 className="text-xl font-bold text-white mb-3 flex items-center gap-2">
@@ -198,10 +212,17 @@ export default function StaffTonightList() {
   };
 
   const renderList = (items, Icon, type, deleteMutation) => {
-    if (items.length === 0) {
+    if (items.length === 0 && !searchQuery) { // Only show "No X on list" if no items and no search query
       return (
         <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
           <p className="text-[#727CFF]">No {type}s on the list</p>
+        </Card>
+      );
+    }
+    if (items.length === 0 && searchQuery) { // Show "No results" if search query is active
+      return (
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
+          <p className="text-[#727CFF]">No results found for "{searchQuery}"</p>
         </Card>
       );
     }
@@ -292,7 +313,7 @@ export default function StaffTonightList() {
   };
 
   return (
-    <div className="min-h-screen p-4 md:p-6">
+    <div className="min-h-screen pt-20 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
         <div className="mb-6">
           <Button
@@ -365,16 +386,23 @@ export default function StaffTonightList() {
             {renderListSection("Member Guests", filteredGuests, Users, "guest", deleteGuestMutation)}
             {renderListSection("Eventbrite", filteredEventbriteRsvps, Star, "eventbrite", deleteRsvpMutation)}
             
-            {totalCount === 0 && (
+            {(totalCount === 0 && !searchQuery) && (
               <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
                 <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
                 <p className="text-[#FEFEFE]">No one on the list yet</p>
               </Card>
             )}
+            {(totalCount === 0 && searchQuery) && (
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+                <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+                <p className="text-[#FEFEFE]">No results found for "{searchQuery}" across all categories</p>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="volunteers">
-            <div className="mb-4">
+            <div className="mb-4 flex justify-between items-center">
+              <span className="text-xl font-bold text-white">Volunteers</span>
               <Button
                 onClick={() => navigate(createPageUrl("StaffVolunteers"))}
                 className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
@@ -387,9 +415,10 @@ export default function StaffTonightList() {
           </TabsContent>
 
           <TabsContent value="comps">
-            <div className="mb-4">
+            <div className="mb-4 flex justify-between items-center">
+              <span className="text-xl font-bold text-white">Comps</span>
               <Button
-                onClick={() => navigate(createPageUrl("StaffVolunteers"))}
+                onClick={() => navigate(createPageUrl("StaffComps"))} // Assuming a StaffComps page exists
                 className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
                 <Plus className="w-4 h-4 mr-2" />
@@ -400,14 +429,23 @@ export default function StaffTonightList() {
           </TabsContent>
 
           <TabsContent value="members">
+            <div className="mb-4">
+              <span className="text-xl font-bold text-white">Members (RSVP'd)</span>
+            </div>
             {renderList(filteredMemberRsvps, Users, "member", deleteRsvpMutation)}
           </TabsContent>
 
           <TabsContent value="guests">
+            <div className="mb-4">
+              <span className="text-xl font-bold text-white">Member Guests</span>
+            </div>
             {renderList(filteredGuests, Users, "guest", deleteGuestMutation)}
           </TabsContent>
 
           <TabsContent value="eventbrite">
+            <div className="mb-4">
+              <span className="text-xl font-bold text-white">Eventbrite RSVPs</span>
+            </div>
             {renderList(filteredEventbriteRsvps, Star, "eventbrite", deleteRsvpMutation)}
           </TabsContent>
         </Tabs>
