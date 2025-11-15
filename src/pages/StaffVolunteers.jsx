@@ -18,15 +18,25 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import ImageUpload from "@/components/shared/ImageUpload"; // Adjusted path to shared component
 
 export default function StaffVolunteers() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
-  const [showAddVolunteer, setShowAddVolunteer] = useState(false);
+  const [showVolunteerDialog, setShowVolunteerDialog] = useState(false); // Renamed from showAddVolunteer
   const [showAddComp, setShowAddComp] = useState(false);
   const [editingVolunteer, setEditingVolunteer] = useState(null);
   const [editingComp, setEditingComp] = useState(null);
+
+  // Volunteer form state
+  const [volunteerForm, setVolunteerForm] = useState({
+    name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: ""
+  });
+
+  // Comp form state - extracted from handler to state for consistency if needed later
+  // For now, keeping the handler logic for comps as it was not part of the change request.
+  // The request implies keeping existing comp logic as-is, focusing on volunteers.
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -66,13 +76,14 @@ export default function StaffVolunteers() {
   const createVolunteerMutation = useMutation({
     mutationFn: (data) => base44.entities.Volunteer.create({
       ...data,
-      event_id: tonightEvent.id,
+      event_id: tonightEvent.id, // Ensure event_id is included
       status: 'pending'
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
-      setShowAddVolunteer(false);
+      setShowVolunteerDialog(false); // Changed
       setEditingVolunteer(null);
+      setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" }); // Reset form
       toast.success('Volunteer added!');
     },
   });
@@ -81,8 +92,9 @@ export default function StaffVolunteers() {
     mutationFn: ({ id, data }) => base44.entities.Volunteer.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
-      setShowAddVolunteer(false);
+      setShowVolunteerDialog(false); // Changed
       setEditingVolunteer(null);
+      setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" }); // Reset form
       toast.success('Volunteer updated!');
     },
   });
@@ -130,21 +142,31 @@ export default function StaffVolunteers() {
 
   const handleAddVolunteer = (e) => {
     e.preventDefault();
-    const formData = new FormData(e.target);
-    const data = {
-      name: formData.get('name'),
-      email: formData.get('email'),
-      phone: formData.get('phone') || null,
-      role: formData.get('role') || null,
-      notes: formData.get('notes') || null
-    };
+    if (!volunteerForm.name || !volunteerForm.email) { // Basic validation
+      toast.error("Name and Email are required.");
+      return;
+    }
 
     if (editingVolunteer) {
-      updateVolunteerMutation.mutate({ id: editingVolunteer.id, data });
+      updateVolunteerMutation.mutate({ id: editingVolunteer.id, data: volunteerForm });
     } else {
-      createVolunteerMutation.mutate(data);
+      createVolunteerMutation.mutate(volunteerForm); // tonightEvent.id is handled in mutationFn
     }
   };
+
+  const handleEditVolunteer = (volunteer) => {
+    setEditingVolunteer(volunteer);
+    setVolunteerForm({
+      name: volunteer.name || "",
+      email: volunteer.email || "",
+      phone: volunteer.phone || "",
+      role: volunteer.role || "",
+      notes: volunteer.notes || "",
+      profile_photo_url: volunteer.profile_photo_url || ""
+    });
+    setShowVolunteerDialog(true);
+  };
+
 
   const handleAddComp = (e) => {
     e.preventDefault();
@@ -265,8 +287,9 @@ export default function StaffVolunteers() {
           <TabsContent value="volunteers" className="space-y-4">
             <Button
               onClick={() => {
-                setEditingVolunteer(null); // Ensure we're adding, not editing
-                setShowAddVolunteer(true);
+                setEditingVolunteer(null); // Ensure we're adding
+                setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" }); // Reset form
+                setShowVolunteerDialog(true);
               }}
               className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
             >
@@ -322,10 +345,7 @@ export default function StaffVolunteers() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => {
-                              setEditingVolunteer(v);
-                              setShowAddVolunteer(true);
-                            }}
+                            onClick={() => handleEditVolunteer(v)}
                             className="border-[#3210FC]/50 text-[#727CFF]"
                           >
                             <Edit className="w-4 h-4" />
@@ -451,56 +471,72 @@ export default function StaffVolunteers() {
         </Tabs>
 
         {/* Add/Edit Volunteer Dialog */}
-        <Dialog open={showAddVolunteer} onOpenChange={(open) => {
-          setShowAddVolunteer(open);
-          if (!open) setEditingVolunteer(null); // Clear editing state when dialog closes
+        <Dialog open={showVolunteerDialog} onOpenChange={(open) => {
+          setShowVolunteerDialog(open);
+          if (!open) {
+            setEditingVolunteer(null); // Clear editing state when dialog closes
+            setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" }); // Reset form
+          }
         }}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+          <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
             <DialogHeader>
-              <DialogTitle className="text-white">
-                {editingVolunteer ? 'Edit Volunteer' : 'Add Volunteer'}
+              <DialogTitle className="text-white text-xl">
+                {editingVolunteer ? 'Edit Volunteer' : 'Add New Volunteer'}
               </DialogTitle>
             </DialogHeader>
+            
             <form onSubmit={handleAddVolunteer} className="space-y-4">
               <div>
-                <label className="block text-sm text-[#727CFF] mb-2">Name *</label>
+                <label className="block text-sm text-[#727CFF] mb-2">Profile Photo</label>
+                <ImageUpload
+                  value={volunteerForm.profile_photo_url}
+                  onChange={(url) => setVolunteerForm({...volunteerForm, profile_photo_url: url})}
+                  label="Upload Headshot"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Full Name *</label>
                 <Input
-                  name="name"
-                  defaultValue={editingVolunteer?.name}
+                  value={volunteerForm.name}
+                  onChange={(e) => setVolunteerForm({...volunteerForm, name: e.target.value})}
                   placeholder="Full name"
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   required
                 />
               </div>
 
-              <div>
-                <label className="block text-sm text-[#727CFF] mb-2">Email</label>
-                <Input
-                  name="email"
-                  type="email"
-                  defaultValue={editingVolunteer?.email}
-                  placeholder="volunteer@example.com"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
-                />
-              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm text-[#727CFF] mb-2">Email *</label>
+                  <Input
+                    type="email"
+                    value={volunteerForm.email}
+                    onChange={(e) => setVolunteerForm({...volunteerForm, email: e.target.value})}
+                    placeholder="volunteer@example.com"
+                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    required
+                  />
+                </div>
 
-              <div>
-                <label className="block text-sm text-[#727CFF] mb-2">Phone</label>
-                <Input
-                  name="phone"
-                  type="tel"
-                  defaultValue={editingVolunteer?.phone}
-                  placeholder="(555) 123-4567"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
-                />
+                <div>
+                  <label className="block text-sm text-[#727CFF] mb-2">Phone</label>
+                  <Input
+                    type="tel"
+                    value={volunteerForm.phone}
+                    onChange={(e) => setVolunteerForm({...volunteerForm, phone: e.target.value})}
+                    placeholder="(555) 123-4567"
+                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Role/Task</label>
                 <Input
-                  name="role"
-                  defaultValue={editingVolunteer?.role}
-                  placeholder="e.g., Door greeter, Setup crew"
+                  value={volunteerForm.role}
+                  onChange={(e) => setVolunteerForm({...volunteerForm, role: e.target.value})}
+                  placeholder="Door Greeter, Setup Crew, etc."
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                 />
               </div>
@@ -508,17 +544,34 @@ export default function StaffVolunteers() {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
                 <Textarea
-                  name="notes"
-                  defaultValue={editingVolunteer?.notes}
+                  value={volunteerForm.notes}
+                  onChange={(e) => setVolunteerForm({...volunteerForm, notes: e.target.value})}
                   placeholder="Additional notes..."
                   className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
                   rows={3}
                 />
               </div>
 
-              <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
-                {editingVolunteer ? 'Update Volunteer' : 'Add Volunteer'}
-              </Button>
+              <div className="flex gap-3 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setShowVolunteerDialog(false);
+                    setEditingVolunteer(null);
+                    setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" });
+                  }}
+                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+                >
+                  {editingVolunteer ? 'Update Volunteer' : 'Add Volunteer'}
+                </Button>
+              </div>
             </form>
           </DialogContent>
         </Dialog>

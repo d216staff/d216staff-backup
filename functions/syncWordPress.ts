@@ -47,18 +47,40 @@ Deno.serve(async (req) => {
           last_sync_date: new Date().toISOString()
         };
 
-        // Determine membership tier from WooCommerce metadata if available
+        // Determine membership tier from WooCommerce metadata
         if (wpMember.meta_data) {
           const tierMeta = wpMember.meta_data.find(m => m.key === 'membership_tier');
           if (tierMeta) {
             memberData.membership_tier = tierMeta.value;
           }
           
-          // Get guest allowance
+          // Get annual guest allowance based on tier
           const guestMeta = wpMember.meta_data.find(m => m.key === 'annual_guest_allowance');
           if (guestMeta) {
             memberData.annual_guest_allowance = parseInt(guestMeta.value);
-            memberData.guests_remaining = parseInt(guestMeta.value);
+          } else {
+            // Default allowances by tier if not in metadata
+            const tierAllowances = {
+              'business': 6,
+              'marquee': 6,
+              'tdh': 6,
+              'online': 0
+            };
+            memberData.annual_guest_allowance = tierAllowances[memberData.membership_tier] || 0;
+          }
+          
+          // Get current guests remaining or reset to full allowance
+          const guestsRemainingMeta = wpMember.meta_data.find(m => m.key === 'guests_remaining');
+          if (guestsRemainingMeta) {
+            memberData.guests_remaining = parseInt(guestsRemainingMeta.value);
+          } else {
+            memberData.guests_remaining = memberData.annual_guest_allowance;
+          }
+
+          // Get membership signup/renewal date for annual reset
+          const joinedMeta = wpMember.meta_data.find(m => m.key === 'membership_start_date');
+          if (joinedMeta) {
+            memberData.joined_date = joinedMeta.value;
           }
         }
 

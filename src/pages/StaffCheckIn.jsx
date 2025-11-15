@@ -11,8 +11,9 @@ import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { 
   ArrowLeft, Search, CheckCircle, Users, Gift, 
-  Star, UserCheck, AlertCircle, QrCode, Hash
-} from "lucide-react";
+  Star, UserCheck, AlertCircle, QrCode, Hash,
+  CheckCircle2, Ticket
+} from "lucide-react"; // Added CheckCircle2, Ticket
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 
@@ -44,112 +45,121 @@ export default function StaffCheckIn() {
     initialData: null,
   });
 
-  const { data: volunteers } = useQuery({
-    queryKey: ['checkin-volunteers', tonightEvent?.id],
+  const { data: volunteers = [] } = useQuery({ // Changed initialData to []
+    queryKey: ['volunteers', tonightEvent?.id], // Updated queryKey
     queryFn: () => base44.entities.Volunteer.filter({ event_id: tonightEvent.id }),
-    initialData: [],
     enabled: !!tonightEvent,
   });
 
-  const { data: comps } = useQuery({
-    queryKey: ['checkin-comps', tonightEvent?.id],
+  const { data: comps = [] } = useQuery({ // Changed initialData to []
+    queryKey: ['comps', tonightEvent?.id], // Updated queryKey
     queryFn: () => base44.entities.Comp.filter({ event_id: tonightEvent.id }),
-    initialData: [],
     enabled: !!tonightEvent,
   });
 
-  const { data: rsvps } = useQuery({
-    queryKey: ['checkin-rsvps', tonightEvent?.id],
-    queryFn: () => base44.entities.RSVP.filter({ event_id: tonightEvent.id, status: 'going' }),
-    initialData: [],
+  const { data: rsvps = [] } = useQuery({ // Changed initialData to []
+    queryKey: ['rsvps', tonightEvent?.id], // Updated queryKey
+    queryFn: () => base44.entities.RSVP.filter({ event_id: tonightEvent.id, status: { '$ne': 'canceled' } }), // Added filter to exclude canceled
     enabled: !!tonightEvent,
   });
 
-  const { data: members } = useQuery({
-    queryKey: ['all-members'],
+  const { data: allMembers = [] } = useQuery({ // Renamed data to allMembers
+    queryKey: ['all-members-for-checkin'], // Updated queryKey
     queryFn: () => base44.entities.Member.list(),
-    initialData: [],
+    enabled: !!user && !!tonightEvent, // Added enabled condition
+  });
+
+  const { data: eventCheckIns = [] } = useQuery({ // New query for existing check-ins
+    queryKey: ['event-check-ins', tonightEvent?.id],
+    queryFn: () => base44.entities.EventCheckIn.filter({ event_id: tonightEvent.id }),
+    enabled: !!tonightEvent,
+    staleTime: 1000 * 10 // 10 seconds
   });
 
   const checkInVolunteerMutation = useMutation({
-    mutationFn: (id) => base44.entities.Volunteer.update(id, { 
+    mutationFn: ({ id, volunteer }) => base44.entities.Volunteer.update(id, { 
       status: 'checked_in',
       check_in_time: new Date().toISOString()
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['checkin-volunteers'] });
-      queryClient.invalidateQueries({ queryKey: ['tonight-volunteers'] }); // Added
-      toast.success('Volunteer checked in!');
-      setSearchQuery(""); // Added
+      queryClient.invalidateQueries({ queryKey: ['volunteers'] }); // Updated queryKey
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] }); // Added
+      toast.success('Volunteer checked in successfully'); // Updated message
+      // setSearchQuery(""); // Removed as per outline
     },
   });
 
   const checkInCompMutation = useMutation({
-    mutationFn: (id) => base44.entities.Comp.update(id, { 
+    mutationFn: ({ id, comp }) => base44.entities.Comp.update(id, { 
       status: 'checked_in',
       check_in_time: new Date().toISOString()
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['checkin-comps'] });
-      queryClient.invalidateQueries({ queryKey: ['tonight-comps'] }); // Added
-      toast.success('Comp checked in!');
-      setSearchQuery(""); // Added
+      queryClient.invalidateQueries({ queryKey: ['comps'] }); // Updated queryKey
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] }); // Added
+      toast.success('Comp checked in successfully'); // Updated message
+      // setSearchQuery(""); // Removed as per outline
     },
   });
 
   const checkInGuestMutation = useMutation({
     mutationFn: async ({ memberEmail, guestName }) => {
-      // Get member to check guest allowance
-      const member = members.find(m => m.created_by === memberEmail);
+      const member = allMembers.find(m => m.created_by === memberEmail); // Use allMembers
       
-      if (!member || member.guests_remaining <= 0) {
-        throw new Error('No guest passes remaining for this member');
+      if (!member) {
+        throw new Error('Member not found');
       }
 
-      // Create guest entry
-      const guestEntry = await base44.entities.GuestEntry.create({
+      if (member.guests_remaining <= 0) {
+        throw new Error('Member has no guest passes remaining this year');
+      }
+
+      await base44.entities.GuestEntry.create({
         event_id: tonightEvent.id,
         member_email: memberEmail,
-        member_name: member.created_by, // This would ideally be full name
+        member_name: member.name || member.created_by, // Use member.name if available, otherwise email
         guest_name: guestName,
         check_in_time: new Date().toISOString(),
         status: 'checked_in'
       });
 
-      // Decrement guest allowance
       await base44.entities.Member.update(member.id, {
         guests_remaining: member.guests_remaining - 1
       });
-
-      return guestEntry;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['all-members'] });
-      queryClient.invalidateQueries({ queryKey: ['tonight-guests'] });
-      toast.success('Guest checked in! Guest pass deducted.');
-      setSearchQuery(""); // Added
+      queryClient.invalidateQueries({ queryKey: ['guest-entries'] }); // New query key
+      queryClient.invalidateQueries({ queryKey: ['all-members-for-checkin'] }); // Updated query key
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] }); // Added
+      toast.success('Guest checked in and pass deducted');
+      // setSearchQuery(""); // Removed as per outline
     },
     onError: (error) => {
       toast.error(error.message);
     }
   });
 
-  const createCheckInRecordMutation = useMutation({
-    mutationFn: (rsvpId) => {
-      const rsvp = rsvps.find(r => r.id === rsvpId);
-      return base44.entities.EventCheckIn.create({
+  const checkInRSVPMutation = useMutation({ // Renamed from createCheckInRecordMutation
+    mutationFn: async (rsvp) => { // Accepts rsvp object directly
+      await base44.entities.EventCheckIn.create({
         event_id: tonightEvent.id,
         user_email: rsvp.user_email,
         user_name: rsvp.user_name,
         check_in_time: new Date().toISOString(),
         check_in_method: checkInMethod === 'pin' ? 'manual' : checkInMethod === 'qr' ? 'qr_code' : 'manual'
       });
+
+      // Optionally update RSVP status if needed, but not strictly required for check-in
+      // await base44.entities.RSVP.update(rsvp.id, {
+      //   status: 'checked_in' 
+      // });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries();
-      toast.success('Member/Attendee checked in!');
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] }); // Updated
+      queryClient.invalidateQueries({ queryKey: ['rsvps'] }); // Updated
+      toast.success('Member/Attendee checked in successfully'); // Updated message
       setPinInput("");
-      setSearchQuery(""); // Added
+      // setSearchQuery(""); // Removed as per outline
     },
   });
 
@@ -188,10 +198,14 @@ export default function StaffCheckIn() {
   }
 
   const getMemberForEmail = (email) => {
-    return members.find(m => m.created_by === email);
+    return allMembers.find(m => m.created_by === email); // Use allMembers
   };
 
-  // Separate member RSVPs from Eventbrite RSVPs
+  const getMemberGuestsRemaining = (email) => { // New helper function
+    const member = allMembers.find(m => m.created_by === email);
+    return member?.guests_remaining || 0;
+  };
+
   const memberRsvps = rsvps.filter(r => {
     const member = getMemberForEmail(r.user_email);
     return member && member.membership_tier;
@@ -211,7 +225,7 @@ export default function StaffCheckIn() {
 
     const rsvp = rsvps.find(r => r.pin === pinInput);
     if (rsvp) {
-      createCheckInRecordMutation.mutate(rsvp.id);
+      checkInRSVPMutation.mutate(rsvp); // Call the new mutation
     } else {
       toast.error('Invalid PIN. Please try again.');
     }
@@ -229,8 +243,8 @@ export default function StaffCheckIn() {
 
   const filteredVolunteers = filterBySearch(volunteers, 'name');
   const filteredComps = filterBySearch(comps, 'name');
-  const filteredMemberRsvps = filterBySearch(memberRsvps, 'user_name', 'user_email');
-  const filteredEventbriteRsvps = filterBySearch(eventbriteRsvps, 'user_name', 'user_email');
+  const filteredMembers = filterBySearch(memberRsvps, 'user_name', 'user_email'); // Renamed from filteredMemberRsvps
+  const filteredEventbriteRSVPs = filterBySearch(eventbriteRsvps, 'user_name', 'user_email'); // Renamed from filteredEventbriteRsvps
 
   return (
     <div className="min-h-screen pt-20 p-4 md:p-6">
@@ -249,8 +263,8 @@ export default function StaffCheckIn() {
         </div>
 
         {/* Check-In Method Tabs */}
-        <Tabs value={checkInMethod} onValueChange={setCheckInMethod} className="mb-6">
-          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 grid grid-cols-3 w-full">
+        <Tabs value={checkInMethod} onValueChange={setCheckInMethod} className="space-y-6"> {/* Added space-y-6 */}
+          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 grid w-full grid-cols-3">
             <TabsTrigger value="search">
               <Search className="w-4 h-4 mr-2" />
               Search
@@ -267,13 +281,13 @@ export default function StaffCheckIn() {
 
           {/* Search Method */}
           <TabsContent value="search" className="space-y-6 mt-6">
-            <div className="relative">
+            <div className="relative"> {/* Added relative for icon positioning */}
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#727CFF]" />
               <Input
                 placeholder="Search by name or email..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF] text-lg py-6"
+                className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF] text-lg py-6" // Retained original styling
               />
             </div>
 
@@ -281,29 +295,32 @@ export default function StaffCheckIn() {
             {filteredVolunteers.length > 0 && (
               <div>
                 <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                  <UserCheck className="w-5 h-5" />
+                  <Users className="w-5 h-5 text-purple-400" /> {/* Updated icon color */}
                   Volunteers ({filteredVolunteers.length})
                 </h3>
                 <div className="space-y-2">
-                  {filteredVolunteers.map(v => (
-                    <Card key={v.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+                  {filteredVolunteers.map(volunteer => (
+                    <Card key={volunteer.id} className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-500/50 p-4"> {/* Updated card styling */}
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-white font-semibold">{v.name}</p>
-                          <p className="text-[#727CFF] text-sm">{v.email}</p>
-                          {v.role && <p className="text-[#727CFF] text-xs">Role: {v.role}</p>}
+                          <p className="font-semibold text-white">{volunteer.name}</p>
+                          <p className="text-sm text-purple-300">{volunteer.email}</p>
+                          <p className="text-xs text-purple-400">{volunteer.role || 'Volunteer'}</p> {/* Added role display */}
                         </div>
-                        {v.status === 'checked_in' ? (
-                          <Badge className="bg-green-600">Checked In</Badge>
-                        ) : (
-                          <Button
-                            onClick={() => checkInVolunteerMutation.mutate(v.id)}
-                            className="bg-[#3210FC] hover:bg-[#3210FC]/90"
-                          >
-                            <CheckCircle className="w-4 h-4 mr-2" />
-                            Check In
-                          </Button>
-                        )}
+                        <Button
+                          onClick={() => checkInVolunteerMutation.mutate({ id: volunteer.id, volunteer })}
+                          disabled={volunteer.status === 'checked_in'}
+                          className={volunteer.status === 'checked_in' ? 'bg-green-600' : 'bg-purple-600 hover:bg-purple-700'} {/* Conditional styling */}
+                        >
+                          {volunteer.status === 'checked_in' ? (
+                            <>
+                              <CheckCircle2 className="w-4 h-4 mr-2" />
+                              Checked In
+                            </>
+                          ) : (
+                            'Check In'
+                          )}
+                        </Button>
                       </div>
                     </Card>
                   ))}
@@ -315,29 +332,32 @@ export default function StaffCheckIn() {
             {filteredComps.length > 0 && (
               <div>
                 <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                  <Gift className="w-5 h-5" />
+                  <Gift className="w-5 h-5 text-yellow-400" /> {/* Updated icon color */}
                   Comps ({filteredComps.length})
                 </h3>
                 <div className="space-y-2">
-                  {filteredComps.map(c => (
-                    <Card key={c.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+                  {filteredComps.map(comp => (
+                    <Card key={comp.id} className="bg-gradient-to-br from-yellow-900/20 to-transparent border-yellow-500/50 p-4"> {/* Updated card styling */}
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-white font-semibold">{c.name}</p>
-                          <p className="text-[#727CFF] text-sm">{c.email}</p>
-                          {c.reason && <Badge variant="outline" className="mt-1 border-[#727CFF] text-[#727CFF]">{c.reason}</Badge>}
+                          <p className="font-semibold text-white">{comp.name}</p>
+                          <p className="text-sm text-yellow-300">{comp.email}</p>
+                          {comp.reason && <p className="text-xs text-yellow-400">{comp.reason}</p>} {/* Added notes display */}
                         </div>
-                        {c.status === 'checked_in' ? (
-                          <Badge className="bg-green-600">Checked In</Badge>
-                        ) : (
-                          <Button
-                            onClick={() => checkInCompMutation.mutate(c.id)}
-                            className="bg-[#3210FC] hover:bg-[#3210FC]/90"
-                          >
-                            <CheckCircle className="w-4 h-4 mr-2" />
-                            Check In
-                          </Button>
-                        )}
+                        <Button
+                          onClick={() => checkInCompMutation.mutate({ id: comp.id, comp })}
+                          disabled={comp.status === 'checked_in'}
+                          className={comp.status === 'checked_in' ? 'bg-green-600' : 'bg-yellow-600 hover:bg-yellow-700'} {/* Conditional styling */}
+                        >
+                          {comp.status === 'checked_in' ? (
+                            <>
+                              <CheckCircle2 className="w-4 h-4 mr-2" />
+                              Checked In
+                            </>
+                          ) : (
+                            'Check In'
+                          )}
+                        </Button>
                       </div>
                     </Card>
                   ))}
@@ -346,40 +366,102 @@ export default function StaffCheckIn() {
             )}
 
             {/* Members */}
-            {filteredMemberRsvps.length > 0 && (
+            {filteredMembers.length > 0 && ( // Using filteredMembers
               <div>
                 <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                  <Users className="w-5 h-5" />
-                  Members ({filteredMemberRsvps.length})
+                  <UserCheck className="w-5 h-5 text-blue-400" /> {/* Updated icon color */}
+                  Members ({filteredMembers.length})
                 </h3>
                 <div className="space-y-2">
-                  {filteredMemberRsvps.map(r => {
-                    const member = getMemberForEmail(r.user_email);
+                  {filteredMembers.map(rsvp => {
+                    const guestsRemaining = getMemberGuestsRemaining(rsvp.user_email);
+                    const alreadyCheckedIn = eventCheckIns.some(c => c.user_email === rsvp.user_email);
+                    
                     return (
-                      <Card key={r.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+                      <Card key={rsvp.id} className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-500/50 p-4"> {/* Updated card styling */}
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1"> {/* Added flex-1 for spacing */}
+                            <p className="font-semibold text-white">{rsvp.user_name}</p>
+                            <p className="text-sm text-blue-300">{rsvp.user_email}</p>
+                            {guestsRemaining > 0 && (
+                              <p className="text-xs text-green-400 mt-1">
+                                {guestsRemaining} guest pass{guestsRemaining !== 1 ? 'es' : ''} remaining
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex gap-2"> {/* Added flex gap for buttons */}
+                            {guestsRemaining > 0 && !alreadyCheckedIn && ( // Only show if guests remaining and member not checked in
+                              <Button
+                                onClick={() => {
+                                  const guestName = prompt('Enter guest name:');
+                                  if (guestName) {
+                                    checkInGuestMutation.mutate({
+                                      memberEmail: rsvp.user_email,
+                                      guestName
+                                    });
+                                  }
+                                }}
+                                variant="outline"
+                                size="sm"
+                                className="border-green-500/50 text-green-400"
+                              >
+                                + Guest
+                              </Button>
+                            )}
+                            <Button
+                              onClick={() => checkInRSVPMutation.mutate(rsvp)}
+                              disabled={alreadyCheckedIn}
+                              className={alreadyCheckedIn ? 'bg-green-600' : 'bg-blue-600 hover:bg-blue-700'} {/* Conditional styling */}
+                            >
+                              {alreadyCheckedIn ? (
+                                <>
+                                  <CheckCircle2 className="w-4 h-4 mr-2" />
+                                  Checked In
+                                </>
+                              ) : (
+                                'Check In'
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Eventbrite RSVPs Section */}
+            {filteredEventbriteRSVPs.length > 0 && ( // Using filteredEventbriteRSVPs
+              <div>
+                <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
+                  <Ticket className="w-5 h-5 text-orange-400" /> {/* Updated icon and color */}
+                  Eventbrite Tickets ({filteredEventbriteRSVPs.length})
+                </h3>
+                <div className="space-y-2">
+                  {filteredEventbriteRSVPs.map(rsvp => {
+                    const alreadyCheckedIn = eventCheckIns.some(c => c.user_email === rsvp.user_email);
+                    
+                    return (
+                      <Card key={rsvp.id} className="bg-gradient-to-br from-orange-900/20 to-transparent border-orange-500/50 p-4"> {/* Updated card styling */}
                         <div className="flex items-center justify-between">
                           <div>
-                            <p className="text-white font-semibold">{r.user_name}</p>
-                            <p className="text-[#727CFF] text-sm">{r.user_email}</p>
-                            <div className="flex items-center gap-2 mt-1">
-                              {member && (
-                                <>
-                                  <Badge className="bg-[#3210FC] text-white text-xs capitalize">
-                                    {member.membership_tier}
-                                  </Badge>
-                                  <span className="text-green-400 text-xs">
-                                    {member.guests_remaining} guests left
-                                  </span>
-                                </>
-                              )}
-                            </div>
+                            <p className="font-semibold text-white">{rsvp.user_name}</p>
+                            <p className="text-sm text-orange-300">{rsvp.user_email}</p>
                           </div>
                           <Button
-                            onClick={() => createCheckInRecordMutation.mutate(r.id)}
-                            className="bg-[#3210FC] hover:bg-[#3210FC]/90"
+                            onClick={() => checkInRSVPMutation.mutate(rsvp)}
+                            disabled={alreadyCheckedIn}
+                            className={alreadyCheckedIn ? 'bg-green-600' : 'bg-orange-600 hover:bg-orange-700'} {/* Conditional styling */}
                           >
-                            <CheckCircle className="w-4 h-4 mr-2" />
-                            Check In
+                            {alreadyCheckedIn ? (
+                              <>
+                                <CheckCircle2 className="w-4 h-4 mr-2" />
+                                Checked In
+                              </>
+                            ) : (
+                              'Check In'
+                            )}
                           </Button>
                         </div>
                       </Card>
@@ -389,36 +471,7 @@ export default function StaffCheckIn() {
               </div>
             )}
 
-            {/* Eventbrite */}
-            {filteredEventbriteRsvps.length > 0 && (
-              <div>
-                <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
-                  <Star className="w-5 h-5" />
-                  Eventbrite ({filteredEventbriteRsvps.length})
-                </h3>
-                <div className="space-y-2">
-                  {filteredEventbriteRsvps.map(r => (
-                    <Card key={r.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-white font-semibold">{r.user_name}</p>
-                          <p className="text-[#727CFF] text-sm">{r.user_email}</p>
-                        </div>
-                        <Button
-                          onClick={() => createCheckInRecordMutation.mutate(r.id)}
-                          className="bg-[#3210FC] hover:bg-[#3210FC]/90"
-                        >
-                          <CheckCircle className="w-4 h-4 mr-2" />
-                          Check In
-                        </Button>
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {searchQuery && !filteredVolunteers.length && !filteredComps.length && !filteredMemberRsvps.length && !filteredEventbriteRsvps.length && (
+            {searchQuery && !filteredVolunteers.length && !filteredComps.length && !filteredMembers.length && !filteredEventbriteRSVPs.length && (
               <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
                 <AlertCircle className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
                 <p className="text-[#FEFEFE]">No results found</p>
