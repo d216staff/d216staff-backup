@@ -1,6 +1,7 @@
 import React from "react";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
 
 export default function StatsWidget({ 
   icon: Icon, 
@@ -16,33 +17,30 @@ export default function StatsWidget({
     <motion.div
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
+      className="aspect-square"
     >
-      <Card 
-        className={`
-          p-6 cursor-pointer transition-all
-          ${isActive 
-            ? `bg-gradient-to-br ${bgColor} border-2 ${color}` 
-            : `bg-gradient-to-br ${bgColor}/30 border ${color}/50 hover:border-2 hover:${color}`
-          }
-        `}
+      <Card
         onClick={onClick}
+        className={cn(
+          "cursor-pointer transition-all h-full flex flex-col justify-between p-4",
+          `bg-gradient-to-br ${bgColor} border-2`,
+          isActive ? `${color} shadow-lg` : `${color}/50 hover:${color}`,
+          "hover:shadow-xl"
+        )}
       >
-        <div className="flex items-center gap-4">
-          <div className={`p-3 bg-gradient-to-br ${bgColor} rounded-lg`}>
-            <Icon className={`w-6 h-6 ${color.replace('border-', 'text-')}`} />
+        <div className="flex items-start justify-between mb-2">
+          <Icon className={cn("w-8 h-8", isActive ? "text-white" : "text-[#727CFF]")} />
+        </div>
+        
+        <div>
+          <div className={cn("text-3xl font-bold mb-1", isActive ? "text-white" : "text-white")}>
+            {value}
           </div>
-          <div className="flex-1">
-            <p className={`text-2xl font-bold ${isActive ? 'text-white' : 'text-white'}`}>
-              {value}
-            </p>
-            <p className={`text-sm ${isActive ? 'text-white/90' : 'text-[#727CFF]'}`}>
-              {title}
-            </p>
-            {subtitle && (
-              <p className={`text-xs mt-1 ${isActive ? 'text-white/70' : 'text-[#727CFF]/70'}`}>
-                {subtitle}
-              </p>
-            )}
+          <div className={cn("text-sm font-semibold mb-1", isActive ? "text-white" : "text-white")}>
+            {title}
+          </div>
+          <div className={cn("text-xs truncate", isActive ? "text-white/80" : "text-[#727CFF]")}>
+            {subtitle}
           </div>
         </div>
       </Card>
