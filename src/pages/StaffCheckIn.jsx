@@ -9,8 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { 
-  ArrowLeft, Search, CheckCircle, Users, Gift, 
+import {
+  ArrowLeft, Search, CheckCircle, Users, Gift,
   Star, UserCheck, AlertCircle, QrCode, Hash,
   CheckCircle2, Ticket
 } from "lucide-react"; // Added CheckCircle2, Ticket
@@ -77,7 +77,7 @@ export default function StaffCheckIn() {
   });
 
   const checkInVolunteerMutation = useMutation({
-    mutationFn: ({ id, volunteer }) => base44.entities.Volunteer.update(id, { 
+    mutationFn: ({ id, volunteer }) => base44.entities.Volunteer.update(id, {
       status: 'checked_in',
       check_in_time: new Date().toISOString()
     }),
@@ -90,7 +90,7 @@ export default function StaffCheckIn() {
   });
 
   const checkInCompMutation = useMutation({
-    mutationFn: ({ id, comp }) => base44.entities.Comp.update(id, { 
+    mutationFn: ({ id, comp }) => base44.entities.Comp.update(id, {
       status: 'checked_in',
       check_in_time: new Date().toISOString()
     }),
@@ -105,7 +105,7 @@ export default function StaffCheckIn() {
   const checkInGuestMutation = useMutation({
     mutationFn: async ({ memberEmail, guestName }) => {
       const member = allMembers.find(m => m.created_by === memberEmail); // Use allMembers
-      
+
       if (!member) {
         throw new Error('Member not found');
       }
@@ -151,7 +151,7 @@ export default function StaffCheckIn() {
 
       // Optionally update RSVP status if needed, but not strictly required for check-in
       // await base44.entities.RSVP.update(rsvp.id, {
-      //   status: 'checked_in' 
+      //   status: 'checked_in'
       // });
     },
     onSuccess: () => {
@@ -185,7 +185,7 @@ export default function StaffCheckIn() {
             <p className="text-[#727CFF] mb-6">
               Please select an event as "Tonight's List" from Event Management
             </p>
-            <Button 
+            <Button
               onClick={() => navigate(createPageUrl("StaffEvents"))}
               className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
             >
@@ -235,7 +235,7 @@ export default function StaffCheckIn() {
   const filterBySearch = (list, nameField, emailField = 'email') => {
     if (!searchQuery) return list;
     const query = searchQuery.toLowerCase();
-    return list.filter(item => 
+    return list.filter(item =>
       item[nameField]?.toLowerCase().includes(query) ||
       item[emailField]?.toLowerCase().includes(query)
     );
@@ -376,7 +376,7 @@ export default function StaffCheckIn() {
                   {filteredMembers.map(rsvp => {
                     const guestsRemaining = getMemberGuestsRemaining(rsvp.user_email);
                     const alreadyCheckedIn = eventCheckIns.some(c => c.user_email === rsvp.user_email);
-                    
+
                     return (
                       <Card key={rsvp.id} className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-500/50 p-4"> {/* Updated card styling */}
                         <div className="flex items-center justify-between">
@@ -441,7 +441,7 @@ export default function StaffCheckIn() {
                 <div className="space-y-2">
                   {filteredEventbriteRSVPs.map(rsvp => {
                     const alreadyCheckedIn = eventCheckIns.some(c => c.user_email === rsvp.user_email);
-                    
+
                     return (
                       <Card key={rsvp.id} className="bg-gradient-to-br from-orange-900/20 to-transparent border-orange-500/50 p-4"> {/* Updated card styling */}
                         <div className="flex items-center justify-between">
