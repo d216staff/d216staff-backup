@@ -203,6 +203,12 @@ export default function StaffDashboard() {
         }
         return;
       case "attention":
+        // For 'attention', we want to filter by events needing attention directly, 
+        // which is not a standard dateRange filter. 
+        // We'll reset other filters and rely on the activeWidget state to potentially highlight/handle this in the future if needed.
+        // For now, it just clicks, the interactive calendar would reflect the original unfiltered state unless further logic is added.
+        // If the intent is to show only events needing attention, the filtering logic would need adjustment.
+        // For now, it just sets activeWidget.
         break;
       default:
         setActiveWidget(null);
@@ -347,7 +353,7 @@ export default function StaffDashboard() {
           </motion.div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-4 mb-8">
           <StatsWidget
             icon={CalendarCheck}
             title="Events Today"
