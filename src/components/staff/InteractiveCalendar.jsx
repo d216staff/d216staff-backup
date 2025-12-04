@@ -2,13 +2,32 @@ import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight, Calendar, Clock, MapPin, Users, Edit, Trash2, Star } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ChevronLeft, ChevronRight, Clock, MapPin, Users, Edit, Trash2, Star, Plus, X, Paperclip } from "lucide-react";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth, addMonths, subMonths, startOfWeek, endOfWeek } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
+import { base44 } from "@/api/base44Client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import ImageUpload from "../shared/ImageUpload";
 
 export default function InteractiveCalendar({ events, onEventClick, onEditEvent, onDeleteEvent }) {
+  const queryClient = useQueryClient();
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(null);
+  const [showQuickCreate, setShowQuickCreate] = useState(false);
+  const [quickCreateDate, setQuickCreateDate] = useState(null);
+  const [quickEventData, setQuickEventData] = useState({
+    title: "",
+    event_type: "district_house",
+    startHour: 18,
+    startMinute: 0,
+    image_url: ""
+  });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStartY, setDragStartY] = useState(0);
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
@@ -35,6 +54,70 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
     online: "bg-green-500"
   };
 
+  const createEventMutation = useMutation({
+    mutationFn: (eventData) => base44.entities.Event.create(eventData),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-staff-events'] });
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      toast.success('Event created!');
+      setShowQuickCreate(false);
+      setQuickEventData({ title: "", event_type: "district_house", startHour: 18, startMinute: 0, image_url: "" });
+    },
+    onError: (error) => {
+      toast.error(`Failed to create event: ${error.message}`);
+    }
+  });
+
+  const handleQuickCreate = (day, e) => {
+    e.stopPropagation();
+    setQuickCreateDate(day);
+    setShowQuickCreate(true);
+  };
+
+  const handleDragStart = (e) => {
+    setIsDragging(true);
+    setDragStartY(e.clientY || e.touches?.[0]?.clientY || 0);
+  };
+
+  const handleDragMove = (e) => {
+    if (!isDragging) return;
+    const currentY = e.clientY || e.touches?.[0]?.clientY || 0;
+    const delta = dragStartY - currentY;
+    const hourChange = Math.round(delta / 20);
+    
+    let newHour = 18 + hourChange;
+    newHour = Math.max(6, Math.min(23, newHour));
+    
+    setQuickEventData(prev => ({ ...prev, startHour: newHour }));
+  };
+
+  const handleDragEnd = () => {
+    setIsDragging(false);
+  };
+
+  const handleQuickEventSubmit = () => {
+    if (!quickEventData.title.trim()) {
+      toast.error('Please enter an event title');
+      return;
+    }
+
+    const eventDate = new Date(quickCreateDate);
+    eventDate.setHours(quickEventData.startHour, quickEventData.startMinute, 0, 0);
+
+    createEventMutation.mutate({
+      title: quickEventData.title,
+      event_type: quickEventData.event_type,
+      date: eventDate.toISOString(),
+      image_url: quickEventData.image_url || null
+    });
+  };
+
+  const formatHour = (hour) => {
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+    return `${displayHour}:00 ${ampm}`;
+  };
+
   return (
     <div className="space-y-4">
       <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6">
@@ -44,7 +127,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
             <h2 className="text-2xl font-bold text-white">
               {format(currentMonth, "MMMM yyyy")}
             </h2>
-            <p className="text-sm text-[#727CFF]">Click on any date to view events</p>
+            <p className="text-sm text-[#727CFF]">Click + to create, click date to view events</p>
           </div>
           <div className="flex gap-2">
             <Button
@@ -91,28 +174,36 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
             const isSelected = selectedDate && isSameDay(day, selectedDate);
 
             return (
-              <motion.button
+              <motion.div
                 key={idx}
-                onClick={() => setSelectedDate(day)}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+                whileHover={{ scale: 1.02 }}
                 className={`
-                  min-h-[80px] p-2 rounded-lg border-2 transition-all
+                  relative min-h-[80px] p-2 rounded-lg border-2 transition-all cursor-pointer
                   ${isCurrentMonth ? 'text-white' : 'text-[#727CFF]/40'}
                   ${isToday ? 'border-yellow-500 bg-yellow-500/10' : 'border-[#3210FC]/30'}
                   ${isSelected ? 'border-[#3210FC] bg-[#3210FC]/20' : ''}
                   ${dayEvents.length > 0 ? 'hover:border-[#3210FC] hover:bg-[#3210FC]/10' : 'hover:border-[#3210FC]/50'}
                 `}
+                onClick={() => setSelectedDate(day)}
               >
-                <div className="text-right text-sm font-medium mb-1">
-                  {format(day, 'd')}
+                <div className="flex items-start justify-between mb-1">
+                  <span className="text-sm font-semibold text-white">
+                    {format(day, 'd')}
+                  </span>
+                  <button
+                    onClick={(e) => handleQuickCreate(day, e)}
+                    className="w-5 h-5 rounded-full bg-[#3210FC]/30 hover:bg-[#3210FC] flex items-center justify-center transition-all opacity-60 hover:opacity-100"
+                  >
+                    <Plus className="w-3 h-3 text-white" />
+                  </button>
                 </div>
                 {dayEvents.length > 0 && (
                   <div className="space-y-1">
                     {dayEvents.slice(0, 2).map((event) => (
                       <div
                         key={event.id}
-                        className={`w-full h-1 rounded ${eventTypeColors[event.event_type] || 'bg-gray-500'}`}
+                        className={`w-full h-1.5 rounded ${eventTypeColors[event.event_type] || 'bg-gray-500'}`}
+                        title={event.title}
                       />
                     ))}
                     {dayEvents.length > 2 && (
@@ -120,7 +211,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                     )}
                   </div>
                 )}
-              </motion.button>
+              </motion.div>
             );
           })}
         </div>
@@ -141,6 +232,108 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
           </div>
         </div>
       </Card>
+
+      {/* Quick Create Dialog */}
+      <Dialog open={showQuickCreate} onOpenChange={setShowQuickCreate}>
+        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-white text-xl flex items-center gap-2">
+              <Plus className="w-5 h-5 text-[#3210FC]" />
+              Quick Create Event
+            </DialogTitle>
+          </DialogHeader>
+
+          {quickCreateDate && (
+            <div className="space-y-4">
+              <div className="text-center text-[#727CFF] text-sm">
+                {format(quickCreateDate, "EEEE, MMMM d, yyyy")}
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Event Title *</label>
+                <Input
+                  value={quickEventData.title}
+                  onChange={(e) => setQuickEventData({ ...quickEventData, title: e.target.value })}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  placeholder="Enter event title..."
+                  autoFocus
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Event Type</label>
+                <Select 
+                  value={quickEventData.event_type} 
+                  onValueChange={(val) => setQuickEventData({ ...quickEventData, event_type: val })}
+                >
+                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="district_house">The District House</SelectItem>
+                    <SelectItem value="marquee">Marquee Event</SelectItem>
+                    <SelectItem value="online">Online Event</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">
+                  Time - Drag up/down to adjust
+                </label>
+                <div
+                  className="bg-[#3210FC]/20 border border-[#3210FC]/50 rounded-lg p-4 cursor-ns-resize select-none touch-none"
+                  onMouseDown={handleDragStart}
+                  onMouseMove={handleDragMove}
+                  onMouseUp={handleDragEnd}
+                  onMouseLeave={handleDragEnd}
+                  onTouchStart={handleDragStart}
+                  onTouchMove={handleDragMove}
+                  onTouchEnd={handleDragEnd}
+                >
+                  <div className="flex items-center justify-center gap-3">
+                    <Clock className="w-6 h-6 text-[#3210FC]" />
+                    <span className="text-3xl font-bold text-white">
+                      {formatHour(quickEventData.startHour)}
+                    </span>
+                  </div>
+                  <p className="text-center text-[#727CFF] text-xs mt-2">
+                    ↑ Drag up for earlier · Drag down for later ↓
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2 flex items-center gap-2">
+                  <Paperclip className="w-4 h-4" />
+                  Event Image (Optional)
+                </label>
+                <ImageUpload
+                  value={quickEventData.image_url}
+                  onChange={(url) => setQuickEventData({ ...quickEventData, image_url: url })}
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowQuickCreate(false)}
+                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleQuickEventSubmit}
+                  disabled={createEventMutation.isPending}
+                  className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+                >
+                  {createEventMutation.isPending ? 'Creating...' : 'Create Event'}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Selected Date Events */}
       <AnimatePresence>
