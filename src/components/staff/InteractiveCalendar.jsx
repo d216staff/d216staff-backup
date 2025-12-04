@@ -58,7 +58,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
       queryClient.invalidateQueries({ queryKey: ['events'] });
       toast.success('Event created!');
       setShowQuickCreate(false);
-      setQuickEventData({ title: "", event_type: "district_house", startHour: 18, startMinute: 0, image_url: "" });
+      setQuickEventData({ title: "", event_type: "district_house", time: "18:00", image_url: "" });
     },
     onError: (error) => {
       toast.error(`Failed to create event: ${error.message}`);
@@ -71,35 +71,15 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
     setShowQuickCreate(true);
   };
 
-  const handleDragStart = (e) => {
-    setIsDragging(true);
-    setDragStartY(e.clientY || e.touches?.[0]?.clientY || 0);
-  };
-
-  const handleDragMove = (e) => {
-    if (!isDragging) return;
-    const currentY = e.clientY || e.touches?.[0]?.clientY || 0;
-    const delta = dragStartY - currentY;
-    const hourChange = Math.round(delta / 20);
-    
-    let newHour = 18 + hourChange;
-    newHour = Math.max(6, Math.min(23, newHour));
-    
-    setQuickEventData(prev => ({ ...prev, startHour: newHour }));
-  };
-
-  const handleDragEnd = () => {
-    setIsDragging(false);
-  };
-
   const handleQuickEventSubmit = () => {
     if (!quickEventData.title.trim()) {
       toast.error('Please enter an event title');
       return;
     }
 
+    const [hours, minutes] = quickEventData.time.split(':').map(Number);
     const eventDate = new Date(quickCreateDate);
-    eventDate.setHours(quickEventData.startHour, quickEventData.startMinute, 0, 0);
+    eventDate.setHours(hours, minutes, 0, 0);
 
     createEventMutation.mutate({
       title: quickEventData.title,
@@ -107,12 +87,6 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
       date: eventDate.toISOString(),
       image_url: quickEventData.image_url || null
     });
-  };
-
-  const formatHour = (hour) => {
-    const ampm = hour >= 12 ? 'PM' : 'AM';
-    const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
-    return `${displayHour}:00 ${ampm}`;
   };
 
   return (
