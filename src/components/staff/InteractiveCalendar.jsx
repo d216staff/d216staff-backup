@@ -253,12 +253,70 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                   <Clock className="w-4 h-4" />
                   Time
                 </label>
-                <Input
-                  type="time"
-                  value={quickEventData.time}
-                  onChange={(e) => setQuickEventData({ ...quickEventData, time: e.target.value })}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
-                />
+                
+                {/* Quick Presets */}
+                <div className="grid grid-cols-4 gap-2 mb-3">
+                  {[
+                    { label: "10 AM", value: "10:00" },
+                    { label: "12 PM", value: "12:00" },
+                    { label: "2 PM", value: "14:00" },
+                    { label: "4 PM", value: "16:00" },
+                    { label: "5 PM", value: "17:00" },
+                    { label: "6 PM", value: "18:00" },
+                    { label: "7 PM", value: "19:00" },
+                    { label: "8 PM", value: "20:00" },
+                  ].map((preset) => (
+                    <button
+                      key={preset.value}
+                      type="button"
+                      onClick={() => setQuickEventData({ ...quickEventData, time: preset.value })}
+                      className={`px-2 py-2 rounded-lg text-xs font-medium transition-all ${
+                        quickEventData.time === preset.value
+                          ? "bg-[#3210FC] text-white"
+                          : "bg-[#3210FC]/20 text-[#727CFF] hover:bg-[#3210FC]/40"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Custom Time Input */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-[#727CFF]">Or custom:</span>
+                  <div className="flex items-center gap-1 bg-[#3210FC]/20 rounded-lg p-1">
+                    <select
+                      value={quickEventData.time.split(':')[0]}
+                      onChange={(e) => {
+                        const mins = quickEventData.time.split(':')[1];
+                        setQuickEventData({ ...quickEventData, time: `${e.target.value}:${mins}` });
+                      }}
+                      className="bg-transparent text-white text-center appearance-none px-2 py-1 focus:outline-none cursor-pointer"
+                    >
+                      {Array.from({ length: 24 }, (_, i) => i).map((h) => (
+                        <option key={h} value={h.toString().padStart(2, '0')} className="bg-[#20124D]">
+                          {h === 0 ? '12' : h > 12 ? h - 12 : h}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-white font-bold">:</span>
+                    <select
+                      value={quickEventData.time.split(':')[1]}
+                      onChange={(e) => {
+                        const hrs = quickEventData.time.split(':')[0];
+                        setQuickEventData({ ...quickEventData, time: `${hrs}:${e.target.value}` });
+                      }}
+                      className="bg-transparent text-white text-center appearance-none px-2 py-1 focus:outline-none cursor-pointer"
+                    >
+                      {['00', '15', '30', '45'].map((m) => (
+                        <option key={m} value={m} className="bg-[#20124D]">{m}</option>
+                      ))}
+                    </select>
+                    <span className="text-[#727CFF] text-sm px-2">
+                      {parseInt(quickEventData.time.split(':')[0]) >= 12 ? 'PM' : 'AM'}
+                    </span>
+                  </div>
+                </div>
               </div>
 
               <div>
