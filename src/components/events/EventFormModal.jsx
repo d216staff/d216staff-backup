@@ -11,9 +11,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { ExternalLink, Info } from "lucide-react";
+import { ExternalLink, Info, RefreshCw, Calendar } from "lucide-react";
 import ImageUpload from "../shared/ImageUpload";
+import { addDays, addWeeks, addMonths, format, getDay, setDay } from "date-fns";
+
+const DAYS_OF_WEEK = [
+  { value: 0, label: "Sun" },
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+];
 
 export default function EventFormModal({ event, onClose }) {
   const queryClient = useQueryClient();
@@ -33,8 +45,15 @@ export default function EventFormModal({ event, onClose }) {
     eventbrite_url: event?.eventbrite_url || "",
     eventbrite_discount_url: event?.eventbrite_discount_url || "",
     humanitix_id: event?.humanitix_id || "",
-    humanitix_url: event?.humanitix_url || ""
+    humanitix_url: event?.humanitix_url || "",
+    is_recurring: event?.is_recurring || false,
+    recurrence_pattern: event?.recurrence_pattern || "weekly",
+    recurrence_days: event?.recurrence_days || [],
+    recurrence_end_date: event?.recurrence_end_date || ""
   });
+
+  const [generatedDates, setGeneratedDates] = useState([]);
+  const [showPreview, setShowPreview] = useState(false);
 
   const { data: venues = [] } = useQuery({
     queryKey: ['venues'],
@@ -44,6 +63,59 @@ export default function EventFormModal({ event, onClose }) {
     },
     initialData: [],
   });
+
+  const generateRecurringDates = () => {
+    if (!formData.date || !formData.recurrence_end_date) {
+      toast.error("Please set start date and end date");
+      return [];
+    }
+
+    const startDate = new Date(formData.date);
+    const endDate = new Date(formData.recurrence_end_date);
+    const dates = [];
+    let currentDate = new Date(startDate);
+
+    while (currentDate <= endDate) {
+      if (formData.recurrence_pattern === "daily") {
+        dates.push(new Date(currentDate));
+        currentDate = addDays(currentDate, 1);
+      } else if (formData.recurrence_pattern === "weekly") {
+        if (formData.recurrence_days.length > 0) {
+          formData.recurrence_days.forEach(day => {
+            const dayDate = setDay(currentDate, day, { weekStartsOn: 0 });
+            if (dayDate >= startDate && dayDate <= endDate && !dates.some(d => d.getTime() === dayDate.getTime())) {
+              dates.push(new Date(dayDate));
+            }
+          });
+          currentDate = addWeeks(currentDate, 1);
+        } else {
+          dates.push(new Date(currentDate));
+          currentDate = addWeeks(currentDate, 1);
+        }
+      } else if (formData.recurrence_pattern === "biweekly") {
+        if (formData.recurrence_days.length > 0) {
+          formData.recurrence_days.forEach(day => {
+            const dayDate = setDay(currentDate, day, { weekStartsOn: 0 });
+            if (dayDate >= startDate && dayDate <= endDate && !dates.some(d => d.getTime() === dayDate.getTime())) {
+              dates.push(new Date(dayDate));
+            }
+          });
+          currentDate = addWeeks(currentDate, 2);
+        } else {
+          dates.push(new Date(currentDate));
+          currentDate = addWeeks(currentDate, 2);
+        }
+      } else if (formData.recurrence_pattern === "monthly") {
+        dates.push(new Date(currentDate));
+        currentDate = addMonths(currentDate, 1);
+      }
+    }
+
+    const sortedDates = dates.sort((a, b) => a.getTime() - b.getTime());
+    setGeneratedDates(sortedDates);
+    setShowPreview(true);
+    return sortedDates;
+  };
 
   const saveMutation = useMutation({
     mutationFn: (data) => {
@@ -56,7 +128,11 @@ export default function EventFormModal({ event, onClose }) {
         eventbrite_url: data.eventbrite_url || null,
         eventbrite_discount_url: data.eventbrite_discount_url || null,
         humanitix_id: data.humanitix_id || null,
-        humanitix_url: data.humanitix_url || null
+        humanitix_url: data.humanitix_url || null,
+        is_recurring: data.is_recurring || false,
+        recurrence_pattern: data.is_recurring ? data.recurrence_pattern : null,
+        recurrence_days: data.is_recurring ? data.recurrence_days : null,
+        recurrence_end_date: data.is_recurring ? data.recurrence_end_date : null
       };
       
       if (event) {
@@ -75,9 +151,80 @@ export default function EventFormModal({ event, onClose }) {
     },
   });
 
+  const generateEventsMutation = useMutation({
+    mutationFn: async () => {
+      const dates = generatedDates.length > 0 ? generatedDates : generateRecurringDates();
+      if (dates.length === 0) return;
+
+      const baseTime = new Date(formData.date);
+      const hours = baseTime.getHours();
+      const minutes = baseTime.getMinutes();
+
+      const parentEvent = await base44.entities.Event.create({
+        title: formData.title,
+        description: formData.description,
+        event_type: formData.event_type,
+        category: formData.category,
+        date: formData.date,
+        venue_id: formData.venue_id || null,
+        location: formData.location,
+        image_url: formData.image_url,
+        speaker_names: formData.speaker_names.split(",").map(s => s.trim()).filter(Boolean),
+        max_attendees: formData.max_attendees ? parseInt(formData.max_attendees) : null,
+        required_tier: formData.required_tier,
+        is_recurring: true,
+        recurrence_pattern: formData.recurrence_pattern,
+        recurrence_days: formData.recurrence_days,
+        recurrence_end_date: formData.recurrence_end_date
+      });
+
+      const childEvents = dates.slice(1).map(date => {
+        const eventDate = new Date(date);
+        eventDate.setHours(hours, minutes, 0, 0);
+        
+        return {
+          title: formData.title,
+          description: formData.description,
+          event_type: formData.event_type,
+          category: formData.category,
+          date: eventDate.toISOString(),
+          venue_id: formData.venue_id || null,
+          location: formData.location,
+          image_url: formData.image_url,
+          speaker_names: formData.speaker_names.split(",").map(s => s.trim()).filter(Boolean),
+          max_attendees: formData.max_attendees ? parseInt(formData.max_attendees) : null,
+          required_tier: formData.required_tier,
+          parent_event_id: parentEvent.id
+        };
+      });
+
+      if (childEvents.length > 0) {
+        await base44.entities.Event.bulkCreate(childEvents);
+      }
+
+      return { count: dates.length };
+    },
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['all-staff-events'] });
+      toast.success(`Created ${result.count} recurring events!`);
+      onClose();
+    },
+    onError: (error) => {
+      toast.error(`Failed to create events: ${error.message}`);
+    }
+  });
+
   const handleSubmit = (e) => {
     e.preventDefault();
     saveMutation.mutate(formData);
+  };
+
+  const toggleRecurrenceDay = (day) => {
+    const days = formData.recurrence_days.includes(day)
+      ? formData.recurrence_days.filter(d => d !== day)
+      : [...formData.recurrence_days, day];
+    setFormData({ ...formData, recurrence_days: days });
   };
 
   return (
@@ -151,6 +298,106 @@ export default function EventFormModal({ event, onClose }) {
               className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
               required
             />
+          </div>
+
+          {/* Recurring Event Section */}
+          <div className="pt-4 border-t border-[#3210FC]/30">
+            <div className="flex items-center gap-3 mb-4">
+              <Checkbox
+                id="is_recurring"
+                checked={formData.is_recurring}
+                onCheckedChange={(checked) => setFormData({...formData, is_recurring: checked})}
+              />
+              <label htmlFor="is_recurring" className="text-white font-semibold flex items-center gap-2 cursor-pointer">
+                <RefreshCw className="w-4 h-4 text-[#3210FC]" />
+                Recurring Event
+              </label>
+            </div>
+
+            {formData.is_recurring && (
+              <div className="space-y-4 pl-6 border-l-2 border-[#3210FC]/30">
+                <div>
+                  <label className="block text-sm text-[#727CFF] mb-2">Recurrence Pattern</label>
+                  <Select value={formData.recurrence_pattern} onValueChange={(val) => setFormData({...formData, recurrence_pattern: val})}>
+                    <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="daily">Daily</SelectItem>
+                      <SelectItem value="weekly">Weekly</SelectItem>
+                      <SelectItem value="biweekly">Biweekly</SelectItem>
+                      <SelectItem value="monthly">Monthly</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {(formData.recurrence_pattern === "weekly" || formData.recurrence_pattern === "biweekly") && (
+                  <div>
+                    <label className="block text-sm text-[#727CFF] mb-2">Days of Week</label>
+                    <div className="flex gap-2 flex-wrap">
+                      {DAYS_OF_WEEK.map(day => (
+                        <button
+                          key={day.value}
+                          type="button"
+                          onClick={() => toggleRecurrenceDay(day.value)}
+                          className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                            formData.recurrence_days.includes(day.value)
+                              ? "bg-[#3210FC] text-white"
+                              : "bg-[#3210FC]/20 text-[#727CFF] hover:bg-[#3210FC]/40"
+                          }`}
+                        >
+                          {day.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-sm text-[#727CFF] mb-2">Recurrence End Date</label>
+                  <Input
+                    type="date"
+                    value={formData.recurrence_end_date}
+                    onChange={(e) => setFormData({...formData, recurrence_end_date: e.target.value})}
+                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  />
+                </div>
+
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    onClick={generateRecurringDates}
+                    variant="outline"
+                    className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/20"
+                  >
+                    <Calendar className="w-4 h-4 mr-2" />
+                    Preview Schedule
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => generateEventsMutation.mutate()}
+                    disabled={generateEventsMutation.isPending}
+                    className="bg-green-600 hover:bg-green-700 text-white"
+                  >
+                    <RefreshCw className={`w-4 h-4 mr-2 ${generateEventsMutation.isPending ? 'animate-spin' : ''}`} />
+                    Generate All Events
+                  </Button>
+                </div>
+
+                {showPreview && generatedDates.length > 0 && (
+                  <div className="bg-[#3210FC]/10 rounded-lg p-4 max-h-40 overflow-y-auto">
+                    <p className="text-white font-semibold mb-2">{generatedDates.length} events will be created:</p>
+                    <div className="space-y-1">
+                      {generatedDates.map((date, idx) => (
+                        <p key={idx} className="text-[#727CFF] text-sm">
+                          {format(date, "EEEE, MMMM d, yyyy")}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div>
