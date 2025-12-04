@@ -129,11 +129,12 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
         </div>
 
         {/* Calendar Grid */}
-        <div className="grid grid-cols-7 gap-2">
+        <div className="grid grid-cols-7 gap-1 md:gap-2">
           {/* Day Headers */}
-          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-            <div key={day} className="text-center text-sm font-medium text-[#727CFF] py-2">
-              {day}
+          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, idx) => (
+            <div key={idx} className="text-center text-xs md:text-sm font-medium text-[#727CFF] py-1 md:py-2">
+              <span className="md:hidden">{day}</span>
+              <span className="hidden md:inline">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][idx]}</span>
             </div>
           ))}
 
@@ -147,39 +148,51 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
             return (
               <motion.div
                 key={idx}
-                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.95 }}
                 className={`
-                  relative min-h-[80px] p-2 rounded-lg border-2 transition-all cursor-pointer
+                  relative aspect-square md:aspect-auto md:min-h-[80px] p-1 md:p-2 rounded-lg border transition-all cursor-pointer flex flex-col
                   ${isCurrentMonth ? 'text-white' : 'text-[#727CFF]/40'}
-                  ${isToday ? 'border-yellow-500 bg-yellow-500/10' : 'border-[#3210FC]/30'}
-                  ${isSelected ? 'border-[#3210FC] bg-[#3210FC]/20' : ''}
-                  ${dayEvents.length > 0 ? 'hover:border-[#3210FC] hover:bg-[#3210FC]/10' : 'hover:border-[#3210FC]/50'}
+                  ${isToday ? 'border-yellow-500 bg-yellow-500/10 border-2' : 'border-[#3210FC]/30'}
+                  ${isSelected ? 'border-[#3210FC] bg-[#3210FC]/20 border-2' : ''}
+                  ${!isToday && !isSelected ? 'active:bg-[#3210FC]/20' : ''}
                 `}
                 onClick={() => setSelectedDate(day)}
               >
-                <div className="flex items-start justify-between mb-1">
-                  <span className="text-sm font-semibold text-white">
+                <div className="flex items-center justify-center md:justify-between md:items-start flex-1 md:flex-none">
+                  <span className={`text-sm md:text-base font-semibold ${isToday ? 'bg-yellow-500 text-black w-7 h-7 md:w-auto md:h-auto md:bg-transparent md:text-white rounded-full flex items-center justify-center' : ''}`}>
                     {format(day, 'd')}
                   </span>
                   <button
                     onClick={(e) => handleQuickCreate(day, e)}
-                    className="w-5 h-5 rounded-full bg-[#3210FC]/30 hover:bg-[#3210FC] flex items-center justify-center transition-all opacity-60 hover:opacity-100"
+                    className="hidden md:flex w-5 h-5 rounded-full bg-[#3210FC]/30 hover:bg-[#3210FC] items-center justify-center transition-all opacity-60 hover:opacity-100"
                   >
                     <Plus className="w-3 h-3 text-white" />
                   </button>
                 </div>
+                {/* Mobile: dot indicators */}
                 {dayEvents.length > 0 && (
-                  <div className="space-y-1">
-                    {dayEvents.slice(0, 2).map((event) => (
-                      <div
-                        key={event.id}
-                        className={`w-full h-1.5 rounded ${eventTypeColors[event.event_type] || 'bg-gray-500'}`}
-                        title={event.title}
-                      />
-                    ))}
-                    {dayEvents.length > 2 && (
-                      <p className="text-xs text-[#727CFF]">+{dayEvents.length - 2}</p>
-                    )}
+                  <div className="flex justify-center gap-0.5 mt-auto md:mt-1">
+                    <div className="md:hidden flex gap-0.5">
+                      {dayEvents.slice(0, 3).map((event, i) => (
+                        <div
+                          key={i}
+                          className={`w-1.5 h-1.5 rounded-full ${eventTypeColors[event.event_type] || 'bg-gray-500'}`}
+                        />
+                      ))}
+                    </div>
+                    {/* Desktop: bar indicators */}
+                    <div className="hidden md:block space-y-1 w-full">
+                      {dayEvents.slice(0, 2).map((event) => (
+                        <div
+                          key={event.id}
+                          className={`w-full h-1.5 rounded ${eventTypeColors[event.event_type] || 'bg-gray-500'}`}
+                          title={event.title}
+                        />
+                      ))}
+                      {dayEvents.length > 2 && (
+                        <p className="text-xs text-[#727CFF]">+{dayEvents.length - 2}</p>
+                      )}
+                    </div>
                   </div>
                 )}
               </motion.div>
