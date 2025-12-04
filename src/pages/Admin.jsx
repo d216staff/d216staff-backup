@@ -1,4 +1,3 @@
-
 import React from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -125,7 +124,7 @@ export default function Admin() {
         </div>
 
         {/* Admin Sections Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
           {adminSections.map((section, index) => (
             <motion.div
               key={section.title}
