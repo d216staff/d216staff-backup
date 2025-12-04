@@ -93,40 +93,38 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
     <div className="space-y-4">
       <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6">
         {/* Calendar Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-2xl font-bold text-white">
-              {format(currentMonth, "MMMM yyyy")}
-            </h2>
-            <p className="text-sm text-[#727CFF]">Click + to create, click date to view events</p>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              onClick={handleToday}
-              variant="outline"
-              size="sm"
-              className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
-            >
-              Today
-            </Button>
+        <div className="flex items-center justify-between mb-4 md:mb-6">
+          <div className="flex items-center gap-2 md:gap-4">
             <Button
               onClick={handlePrevMonth}
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+              className="text-[#727CFF] hover:bg-[#3210FC]/10 p-1 md:p-2"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-5 h-5" />
             </Button>
+            <h2 className="text-lg md:text-2xl font-bold text-white text-center min-w-[140px] md:min-w-[180px]">
+              {format(currentMonth, "MMM yyyy")}
+            </h2>
             <Button
               onClick={handleNextMonth}
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+              className="text-[#727CFF] hover:bg-[#3210FC]/10 p-1 md:p-2"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-5 h-5" />
             </Button>
           </div>
+          <Button
+            onClick={handleToday}
+            variant="outline"
+            size="sm"
+            className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10 text-xs md:text-sm px-2 md:px-3"
+          >
+            Today
+          </Button>
         </div>
+        <p className="text-xs md:text-sm text-[#727CFF] mb-3 md:mb-4 text-center md:text-left">Tap a date to view events</p>
 
         {/* Calendar Grid */}
         <div className="grid grid-cols-7 gap-1 md:gap-2">
