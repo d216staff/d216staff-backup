@@ -353,7 +353,7 @@ export default function StaffDashboard() {
         </div>
 
         <div className="sticky top-16 z-40 bg-[#20124D]/95 backdrop-blur-sm py-4 -mx-4 md:-mx-6 px-4 md:px-6 mb-4">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 md:gap-4">
             <StatsWidget
               icon={CalendarCheck}
               title="Today"
