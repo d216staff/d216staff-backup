@@ -201,20 +201,32 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap gap-4 mt-6 pt-4 border-t border-[#3210FC]/30">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-blue-500" />
-            <span className="text-xs text-[#727CFF]">District House</span>
+        <div className="flex flex-wrap justify-center md:justify-start gap-3 md:gap-4 mt-4 md:mt-6 pt-3 md:pt-4 border-t border-[#3210FC]/30">
+          <div className="flex items-center gap-1.5 md:gap-2">
+            <div className="w-2 h-2 md:w-3 md:h-3 rounded-full md:rounded bg-blue-500" />
+            <span className="text-[10px] md:text-xs text-[#727CFF]">District House</span>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-purple-500" />
-            <span className="text-xs text-[#727CFF]">Marquee</span>
+          <div className="flex items-center gap-1.5 md:gap-2">
+            <div className="w-2 h-2 md:w-3 md:h-3 rounded-full md:rounded bg-purple-500" />
+            <span className="text-[10px] md:text-xs text-[#727CFF]">Marquee</span>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-green-500" />
-            <span className="text-xs text-[#727CFF]">Online</span>
+          <div className="flex items-center gap-1.5 md:gap-2">
+            <div className="w-2 h-2 md:w-3 md:h-3 rounded-full md:rounded bg-green-500" />
+            <span className="text-[10px] md:text-xs text-[#727CFF]">Online</span>
           </div>
         </div>
+
+        {/* Mobile: Floating Add Button */}
+        {selectedDate && (
+          <div className="md:hidden fixed bottom-24 right-4 z-40">
+            <Button
+              onClick={(e) => handleQuickCreate(selectedDate, e)}
+              className="w-14 h-14 rounded-full bg-[#3210FC] hover:bg-[#3210FC]/90 shadow-lg shadow-[#3210FC]/50"
+            >
+              <Plus className="w-6 h-6" />
+            </Button>
+          </div>
+        )}
       </Card>
 
       {/* Quick Create Dialog */}
