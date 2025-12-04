@@ -22,12 +22,9 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
   const [quickEventData, setQuickEventData] = useState({
     title: "",
     event_type: "district_house",
-    startHour: 18,
-    startMinute: 0,
+    time: "18:00",
     image_url: ""
   });
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStartY, setDragStartY] = useState(0);
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
