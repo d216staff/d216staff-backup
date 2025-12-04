@@ -214,17 +214,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
           </div>
         </div>
 
-        {/* Mobile: Floating Add Button */}
-        {selectedDate && (
-          <div className="md:hidden fixed bottom-24 right-4 z-40">
-            <Button
-              onClick={(e) => handleQuickCreate(selectedDate, e)}
-              className="w-14 h-14 rounded-full bg-[#3210FC] hover:bg-[#3210FC]/90 shadow-lg shadow-[#3210FC]/50"
-            >
-              <Plus className="w-6 h-6" />
-            </Button>
-          </div>
-        )}
+
       </Card>
 
       {/* Quick Create Dialog */}
