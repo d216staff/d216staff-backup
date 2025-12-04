@@ -20,8 +20,8 @@ const navigationItems = [
 ];
 
 const menuItems = [
-  { title: "The District House Events", url: createPageUrl("Events") },
-  { title: "Marquee Events", url: createPageUrl("Events") },
+  { title: "The District House Events", url: createPageUrl("Events") + "?type=district_house" },
+  { title: "Marquee Events", url: createPageUrl("MarqueeEvents") },
   { title: "Online Memberships", url: createPageUrl("Memberships") },
   { title: "Journal (Blog)", url: createPageUrl("Journal") },
   { title: "Shop", url: createPageUrl("Shop") },
