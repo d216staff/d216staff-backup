@@ -352,61 +352,63 @@ export default function StaffDashboard() {
           </motion.div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-          <StatsWidget
-            icon={CalendarCheck}
-            title="Events Today"
-            value={todayEvents.length}
-            subtitle="Click to view"
-            color="border-[#3210FC]"
-            bgColor="from-[#3210FC]/20 to-transparent"
-            onClick={() => handleWidgetClick("today")}
-            isActive={activeWidget === "today"}
-          />
+        <div className="sticky top-16 z-40 bg-[#20124D]/95 backdrop-blur-sm py-4 -mx-4 md:-mx-6 px-4 md:px-6 mb-4">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <StatsWidget
+              icon={CalendarCheck}
+              title="Today"
+              value={todayEvents.length}
+              subtitle="events"
+              color="border-[#3210FC]"
+              bgColor="from-[#3210FC]/20 to-transparent"
+              onClick={() => handleWidgetClick("today")}
+              isActive={activeWidget === "today"}
+            />
 
-          <StatsWidget
-            icon={CalendarDays}
-            title="Tomorrow"
-            value={tomorrowEvents.length}
-            subtitle="Click to view"
-            color="border-blue-500"
-            bgColor="from-blue-900/20 to-transparent"
-            onClick={() => handleWidgetClick("tomorrow")}
-            isActive={activeWidget === "tomorrow"}
-          />
+            <StatsWidget
+              icon={CalendarDays}
+              title="Tomorrow"
+              value={tomorrowEvents.length}
+              subtitle="events"
+              color="border-blue-500"
+              bgColor="from-blue-900/20 to-transparent"
+              onClick={() => handleWidgetClick("tomorrow")}
+              isActive={activeWidget === "tomorrow"}
+            />
 
-          <StatsWidget
-            icon={Calendar}
-            title="This Week"
-            value={thisWeekEvents.length}
-            subtitle="Click to view"
-            color="border-purple-500"
-            bgColor="from-purple-900/20 to-transparent"
-            onClick={() => handleWidgetClick("week")}
-            isActive={activeWidget === "week"}
-          />
+            <StatsWidget
+              icon={Calendar}
+              title="This Week"
+              value={thisWeekEvents.length}
+              subtitle="events"
+              color="border-purple-500"
+              bgColor="from-purple-900/20 to-transparent"
+              onClick={() => handleWidgetClick("week")}
+              isActive={activeWidget === "week"}
+            />
 
-          <StatsWidget
-            icon={Star}
-            title="Tonight's List"
-            value={tonightEvent ? '1' : '0'}
-            subtitle={tonightEvent ? tonightEvent.title : "None set"}
-            color="border-yellow-500"
-            bgColor="from-yellow-900/20 to-transparent"
-            onClick={() => handleWidgetClick("tonight")}
-            isActive={activeWidget === "tonight"}
-          />
+            <StatsWidget
+              icon={Star}
+              title="Tonight"
+              value={tonightEvent ? '1' : '0'}
+              subtitle={tonightEvent ? "active" : "none"}
+              color="border-yellow-500"
+              bgColor="from-yellow-900/20 to-transparent"
+              onClick={() => handleWidgetClick("tonight")}
+              isActive={activeWidget === "tonight"}
+            />
 
-          <StatsWidget
-            icon={AlertCircle}
-            title="Needs Attention"
-            value={eventsNeedingAttention.length}
-            subtitle="No ticket links"
-            color="border-orange-500"
-            bgColor="from-orange-900/20 to-transparent"
-            onClick={() => handleWidgetClick("attention")}
-            isActive={activeWidget === "attention"}
-          />
+            <StatsWidget
+              icon={AlertCircle}
+              title="Attention"
+              value={eventsNeedingAttention.length}
+              subtitle="no tickets"
+              color="border-orange-500"
+              bgColor="from-orange-900/20 to-transparent"
+              onClick={() => handleWidgetClick("attention")}
+              isActive={activeWidget === "attention"}
+            />
+          </div>
         </div>
 
         <div className="mb-8">
