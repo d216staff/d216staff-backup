@@ -249,29 +249,16 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
               </div>
 
               <div>
-                <label className="block text-sm text-[#727CFF] mb-2">
-                  Time - Drag up/down to adjust
+                <label className="block text-sm text-[#727CFF] mb-2 flex items-center gap-2">
+                  <Clock className="w-4 h-4" />
+                  Time
                 </label>
-                <div
-                  className="bg-[#3210FC]/20 border border-[#3210FC]/50 rounded-lg p-4 cursor-ns-resize select-none touch-none"
-                  onMouseDown={handleDragStart}
-                  onMouseMove={handleDragMove}
-                  onMouseUp={handleDragEnd}
-                  onMouseLeave={handleDragEnd}
-                  onTouchStart={handleDragStart}
-                  onTouchMove={handleDragMove}
-                  onTouchEnd={handleDragEnd}
-                >
-                  <div className="flex items-center justify-center gap-3">
-                    <Clock className="w-6 h-6 text-[#3210FC]" />
-                    <span className="text-3xl font-bold text-white">
-                      {formatHour(quickEventData.startHour)}
-                    </span>
-                  </div>
-                  <p className="text-center text-[#727CFF] text-xs mt-2">
-                    ↑ Drag up for earlier · Drag down for later ↓
-                  </p>
-                </div>
+                <Input
+                  type="time"
+                  value={quickEventData.time}
+                  onChange={(e) => setQuickEventData({ ...quickEventData, time: e.target.value })}
+                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                />
               </div>
 
               <div>
