@@ -212,82 +212,97 @@ export default function Layout({ children, currentPageName }) {
         user={user}
       />
 
-      {/* Hamburger Menu Overlay */}
+      {/* Sidebar Drawer Menu */}
       <AnimatePresence>
         {menuOpen && (
-          <motion.div
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "tween", duration: 0.3 }}
-            className="fixed inset-0 z-[100] bg-[#20124D]"
-          >
-            <div className="flex flex-col h-full">
-              <div className="relative p-4 border-b border-[#3210FC]/20">
-                <div className="flex flex-col items-center gap-3">
-                  <img 
-                    src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae526b554_LogoKitforDistrict216_Icon_White_111323.png"
-                    alt="District 216"
-                    className="h-8 w-8"
-                  />
-                  <span className="text-white text-lg font-bold tracking-wider">DISTRICT216</span>
-                </div>
-                <button 
-                  onClick={() => setMenuOpen(false)} 
-                  className="absolute top-4 right-4 text-white p-2"
-                >
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
-
-              <nav className="flex-1 flex flex-col items-center justify-center space-y-8 px-6">
-                {menuItems.map((item) => (
-                  <Link
-                    key={item.title}
-                    to={item.url}
-                    onClick={() => setMenuOpen(false)}
-                    className="text-white text-2xl font-light hover:text-[#3210FC] transition-colors text-center"
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="fixed inset-0 z-[99] bg-black/60 backdrop-blur-sm"
+              onClick={() => setMenuOpen(false)}
+            />
+            {/* Drawer */}
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "tween", duration: 0.3 }}
+              className="fixed top-0 right-0 bottom-0 z-[100] w-80 max-w-[85vw] bg-[#20124D] border-l border-[#3210FC]/30 shadow-2xl"
+            >
+              <div className="flex flex-col h-full">
+                <div className="relative p-4 border-b border-[#3210FC]/20">
+                  <div className="flex items-center gap-3">
+                    <img 
+                      src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae526b554_LogoKitforDistrict216_Icon_White_111323.png"
+                      alt="District 216"
+                      className="h-8 w-8"
+                    />
+                    <span className="text-white text-lg font-bold tracking-wider">DISTRICT216</span>
+                  </div>
+                  <button 
+                    onClick={() => setMenuOpen(false)} 
+                    className="absolute top-4 right-4 text-white p-2 hover:bg-[#3210FC]/20 rounded-lg transition-colors"
                   >
-                    {item.title}
-                  </Link>
-                ))}
-                
-                {isAdmin && (
-                  <>
-                    <Link
-                      to={createPageUrl("Admin")}
-                      onClick={() => setMenuOpen(false)}
-                      className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
-                    >
-                      Admin Dashboard
-                    </Link>
-                    <Link
-                      to={createPageUrl("StaffDashboard")}
-                      onClick={() => setMenuOpen(false)}
-                      className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
-                    >
-                      Staff Dashboard
-                    </Link>
-                    <Link
-                      to={createPageUrl("MediaLibrary")}
-                      onClick={() => setMenuOpen(false)}
-                      className="text-[#727CFF] text-2xl font-light hover:text-white transition-colors text-center"
-                    >
-                      Media Library
-                    </Link>
-                  </>
-                )}
-              </nav>
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
 
-              <div className="p-6">
-                <Link to={createPageUrl("Memberships")} onClick={() => setMenuOpen(false)}>
-                  <Button className="w-full btn-primary text-white py-6 text-lg font-semibold">
-                    BECOME A MEMBER
-                  </Button>
-                </Link>
+                <nav className="flex-1 overflow-y-auto py-4 px-4">
+                  <div className="space-y-1">
+                    {menuItems.map((item) => (
+                      <Link
+                        key={item.title}
+                        to={item.url}
+                        onClick={() => setMenuOpen(false)}
+                        className="block text-white text-base font-light hover:text-[#3210FC] hover:bg-[#3210FC]/10 px-4 py-3 rounded-lg transition-colors"
+                      >
+                        {item.title}
+                      </Link>
+                    ))}
+                  </div>
+                  
+                  {isAdmin && (
+                    <div className="mt-6 pt-6 border-t border-[#3210FC]/20 space-y-1">
+                      <p className="text-[#727CFF] text-xs uppercase tracking-wider px-4 mb-2">Admin</p>
+                      <Link
+                        to={createPageUrl("Admin")}
+                        onClick={() => setMenuOpen(false)}
+                        className="block text-[#727CFF] text-base font-light hover:text-white hover:bg-[#3210FC]/10 px-4 py-3 rounded-lg transition-colors"
+                      >
+                        Admin Dashboard
+                      </Link>
+                      <Link
+                        to={createPageUrl("StaffDashboard")}
+                        onClick={() => setMenuOpen(false)}
+                        className="block text-[#727CFF] text-base font-light hover:text-white hover:bg-[#3210FC]/10 px-4 py-3 rounded-lg transition-colors"
+                      >
+                        Staff Dashboard
+                      </Link>
+                      <Link
+                        to={createPageUrl("MediaLibrary")}
+                        onClick={() => setMenuOpen(false)}
+                        className="block text-[#727CFF] text-base font-light hover:text-white hover:bg-[#3210FC]/10 px-4 py-3 rounded-lg transition-colors"
+                      >
+                        Media Library
+                      </Link>
+                    </div>
+                  )}
+                </nav>
+
+                <div className="p-4 border-t border-[#3210FC]/20">
+                  <Link to={createPageUrl("Memberships")} onClick={() => setMenuOpen(false)}>
+                    <Button className="w-full btn-primary text-white py-4 text-base font-semibold">
+                      BECOME A MEMBER
+                    </Button>
+                  </Link>
+                </div>
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
+          </>
         )}
       </AnimatePresence>
 
