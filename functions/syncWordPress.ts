@@ -20,9 +20,13 @@ Deno.serve(async (req) => {
     }
 
     // Fetch members from WordPress/WooCommerce
+    // WooCommerce expects consumer_key:consumer_secret format
+    const [consumerKey, consumerSecret] = wpKey.includes(':') ? wpKey.split(':') : [wpKey, ''];
+    const authString = consumerSecret ? btoa(`${consumerKey}:${consumerSecret}`) : btoa(wpKey);
+    
     const response = await fetch(`${wpUrl}/wp-json/wc/v3/customers`, {
       headers: {
-        'Authorization': `Basic ${btoa(wpKey)}`
+        'Authorization': `Basic ${authString}`
       }
     });
 
