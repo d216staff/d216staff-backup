@@ -407,7 +407,7 @@ export default function StaffDashboard() {
               icon={Star}
               title="Tonight"
               value={tonightEvent ? '1' : '0'}
-              subtitle={tonightEvent ? "active" : "none"}
+              subtitle={tonightEvent ? tonightEvent.title.substring(0, 15) + (tonightEvent.title.length > 15 ? '...' : '') : "none"}
               color="border-yellow-500"
               bgColor="from-yellow-900/20 to-transparent"
               onClick={() => handleWidgetClick("tonight")}
