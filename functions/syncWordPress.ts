@@ -20,15 +20,16 @@ Deno.serve(async (req) => {
     }
 
     // Fetch members from WordPress/WooCommerce
-    // WooCommerce expects consumer_key:consumer_secret format
+    // Try as query params first (WooCommerce REST API standard)
+    const url = new URL(`${wpUrl}/wp-json/wc/v3/customers`);
     const [consumerKey, consumerSecret] = wpKey.includes(':') ? wpKey.split(':') : [wpKey, ''];
-    const authString = consumerSecret ? btoa(`${consumerKey}:${consumerSecret}`) : btoa(wpKey);
     
-    const response = await fetch(`${wpUrl}/wp-json/wc/v3/customers`, {
-      headers: {
-        'Authorization': `Basic ${authString}`
-      }
-    });
+    if (consumerSecret) {
+      url.searchParams.append('consumer_key', consumerKey);
+      url.searchParams.append('consumer_secret', consumerSecret);
+    }
+    
+    const response = await fetch(url.toString());
 
     if (!response.ok) {
       throw new Error(`WordPress API error: ${response.statusText}`);

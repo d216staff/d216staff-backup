@@ -51,33 +51,39 @@ export default function StaffMembers() {
   const syncWooCommerceMutation = useMutation({
     mutationFn: async () => {
       const response = await base44.functions.invoke('syncWordPress', {});
+      if (response.data?.error) {
+        throw new Error(response.data.error);
+      }
       return response.data;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
       queryClient.invalidateQueries({ queryKey: ['all-users'] });
-      toast.success(data.message || 'WooCommerce sync completed!');
       setSyncingWP(false);
+      toast.success(`✅ ${data.message || 'WooCommerce sync completed!'}`);
     },
     onError: (error) => {
-      toast.error(`WooCommerce sync failed: ${error.message}`);
       setSyncingWP(false);
+      toast.error(`❌ WooCommerce sync failed: ${error.message}`);
     }
   });
 
   const syncCircleMutation = useMutation({
     mutationFn: async () => {
       const response = await base44.functions.invoke('syncCircleSo', {});
+      if (response.data?.error) {
+        throw new Error(response.data.error);
+      }
       return response.data;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
-      toast.success(data.message || 'Circle.so sync completed!');
       setSyncingCircle(false);
+      toast.success(`✅ ${data.message || 'Circle.so sync completed!'}`);
     },
     onError: (error) => {
-      toast.error(`Circle.so sync failed: ${error.message}`);
       setSyncingCircle(false);
+      toast.error(`❌ Circle.so sync failed: ${error.message}`);
     }
   });
 
