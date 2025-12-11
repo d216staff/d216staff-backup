@@ -20,7 +20,8 @@ Deno.serve(async (req) => {
     }
 
     // Fetch members from Circle.so
-    const response = await fetch(`https://app.circle.so/api/v1/community_members?community_id=${communityId}`, {
+    console.log(`Fetching from Circle.so community: ${communityId}`);
+    const response = await fetch(`https://app.circle.so/api/v1/community_members?community_id=${communityId}&per_page=100`, {
       headers: {
         'Authorization': `Token ${apiKey}`,
         'Content-Type': 'application/json'
@@ -28,11 +29,14 @@ Deno.serve(async (req) => {
     });
 
     if (!response.ok) {
-      throw new Error(`Circle.so API error: ${response.statusText}`);
+      const errorText = await response.text();
+      console.error('Circle.so API Error Response:', errorText);
+      throw new Error(`Circle.so API error (${response.status}): ${response.statusText} - ${errorText}`);
     }
 
     const data = await response.json();
     const circleMembers = data.community_members || [];
+    console.log(`Found ${circleMembers.length} members in Circle.so`);
     
     let synced = 0;
     let created = 0;
@@ -41,6 +45,7 @@ Deno.serve(async (req) => {
     for (const circleMember of circleMembers) {
       try {
         const memberEmail = circleMember.email;
+        console.log(`Processing Circle.so member: ${memberEmail}`);
         
         // Check if user exists by circle_so_id or email
         const existingUsers = await base44.asServiceRole.entities.User.filter({ 
@@ -49,7 +54,9 @@ Deno.serve(async (req) => {
 
         const memberData = {
           circle_so_id: circleMember.id.toString(),
-          last_sync_date: new Date().toISOString()
+          last_sync_date: new Date().toISOString(),
+          bio: circleMember.bio || null,
+          profile_photo_url: circleMember.avatar_url || null
         };
 
         // Map Circle.so profile data

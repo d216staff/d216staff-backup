@@ -15,33 +15,46 @@ Deno.serve(async (req) => {
     if (!wpUrl || !wpKey) {
       return Response.json({ 
         error: 'WordPress credentials not configured',
-        message: 'Please set WORDPRESS_API_URL and WORDPRESS_API_KEY in settings'
+        message: 'Please set WORDPRESS_API_URL and WORDPRESS_API_KEY in format: consumer_key:consumer_secret'
       }, { status: 400 });
     }
 
-    // Fetch members from WordPress/WooCommerce
-    // Try as query params first (WooCommerce REST API standard)
-    const url = new URL(`${wpUrl}/wp-json/wc/v3/customers`);
-    const [consumerKey, consumerSecret] = wpKey.includes(':') ? wpKey.split(':') : [wpKey, ''];
-    
-    if (consumerSecret) {
-      url.searchParams.append('consumer_key', consumerKey);
-      url.searchParams.append('consumer_secret', consumerSecret);
+    // Parse consumer key and secret
+    const parts = wpKey.split(':');
+    if (parts.length !== 2) {
+      return Response.json({ 
+        error: 'Invalid WORDPRESS_API_KEY format',
+        message: 'WORDPRESS_API_KEY must be in format: consumer_key:consumer_secret (e.g., ck_xxx:cs_xxx)'
+      }, { status: 400 });
     }
     
+    const [consumerKey, consumerSecret] = parts;
+
+    // Fetch members from WordPress/WooCommerce using query params
+    const url = new URL(`${wpUrl}/wp-json/wc/v3/customers`);
+    url.searchParams.append('consumer_key', consumerKey);
+    url.searchParams.append('consumer_secret', consumerSecret);
+    url.searchParams.append('per_page', '100');
+    
+    console.log('Fetching from URL:', url.origin + url.pathname);
     const response = await fetch(url.toString());
 
     if (!response.ok) {
-      throw new Error(`WordPress API error: ${response.statusText}`);
+      const errorText = await response.text();
+      console.error('WordPress API Error Response:', errorText);
+      throw new Error(`WordPress API error (${response.status}): ${response.statusText} - ${errorText}`);
     }
 
     const wpMembers = await response.json();
+    console.log(`Found ${wpMembers.length} customers in WooCommerce`);
     let synced = 0;
     let created = 0;
     let updated = 0;
 
     for (const wpMember of wpMembers) {
       try {
+        console.log(`Processing WooCommerce customer: ${wpMember.email}`);
+        
         // Check if user exists by wordpress_id or email
         const existingUsers = await base44.asServiceRole.entities.User.filter({ 
           email: wpMember.email 
@@ -49,7 +62,8 @@ Deno.serve(async (req) => {
 
         const memberData = {
           wordpress_id: wpMember.id.toString(),
-          last_sync_date: new Date().toISOString()
+          last_sync_date: new Date().toISOString(),
+          profile_photo_url: wpMember.avatar_url || null
         };
 
         // Determine membership tier from WooCommerce metadata
