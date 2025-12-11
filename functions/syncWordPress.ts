@@ -10,25 +10,15 @@ Deno.serve(async (req) => {
     }
 
     const wpUrl = Deno.env.get('WORDPRESS_API_URL');
-    const wpKey = Deno.env.get('WORDPRESS_API_KEY');
+    const consumerKey = Deno.env.get('WORDPRESS_CONSUMER_KEY');
+    const consumerSecret = Deno.env.get('WORDPRESS_CONSUMER_SECRET');
 
-    if (!wpUrl || !wpKey) {
+    if (!wpUrl || !consumerKey || !consumerSecret) {
       return Response.json({ 
         error: 'WordPress credentials not configured',
-        message: 'Please set WORDPRESS_API_URL and WORDPRESS_API_KEY in format: consumer_key:consumer_secret'
+        message: 'Please set WORDPRESS_API_URL, WORDPRESS_CONSUMER_KEY, and WORDPRESS_CONSUMER_SECRET'
       }, { status: 400 });
     }
-
-    // Parse consumer key and secret
-    const parts = wpKey.split(':');
-    if (parts.length !== 2) {
-      return Response.json({ 
-        error: 'Invalid WORDPRESS_API_KEY format',
-        message: 'WORDPRESS_API_KEY must be in format: consumer_key:consumer_secret (e.g., ck_xxx:cs_xxx)'
-      }, { status: 400 });
-    }
-    
-    const [consumerKey, consumerSecret] = parts;
 
     // Fetch members from WordPress/WooCommerce using query params
     const url = new URL(`${wpUrl}/wp-json/wc/v3/customers`);
