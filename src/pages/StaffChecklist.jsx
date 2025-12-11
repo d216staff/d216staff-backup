@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -81,6 +80,68 @@ export default function StaffChecklist() {
         });
       }
     },
+  });
+
+  const addDefaultTasksMutation = useMutation({
+    mutationFn: async () => {
+      const defaultTasks = [
+        // Setup
+        { task_name: "Set up tables and chairs", task_category: "setup", priority: "high" },
+        { task_name: "Test AV equipment and microphones", task_category: "setup", priority: "high" },
+        { task_name: "Set up registration/check-in table", task_category: "setup", priority: "high" },
+        { task_name: "Place signage and directional signs", task_category: "setup", priority: "medium" },
+        { task_name: "Set up bar area and refreshments", task_category: "setup", priority: "medium" },
+        { task_name: "Arrange lighting and ambiance", task_category: "setup", priority: "medium" },
+        
+        // Breakdown
+        { task_name: "Break down tables and chairs", task_category: "breakdown", priority: "high" },
+        { task_name: "Pack up AV equipment", task_category: "breakdown", priority: "high" },
+        { task_name: "Remove all signage", task_category: "breakdown", priority: "medium" },
+        { task_name: "Pack up bar supplies", task_category: "breakdown", priority: "medium" },
+        { task_name: "Return furniture to storage", task_category: "breakdown", priority: "medium" },
+        
+        // Cleaning
+        { task_name: "Sweep and mop floors", task_category: "cleaning", priority: "high" },
+        { task_name: "Clean bathrooms", task_category: "cleaning", priority: "high" },
+        { task_name: "Wipe down tables and surfaces", task_category: "cleaning", priority: "high" },
+        { task_name: "Empty all trash bins", task_category: "cleaning", priority: "high" },
+        { task_name: "Clean bar area and counters", task_category: "cleaning", priority: "medium" },
+        { task_name: "Vacuum carpeted areas", task_category: "cleaning", priority: "medium" },
+        { task_name: "Clean windows and glass doors", task_category: "cleaning", priority: "low" },
+        
+        // Equipment
+        { task_name: "Count and inventory AV equipment", task_category: "equipment", priority: "high" },
+        { task_name: "Check all equipment for damage", task_category: "equipment", priority: "high" },
+        { task_name: "Charge all batteries and devices", task_category: "equipment", priority: "medium" },
+        { task_name: "Coil and store cables properly", task_category: "equipment", priority: "medium" },
+        { task_name: "Return rented equipment", task_category: "equipment", priority: "medium" },
+        
+        // Security
+        { task_name: "Final walkthrough of all rooms", task_category: "security", priority: "high" },
+        { task_name: "Lock all doors and windows", task_category: "security", priority: "high" },
+        { task_name: "Set security alarm", task_category: "security", priority: "high" },
+        { task_name: "Turn off all lights", task_category: "security", priority: "high" },
+        { task_name: "Check that all exits are secure", task_category: "security", priority: "medium" },
+        { task_name: "Verify HVAC settings", task_category: "security", priority: "low" },
+      ];
+
+      const promises = defaultTasks.map(task => 
+        base44.entities.EventChecklistTask.create({
+          ...task,
+          event_id: tonightEvent.id,
+          is_completed: false
+        })
+      );
+
+      await Promise.all(promises);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['checklist-tasks'] });
+      toast.success('Default tasks added!');
+    },
+    onError: (error) => {
+      toast.error(`Failed to add tasks: ${error.message}`);
+    }
   });
 
   const updateTaskMutation = useMutation({
