@@ -29,12 +29,23 @@ const DAYS_OF_WEEK = [
 
 export default function EventFormModal({ event, onClose }) {
   const queryClient = useQueryClient();
+  const formatDateForInput = (dateString) => {
+    if (!dateString) return "";
+    const date = new Date(dateString);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
   const [formData, setFormData] = useState({
     title: event?.title || "",
     description: event?.description || "",
     event_type: event?.event_type || "district_house",
     category: event?.category || "workshop",
-    date: event?.date ? new Date(event.date).toISOString().slice(0, 16) : "",
+    date: formatDateForInput(event?.date),
     venue_id: event?.venue_id || "",
     location: event?.location || "",
     image_url: event?.image_url || "",
