@@ -30,6 +30,7 @@ import StaffCheckIn from './pages/StaffCheckIn';
 import StaffVolunteers from './pages/StaffVolunteers';
 import StaffVenues from './pages/StaffVenues';
 import StaffVolunteerManagement from './pages/StaffVolunteerManagement';
+import StaffMembers from './pages/StaffMembers';
 import __Layout from './Layout.jsx';
 
 
@@ -66,6 +67,7 @@ export const PAGES = {
     "StaffVolunteers": StaffVolunteers,
     "StaffVenues": StaffVenues,
     "StaffVolunteerManagement": StaffVolunteerManagement,
+    "StaffMembers": StaffMembers,
 }
 
 export const pagesConfig = {

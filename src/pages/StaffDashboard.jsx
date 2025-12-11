@@ -300,6 +300,13 @@ export default function StaffDashboard() {
       badge: todayEvents.length > 0 ? `${todayEvents.length} Today` : null
     },
     {
+      title: "Member Management",
+      description: "View and sync member data",
+      icon: Users,
+      url: createPageUrl("StaffMembers"),
+      color: "from-blue-500 to-indigo-600"
+    },
+    {
       title: "Venue Management",
       description: "Manage event locations and venues",
       icon: MapPin,
