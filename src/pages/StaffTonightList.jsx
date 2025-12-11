@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -37,8 +36,33 @@ export default function StaffTonightList() {
   const { data: tonightEvent } = useQuery({
     queryKey: ['tonight-event'],
     queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
+      const now = new Date();
+      
+      // First check if any event is marked as tonight's list
+      const markedEvents = await base44.entities.Event.filter({ is_tonight_list: true });
+      if (markedEvents.length > 0) {
+        const markedEvent = markedEvents[0];
+        const markedDate = new Date(markedEvent.date);
+        
+        // Only use marked event if it's today or in the future
+        if (markedDate >= new Date(now.toDateString())) {
+          return markedEvent;
+        }
+      }
+      
+      // Find the closest upcoming event (today or future only)
+      const allEvents = await base44.entities.Event.list('date', 100);
+      const upcomingEvents = allEvents.filter(e => {
+        const eventDate = new Date(e.date);
+        return eventDate >= new Date(now.toDateString());
+      });
+      
+      if (upcomingEvents.length > 0) {
+        upcomingEvents.sort((a, b) => new Date(a.date) - new Date(b.date));
+        return upcomingEvents[0];
+      }
+      
+      return null;
     },
   });
 

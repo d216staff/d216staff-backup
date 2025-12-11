@@ -63,16 +63,26 @@ export default function StaffDashboard() {
   const { data: tonightEvent } = useQuery({
     queryKey: ['tonight-list'],
     queryFn: async () => {
+      const now = new Date();
+      
       // First check if any event is marked as tonight's list
       const markedEvents = await base44.entities.Event.filter({ is_tonight_list: true });
       if (markedEvents.length > 0) {
-        return markedEvents[0];
+        const markedEvent = markedEvents[0];
+        const markedDate = new Date(markedEvent.date);
+        
+        // Only use marked event if it's today or in the future
+        if (markedDate >= startOfDay(now)) {
+          return markedEvent;
+        }
       }
       
-      // If none marked, find the closest upcoming or current event
-      const now = new Date();
-      const allUpcoming = await base44.entities.Event.list('-date', 50);
-      const upcomingEvents = allUpcoming.filter(e => new Date(e.date) >= startOfDay(now));
+      // Find the closest upcoming event (today or future only)
+      const allEvents = await base44.entities.Event.list('date', 100);
+      const upcomingEvents = allEvents.filter(e => {
+        const eventDate = new Date(e.date);
+        return eventDate >= startOfDay(now);
+      });
       
       if (upcomingEvents.length > 0) {
         // Sort by date ascending to get the closest event
