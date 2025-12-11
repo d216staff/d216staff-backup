@@ -9,7 +9,7 @@ import {
   Calendar, Users, CheckSquare, Package, 
   ListChecks, UserCheck, ShoppingBag, Settings,
   ArrowRight, AlertCircle, Star,
-  CalendarDays, CalendarCheck, MapPin
+  CalendarDays, CalendarCheck, MapPin, Clock
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -20,6 +20,9 @@ import EventFormModal from "../components/events/EventFormModal";
 import EventDetailsModal from "../components/staff/EventDetailsModal";
 import StatsWidget from "../components/staff/StatsWidget";
 import SearchFilterBar from "../components/staff/SearchFilterBar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
 
 export default function StaffDashboard() {
   const navigate = useNavigate();
@@ -31,6 +34,7 @@ export default function StaffDashboard() {
   const [viewingEvent, setViewingEvent] = useState(null);
   const [activeWidget, setActiveWidget] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [activeTab, setActiveTab] = useState("tonight");
   const [filters, setFilters] = useState({
     eventType: "all",
     category: "all",
@@ -191,6 +195,16 @@ export default function StaffDashboard() {
     const eventDate = new Date(e.date);
     return eventDate >= now && (!e.eventbrite_id && !e.humanitix_id);
   });
+
+  const upcomingEvents = allEvents.filter(e => {
+    const eventDate = new Date(e.date);
+    return eventDate >= now;
+  }).sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  const pastEvents = allEvents.filter(e => {
+    const eventDate = new Date(e.date);
+    return eventDate < now;
+  }).sort((a, b) => new Date(b.date) - new Date(a.date));
 
   const handleWidgetClick = (widgetType) => {
     setActiveWidget(widgetType);
@@ -435,24 +449,231 @@ export default function StaffDashboard() {
           />
         </div>
 
-        <div className="mb-8" ref={calendarRef}>
-          <InteractiveCalendar
-            events={filteredEvents}
-            onEventClick={handleEventClick}
-            onEditEvent={handleEditEvent}
-            onDeleteEvent={handleDeleteEvent}
-          />
-        </div>
+        <div className="mb-8">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 p-1 w-full grid grid-cols-3">
+              <TabsTrigger 
+                value="tonight" 
+                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+              >
+                <Star className="w-4 h-4 mr-2" />
+                Tonight
+              </TabsTrigger>
+              <TabsTrigger 
+                value="upcoming" 
+                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+              >
+                <CalendarDays className="w-4 h-4 mr-2" />
+                Upcoming ({upcomingEvents.length})
+              </TabsTrigger>
+              <TabsTrigger 
+                value="past" 
+                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+              >
+                <Calendar className="w-4 h-4 mr-2" />
+                Past
+              </TabsTrigger>
+            </TabsList>
 
-        {(searchTerm || Object.values(filters).some(f => f !== "all")) && (
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4 mb-8">
-            <p className="text-white">
-              Showing <span className="font-bold text-[#3210FC]">
-                {filteredEvents.length}
-              </span> of {allEvents.length} events
-            </p>
-          </Card>
-        )}
+            <TabsContent value="tonight" className="mt-6">
+              {tonightEvent ? (
+                <Card 
+                  className="bg-gradient-to-br from-yellow-500/20 to-transparent border-yellow-500/50 p-6 hover:border-yellow-500 transition-all cursor-pointer"
+                  onClick={() => handleEventClick(tonightEvent)}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-3">
+                        <Star className="w-6 h-6 text-yellow-500 fill-yellow-500" />
+                        <h3 className="text-2xl font-bold text-white">{tonightEvent.title}</h3>
+                      </div>
+                      
+                      <div className="space-y-2 mb-4">
+                        <div className="flex items-center gap-2 text-[#727CFF]">
+                          <Clock className="w-4 h-4" />
+                          {format(new Date(tonightEvent.date), "EEEE, MMMM d, yyyy 'at' h:mm a")}
+                        </div>
+                        {tonightEvent.location && (
+                          <div className="flex items-center gap-2 text-[#727CFF]">
+                            <MapPin className="w-4 h-4" />
+                            {tonightEvent.location}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <Badge className="bg-yellow-500 text-black capitalize">
+                          {tonightEvent.event_type?.replace('_', ' ')}
+                        </Badge>
+                        {tonightEvent.category && (
+                          <Badge variant="outline" className="border-yellow-500/50 text-yellow-400 capitalize">
+                            {tonightEvent.category}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+
+                    <Button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(createPageUrl("StaffTonightList"));
+                      }}
+                      className="bg-yellow-500 hover:bg-yellow-600 text-black"
+                    >
+                      Manage Event
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </Button>
+                  </div>
+                </Card>
+              ) : (
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+                  <Star className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
+                  <h3 className="text-xl font-semibold text-white mb-2">No Event Selected</h3>
+                  <p className="text-[#727CFF] mb-6">Select an upcoming event to set as tonight's event</p>
+                  <Button
+                    onClick={() => setActiveTab("upcoming")}
+                    variant="outline"
+                    className="border-[#3210FC]/50 text-[#727CFF]"
+                  >
+                    View Upcoming Events
+                  </Button>
+                </Card>
+              )}
+            </TabsContent>
+
+            <TabsContent value="upcoming" className="mt-6">
+              <div className="space-y-3">
+                {upcomingEvents.length > 0 ? (
+                  upcomingEvents.map((event) => (
+                    <Card
+                      key={event.id}
+                      className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4 hover:border-[#3210FC] transition-all cursor-pointer"
+                      onClick={() => handleEventClick(event)}
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                            <h3 className="text-lg font-bold text-white">{event.title}</h3>
+                            {event.is_tonight_list && (
+                              <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                            )}
+                          </div>
+                          
+                          <div className="space-y-1 mb-3">
+                            <div className="flex items-center gap-2 text-sm text-[#727CFF]">
+                              <Clock className="w-4 h-4" />
+                              {format(new Date(event.date), "MMM d, yyyy 'at' h:mm a")}
+                            </div>
+                            {event.location && (
+                              <div className="flex items-center gap-2 text-sm text-[#727CFF]">
+                                <MapPin className="w-4 h-4" />
+                                {event.location}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            <Badge className={`capitalize ${
+                              event.event_type === 'district_house' ? 'bg-blue-500' :
+                              event.event_type === 'marquee' ? 'bg-purple-500' : 'bg-green-500'
+                            } text-white`}>
+                              {event.event_type?.replace('_', ' ')}
+                            </Badge>
+                            {event.category && (
+                              <Badge variant="outline" className="border-[#3210FC]/50 text-[#727CFF] capitalize">
+                                {event.category}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+
+                        <Button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEditEvent(event);
+                          }}
+                          size="sm"
+                          variant="outline"
+                          className="border-[#3210FC]/50 text-[#727CFF]"
+                        >
+                          Edit
+                        </Button>
+                      </div>
+                    </Card>
+                  ))
+                ) : (
+                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+                    <CalendarDays className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
+                    <h3 className="text-xl font-semibold text-white mb-2">No Upcoming Events</h3>
+                    <p className="text-[#727CFF]">Create a new event to get started</p>
+                  </Card>
+                )}
+              </div>
+            </TabsContent>
+
+            <TabsContent value="past" className="mt-6">
+              <div className="space-y-3">
+                {pastEvents.length > 0 ? (
+                  pastEvents.slice(0, 20).map((event) => (
+                    <Card
+                      key={event.id}
+                      className="bg-gradient-to-br from-gray-500/10 to-transparent border-gray-500/30 p-4 hover:border-gray-500/50 transition-all cursor-pointer opacity-75"
+                      onClick={() => handleEventClick(event)}
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <h3 className="text-lg font-bold text-white mb-2">{event.title}</h3>
+                          
+                          <div className="space-y-1 mb-3">
+                            <div className="flex items-center gap-2 text-sm text-[#727CFF]">
+                              <Clock className="w-4 h-4" />
+                              {format(new Date(event.date), "MMM d, yyyy 'at' h:mm a")}
+                            </div>
+                            {event.location && (
+                              <div className="flex items-center gap-2 text-sm text-[#727CFF]">
+                                <MapPin className="w-4 h-4" />
+                                {event.location}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            <Badge className="bg-gray-600 text-white capitalize">
+                              {event.event_type?.replace('_', ' ')}
+                            </Badge>
+                            {event.category && (
+                              <Badge variant="outline" className="border-gray-500/50 text-gray-400 capitalize">
+                                {event.category}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+
+                        <Button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEventClick(event);
+                          }}
+                          size="sm"
+                          variant="ghost"
+                          className="text-[#727CFF]"
+                        >
+                          View
+                        </Button>
+                      </div>
+                    </Card>
+                  ))
+                ) : (
+                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+                    <Calendar className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
+                    <h3 className="text-xl font-semibold text-white mb-2">No Past Events</h3>
+                    <p className="text-[#727CFF]">Past events will appear here</p>
+                  </Card>
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </div>
 
         <div className="mb-6">
           <h2 className="text-2xl font-bold text-white mb-4">Staff Tools</h2>
