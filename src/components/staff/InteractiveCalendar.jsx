@@ -90,8 +90,8 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
   };
 
   return (
-    <div className="space-y-4">
-      <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-3 md:p-6">
+    <div className="space-y-4 relative z-10">
+      <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-3 md:p-6 relative z-10">
         {/* Calendar Header */}
         <div className="flex items-center justify-between mb-4 md:mb-6">
           <div className="flex items-center gap-2 md:gap-4">

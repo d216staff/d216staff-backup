@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -74,29 +73,41 @@ export default function StaffVolunteers() {
   });
 
   const createVolunteerMutation = useMutation({
-    mutationFn: (data) => base44.entities.Volunteer.create({
-      ...data,
-      event_id: tonightEvent.id, // Ensure event_id is included
-      status: 'pending'
-    }),
+    mutationFn: async (data) => {
+      return await base44.entities.Volunteer.create({
+        ...data,
+        event_id: tonightEvent.id,
+        status: 'pending'
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
-      setShowVolunteerDialog(false); // Changed
+      queryClient.invalidateQueries({ queryKey: ['tonight-volunteers'] });
+      setShowVolunteerDialog(false);
       setEditingVolunteer(null);
-      setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" }); // Reset form
+      setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" });
       toast.success('Volunteer added!');
     },
+    onError: (error) => {
+      toast.error(`Failed to add volunteer: ${error.message}`);
+    }
   });
 
   const updateVolunteerMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Volunteer.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      return await base44.entities.Volunteer.update(id, data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
-      setShowVolunteerDialog(false); // Changed
+      queryClient.invalidateQueries({ queryKey: ['tonight-volunteers'] });
+      setShowVolunteerDialog(false);
       setEditingVolunteer(null);
-      setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" }); // Reset form
+      setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" });
       toast.success('Volunteer updated!');
     },
+    onError: (error) => {
+      toast.error(`Failed to update volunteer: ${error.message}`);
+    }
   });
 
   const deleteVolunteerMutation = useMutation({

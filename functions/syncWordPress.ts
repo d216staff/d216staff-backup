@@ -61,8 +61,8 @@ Deno.serve(async (req) => {
           } else {
             // Default allowances by tier if not in metadata
             const tierAllowances = {
-              'business': 6,
-              'marquee': 6,
+              'business': 12,
+              'marquee': 8,
               'tdh': 6,
               'online': 0
             };

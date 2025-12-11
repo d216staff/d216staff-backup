@@ -10,9 +10,10 @@ import { createPageUrl } from "@/utils";
 import {
   ArrowLeft, Search, CheckCircle, Users, Gift,
   UserCheck, AlertCircle, QrCode, Hash,
-  CheckCircle2, Ticket, Package
+  CheckCircle2, Ticket, Package, Calendar, Clock, MapPin
 } from "lucide-react";
 import { toast } from "sonner";
+import { format } from "date-fns";
 
 export default function StaffCheckIn() {
   const navigate = useNavigate();
@@ -263,7 +264,25 @@ export default function StaffCheckIn() {
             Back to Dashboard
           </Button>
           <h1 className="text-3xl font-bold text-white mb-2">Check-In Station</h1>
-          <p className="text-[#727CFF]">{tonightEvent.title}</p>
+          <Card className="bg-gradient-to-br from-[#3210FC]/10 to-transparent border-[#3210FC]/30 p-4 mb-4">
+            <h2 className="text-xl font-bold text-white mb-2">{tonightEvent.title}</h2>
+            <div className="flex items-center gap-4 text-sm text-[#727CFF]">
+              <div className="flex items-center gap-1">
+                <Calendar className="w-4 h-4" />
+                {format(new Date(tonightEvent.date), "MMM d, yyyy")}
+              </div>
+              <div className="flex items-center gap-1">
+                <Clock className="w-4 h-4" />
+                {format(new Date(tonightEvent.date), "h:mm a")}
+              </div>
+              {tonightEvent.location && (
+                <div className="flex items-center gap-1">
+                  <MapPin className="w-4 h-4" />
+                  {tonightEvent.location}
+                </div>
+              )}
+            </div>
+          </Card>
         </div>
 
         <Tabs value={checkInMethod} onValueChange={setCheckInMethod} className="space-y-6">

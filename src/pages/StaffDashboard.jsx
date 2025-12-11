@@ -429,9 +429,9 @@ export default function StaffDashboard() {
 
             <StatsWidget
               icon={Star}
-              title="Tonight"
-              value={tonightEvent ? '1' : '0'}
-              subtitle={tonightEvent ? tonightEvent.title.substring(0, 15) + (tonightEvent.title.length > 15 ? '...' : '') : "none"}
+              title="Today's Event"
+              value={todayEvents.length}
+              subtitle={todayEvents.length > 0 ? todayEvents[0].title.substring(0, 15) + (todayEvents[0].title.length > 15 ? '...' : '') : "none"}
               color="border-yellow-500"
               bgColor="from-yellow-900/20 to-transparent"
               onClick={() => handleWidgetClick("tonight")}
@@ -467,7 +467,7 @@ export default function StaffDashboard() {
                 className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
               >
                 <Star className="w-4 h-4 mr-2" />
-                Tonight
+                Today
               </TabsTrigger>
               <TabsTrigger 
                 value="upcoming" 
