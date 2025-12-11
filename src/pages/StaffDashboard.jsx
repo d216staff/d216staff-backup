@@ -59,8 +59,24 @@ export default function StaffDashboard() {
   const { data: tonightEvent } = useQuery({
     queryKey: ['tonight-list'],
     queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
+      // First check if any event is marked as tonight's list
+      const markedEvents = await base44.entities.Event.filter({ is_tonight_list: true });
+      if (markedEvents.length > 0) {
+        return markedEvents[0];
+      }
+      
+      // If none marked, find the closest upcoming or current event
+      const now = new Date();
+      const allUpcoming = await base44.entities.Event.list('-date', 50);
+      const upcomingEvents = allUpcoming.filter(e => new Date(e.date) >= startOfDay(now));
+      
+      if (upcomingEvents.length > 0) {
+        // Sort by date ascending to get the closest event
+        upcomingEvents.sort((a, b) => new Date(a.date) - new Date(b.date));
+        return upcomingEvents[0];
+      }
+      
+      return null;
     },
     enabled: !!user,
   });
