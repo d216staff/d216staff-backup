@@ -85,44 +85,25 @@ export default function StaffChecklist() {
   const addDefaultTasksMutation = useMutation({
     mutationFn: async () => {
       const defaultTasks = [
-        // Setup
-        { task_name: "Set up tables and chairs", task_category: "setup", priority: "high" },
-        { task_name: "Test AV equipment and microphones", task_category: "setup", priority: "high" },
-        { task_name: "Set up registration/check-in table", task_category: "setup", priority: "high" },
-        { task_name: "Place signage and directional signs", task_category: "setup", priority: "medium" },
-        { task_name: "Set up bar area and refreshments", task_category: "setup", priority: "medium" },
-        { task_name: "Arrange lighting and ambiance", task_category: "setup", priority: "medium" },
+        // Equipment
+        { task_name: "Pause Cameras", task_category: "equipment", priority: "high" },
+        { task_name: "Turn off Gallery Lighting", task_category: "equipment", priority: "medium" },
+        { task_name: "Turn off Projector & Screen", task_category: "equipment", priority: "medium" },
         
         // Breakdown
-        { task_name: "Break down tables and chairs", task_category: "breakdown", priority: "high" },
-        { task_name: "Pack up AV equipment", task_category: "breakdown", priority: "high" },
-        { task_name: "Remove all signage", task_category: "breakdown", priority: "medium" },
-        { task_name: "Pack up bar supplies", task_category: "breakdown", priority: "medium" },
-        { task_name: "Return furniture to storage", task_category: "breakdown", priority: "medium" },
+        { task_name: "Put Away Cameras", task_category: "breakdown", priority: "high" },
+        { task_name: "Put Away Chairs", task_category: "breakdown", priority: "high" },
+        { task_name: "Move Furniture Back", task_category: "breakdown", priority: "high" },
+        { task_name: "Put Away Drinks & Coolers", task_category: "breakdown", priority: "medium" },
         
         // Cleaning
-        { task_name: "Sweep and mop floors", task_category: "cleaning", priority: "high" },
-        { task_name: "Clean bathrooms", task_category: "cleaning", priority: "high" },
-        { task_name: "Wipe down tables and surfaces", task_category: "cleaning", priority: "high" },
-        { task_name: "Empty all trash bins", task_category: "cleaning", priority: "high" },
-        { task_name: "Clean bar area and counters", task_category: "cleaning", priority: "medium" },
-        { task_name: "Vacuum carpeted areas", task_category: "cleaning", priority: "medium" },
-        { task_name: "Clean windows and glass doors", task_category: "cleaning", priority: "low" },
-        
-        // Equipment
-        { task_name: "Count and inventory AV equipment", task_category: "equipment", priority: "high" },
-        { task_name: "Check all equipment for damage", task_category: "equipment", priority: "high" },
-        { task_name: "Charge all batteries and devices", task_category: "equipment", priority: "medium" },
-        { task_name: "Coil and store cables properly", task_category: "equipment", priority: "medium" },
-        { task_name: "Return rented equipment", task_category: "equipment", priority: "medium" },
+        { task_name: "Clean Up Food", task_category: "cleaning", priority: "high" },
+        { task_name: "Clean Up Conference Room Table", task_category: "cleaning", priority: "high" },
+        { task_name: "Wash Dishes & Wipe Counters", task_category: "cleaning", priority: "high" },
         
         // Security
-        { task_name: "Final walkthrough of all rooms", task_category: "security", priority: "high" },
-        { task_name: "Lock all doors and windows", task_category: "security", priority: "high" },
-        { task_name: "Set security alarm", task_category: "security", priority: "high" },
-        { task_name: "Turn off all lights", task_category: "security", priority: "high" },
-        { task_name: "Check that all exits are secure", task_category: "security", priority: "medium" },
-        { task_name: "Verify HVAC settings", task_category: "security", priority: "low" },
+        { task_name: "Turn off Lights", task_category: "security", priority: "high" },
+        { task_name: "Lock Up", task_category: "security", priority: "high" },
       ];
 
       const promises = defaultTasks.map(task => 
