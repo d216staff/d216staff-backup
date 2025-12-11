@@ -290,17 +290,30 @@ export default function StaffChecklist() {
           </div>
         </Card>
 
-        {/* Add Task Button */}
-        <Button
-          onClick={() => {
-            setEditingTask(null); // Clear any editing context
-            setShowAddTask(true);
-          }}
-          className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white mb-6"
-        >
-          <Plus className="w-5 h-5 mr-2" />
-          Add Task
-        </Button>
+        {/* Action Buttons */}
+        <div className="flex gap-3 mb-6">
+          <Button
+            onClick={() => {
+              setEditingTask(null);
+              setShowAddTask(true);
+            }}
+            className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            Add Task
+          </Button>
+          {tasks.length === 0 && (
+            <Button
+              onClick={() => addDefaultTasksMutation.mutate()}
+              disabled={addDefaultTasksMutation.isPending}
+              variant="outline"
+              className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+            >
+              <CheckSquare className="w-5 h-5 mr-2" />
+              {addDefaultTasksMutation.isPending ? 'Adding...' : 'Add Default Tasks'}
+            </Button>
+          )}
+        </div>
 
         {/* Tasks by Category */}
         {tasksByCategory.map((group) => {
