@@ -5,7 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Image, Calendar, BookOpen, Users, Video, MessageCircle, Shield, Crown, QrCode } from "lucide-react";
+import { Image, Calendar, BookOpen, Users, Video, MessageCircle, Shield, Crown, QrCode, Map } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function Admin() {
@@ -101,6 +101,13 @@ export default function Admin() {
       icon: MessageCircle,
       url: createPageUrl("Community"),
       color: "from-orange-600 to-amber-600"
+    },
+    {
+      title: "Roadmap",
+      description: "View product roadmap",
+      icon: Map,
+      url: createPageUrl("Roadmap"),
+      color: "from-teal-600 to-cyan-600"
     }
   ];
 

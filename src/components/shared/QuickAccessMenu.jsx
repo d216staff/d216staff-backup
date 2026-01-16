@@ -8,7 +8,7 @@ import {
   Home, Calendar, PlayCircle, MessageCircle, User, BookOpen,
   ShoppingCart, Store, Sparkles, Users, Video, QrCode,
   Image, Crown, Plus, Settings, BarChart, Shield, FileText,
-  X, LogOut, UserCircle, PlusCircle, ShoppingBag
+  X, LogOut, UserCircle, PlusCircle, ShoppingBag, Map
 } from "lucide-react";
 
 export default function QuickAccessMenu({ isOpen, onClose, user }) {
@@ -38,6 +38,7 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "Settings", icon: Settings, url: createPageUrl("Profile"), color: "from-gray-600 to-slate-600" },
     { title: "Home", icon: Home, url: createPageUrl("Home"), color: "from-[#3210FC] to-[#727CFF]" },
     { title: "Reports", icon: FileText, url: createPageUrl("EventCheckInAdmin"), color: "from-cyan-600 to-blue-600" },
+    { title: "Roadmap", icon: Map, url: createPageUrl("Roadmap"), color: "from-teal-600 to-cyan-600" },
   ];
 
   const memberShortcuts = [
