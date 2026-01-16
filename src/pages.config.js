@@ -1,73 +1,75 @@
-import Home from './pages/Home';
-import Events from './pages/Events';
-import Memberships from './pages/Memberships';
-import Journal from './pages/Journal';
-import ArticleView from './pages/ArticleView';
 import About from './pages/About';
-import Videos from './pages/Videos';
+import Admin from './pages/Admin';
+import AdminPlans from './pages/AdminPlans';
+import AdminSubscriptions from './pages/AdminSubscriptions';
+import ArticleView from './pages/ArticleView';
+import Checkout from './pages/Checkout';
 import Community from './pages/Community';
 import Concierge from './pages/Concierge';
-import Profile from './pages/Profile';
-import Admin from './pages/Admin';
-import MediaLibrary from './pages/MediaLibrary';
-import AdminSubscriptions from './pages/AdminSubscriptions';
-import MarqueeEvents from './pages/MarqueeEvents';
 import EventCheckInAdmin from './pages/EventCheckInAdmin';
 import EventCheckInKiosk from './pages/EventCheckInKiosk';
 import EventScanner from './pages/EventScanner';
+import Events from './pages/Events';
+import Home from './pages/Home';
+import Journal from './pages/Journal';
 import Marketplace from './pages/Marketplace';
-import Checkout from './pages/Checkout';
+import MarqueeEvents from './pages/MarqueeEvents';
+import MediaLibrary from './pages/MediaLibrary';
+import Memberships from './pages/Memberships';
+import Profile from './pages/Profile';
 import Shop from './pages/Shop';
-import AdminPlans from './pages/AdminPlans';
-import StaffDashboard from './pages/StaffDashboard';
-import StaffEvents from './pages/StaffEvents';
-import StaffTonightList from './pages/StaffTonightList';
-import StaffDoorSales from './pages/StaffDoorSales';
-import StaffChecklist from './pages/StaffChecklist';
-import StaffVendors from './pages/StaffVendors';
-import StaffSync from './pages/StaffSync';
 import StaffCheckIn from './pages/StaffCheckIn';
-import StaffVolunteers from './pages/StaffVolunteers';
+import StaffChecklist from './pages/StaffChecklist';
+import StaffDashboard from './pages/StaffDashboard';
+import StaffDoorSales from './pages/StaffDoorSales';
+import StaffEvents from './pages/StaffEvents';
+import StaffMembers from './pages/StaffMembers';
+import StaffSync from './pages/StaffSync';
+import StaffTonightList from './pages/StaffTonightList';
+import StaffVendors from './pages/StaffVendors';
 import StaffVenues from './pages/StaffVenues';
 import StaffVolunteerManagement from './pages/StaffVolunteerManagement';
-import StaffMembers from './pages/StaffMembers';
+import StaffVolunteers from './pages/StaffVolunteers';
+import Videos from './pages/Videos';
+import Roadmap from './pages/Roadmap';
 import __Layout from './Layout.jsx';
 
 
 export const PAGES = {
-    "Home": Home,
-    "Events": Events,
-    "Memberships": Memberships,
-    "Journal": Journal,
-    "ArticleView": ArticleView,
     "About": About,
-    "Videos": Videos,
+    "Admin": Admin,
+    "AdminPlans": AdminPlans,
+    "AdminSubscriptions": AdminSubscriptions,
+    "ArticleView": ArticleView,
+    "Checkout": Checkout,
     "Community": Community,
     "Concierge": Concierge,
-    "Profile": Profile,
-    "Admin": Admin,
-    "MediaLibrary": MediaLibrary,
-    "AdminSubscriptions": AdminSubscriptions,
-    "MarqueeEvents": MarqueeEvents,
     "EventCheckInAdmin": EventCheckInAdmin,
     "EventCheckInKiosk": EventCheckInKiosk,
     "EventScanner": EventScanner,
+    "Events": Events,
+    "Home": Home,
+    "Journal": Journal,
     "Marketplace": Marketplace,
-    "Checkout": Checkout,
+    "MarqueeEvents": MarqueeEvents,
+    "MediaLibrary": MediaLibrary,
+    "Memberships": Memberships,
+    "Profile": Profile,
     "Shop": Shop,
-    "AdminPlans": AdminPlans,
-    "StaffDashboard": StaffDashboard,
-    "StaffEvents": StaffEvents,
-    "StaffTonightList": StaffTonightList,
-    "StaffDoorSales": StaffDoorSales,
-    "StaffChecklist": StaffChecklist,
-    "StaffVendors": StaffVendors,
-    "StaffSync": StaffSync,
     "StaffCheckIn": StaffCheckIn,
-    "StaffVolunteers": StaffVolunteers,
+    "StaffChecklist": StaffChecklist,
+    "StaffDashboard": StaffDashboard,
+    "StaffDoorSales": StaffDoorSales,
+    "StaffEvents": StaffEvents,
+    "StaffMembers": StaffMembers,
+    "StaffSync": StaffSync,
+    "StaffTonightList": StaffTonightList,
+    "StaffVendors": StaffVendors,
     "StaffVenues": StaffVenues,
     "StaffVolunteerManagement": StaffVolunteerManagement,
-    "StaffMembers": StaffMembers,
+    "StaffVolunteers": StaffVolunteers,
+    "Videos": Videos,
+    "Roadmap": Roadmap,
 }
 
 export const pagesConfig = {
