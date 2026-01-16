@@ -35,6 +35,7 @@ Deno.serve(async (req) => {
     }
 
     const data = await response.json();
+    console.log('Circle.so API Response:', JSON.stringify(data, null, 2));
     const circleMembers = data.community_members || [];
     console.log(`Found ${circleMembers.length} members in Circle.so`);
     
