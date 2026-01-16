@@ -17,6 +17,7 @@ import MarqueeEvents from './pages/MarqueeEvents';
 import MediaLibrary from './pages/MediaLibrary';
 import Memberships from './pages/Memberships';
 import Profile from './pages/Profile';
+import Roadmap from './pages/Roadmap';
 import Shop from './pages/Shop';
 import StaffCheckIn from './pages/StaffCheckIn';
 import StaffChecklist from './pages/StaffChecklist';
@@ -31,7 +32,6 @@ import StaffVenues from './pages/StaffVenues';
 import StaffVolunteerManagement from './pages/StaffVolunteerManagement';
 import StaffVolunteers from './pages/StaffVolunteers';
 import Videos from './pages/Videos';
-import Roadmap from './pages/Roadmap';
 import __Layout from './Layout.jsx';
 
 
@@ -55,6 +55,7 @@ export const PAGES = {
     "MediaLibrary": MediaLibrary,
     "Memberships": Memberships,
     "Profile": Profile,
+    "Roadmap": Roadmap,
     "Shop": Shop,
     "StaffCheckIn": StaffCheckIn,
     "StaffChecklist": StaffChecklist,
@@ -69,7 +70,6 @@ export const PAGES = {
     "StaffVolunteerManagement": StaffVolunteerManagement,
     "StaffVolunteers": StaffVolunteers,
     "Videos": Videos,
-    "Roadmap": Roadmap,
 }
 
 export const pagesConfig = {

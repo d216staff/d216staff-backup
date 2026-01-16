@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -63,9 +62,31 @@ export default function StaffSync() {
     }
   });
 
+  const syncCircleMutation = useMutation({
+    mutationFn: async () => {
+      const response = await base44.functions.invoke('syncCircleSo');
+      return response.data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['all-members'] });
+      queryClient.invalidateQueries({ queryKey: ['sync-settings'] });
+      setSyncing(prev => ({ ...prev, circle: false }));
+      toast.success(data.message || 'Circle.so sync completed');
+    },
+    onError: (error) => {
+      setSyncing(prev => ({ ...prev, circle: false }));
+      toast.error(`Circle.so sync failed: ${error.message}`);
+    }
+  });
+
   const handleWordPressSync = () => {
     setSyncing(prev => ({ ...prev, wordpress: true }));
     syncWordPressMutation.mutate();
+  };
+
+  const handleCircleSync = () => {
+    setSyncing(prev => ({ ...prev, circle: true }));
+    syncCircleMutation.mutate();
   };
 
   if (!user) {
@@ -114,27 +135,36 @@ export default function StaffSync() {
             />
           </motion.div>
 
-          {/* Circle.so Integration (Coming Soon) */}
+          {/* Circle.so Integration */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <Card className="bg-gradient-to-br from-gray-800/20 to-transparent border-gray-600/50 p-6">
+            <Card className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-500/50 p-6">
               <div className="flex items-start gap-4">
-                <div className="p-3 bg-gray-800/30 rounded-lg opacity-50">
-                  <Database className="w-8 h-8 text-gray-400" />
+                <div className="p-3 bg-purple-900/30 rounded-lg">
+                  <Database className="w-8 h-8 text-purple-400" />
                 </div>
                 <div className="flex-1">
                   <h3 className="text-xl font-bold text-white mb-2">Circle.so Community Sync</h3>
-                  <p className="text-gray-400 mb-4">
-                    Sync community member data from Circle.so (Coming after launch)
+                  <p className="text-purple-300 mb-4">
+                    Sync community member data from Circle.so
                   </p>
-                  <div className="bg-gray-800/20 rounded-lg p-4">
-                    <p className="text-gray-300 text-sm">
-                      This integration will be configured after Circle.so community launch and WordPress Business plan upgrade.
+                  <div className="bg-purple-900/20 rounded-lg p-4 space-y-2">
+                    <p className="text-purple-200 text-sm">✓ Configured and ready</p>
+                    <p className="text-purple-300 text-sm">
+                      Syncs member profiles, bios, and profile photos
                     </p>
                   </div>
+                  <Button
+                    onClick={handleCircleSync}
+                    disabled={syncing.circle}
+                    className="mt-4 bg-purple-600 hover:bg-purple-700 text-white"
+                  >
+                    <RefreshCw className={`w-4 h-4 mr-2 ${syncing.circle ? 'animate-spin' : ''}`} />
+                    {syncing.circle ? 'Syncing...' : 'Sync Circle.so Members'}
+                  </Button>
                 </div>
               </div>
             </Card>
