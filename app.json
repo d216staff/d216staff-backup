@@ -1,30 +1,44 @@
 {
   "expo": {
-    "name": "district-216-mobile",
-    "slug": "district-216-mobile",
+    "name": "D216",
+    "slug": "district-216",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "scheme": "d216",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#20124D"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.district216.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "D216 uses the camera to scan QR codes for event check-in."
+      }
     },
     "android": {
+      "package": "com.district216.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#20124D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "permissions": ["CAMERA"]
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "D216 uses the camera to scan QR codes for event check-in."
+        }
+      ]
+    ]
   }
 }

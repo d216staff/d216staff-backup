@@ -1,0 +1,162 @@
+# District 216 Staff App — Project Roadmap
+
+> React Native / Expo mobile app for District 216 event management, powered by Supabase.
+
+---
+
+## COMPLETED
+
+### Phase 1: Foundation
+- [x] React Native / Expo SDK 55 project setup
+- [x] TypeScript configuration
+- [x] React Navigation (bottom tabs + native stack, 35 screens)
+- [x] Design system (theme.ts — colors, spacing, radius, shadows, fonts)
+- [x] UI component library (Button, Card, Input, Badge, Common utilities)
+- [x] TanStack React Query for data fetching
+
+### Phase 2: Screen Recreation (34 screens from web app)
+- [x] **Tab screens**: Home, Events, Videos, Community, Profile
+- [x] **Public screens**: About, Memberships, Shop, ArticleView, Journal, MarqueeEvents, Roadmap, Concierge, Marketplace, MediaLibrary, Checkout
+- [x] **Staff screens**: Dashboard, CheckIn, TonightList, Checklist, DoorSales, Events, Members, Volunteers, VolunteerManagement, Sync, Vendors, Venues
+- [x] **Admin screens**: Admin, Plans, Subscriptions, EventCheckInAdmin, EventCheckInKiosk
+- [x] **Scanner**: EventScanner (QR code scanning with expo-camera)
+- [x] **Calendar**: GoogleCalendar (add events to Google Calendar)
+
+### Phase 3: Supabase Migration (Base44 removed)
+- [x] `base44Client.ts` — drop-in Supabase replacement with identical API surface
+  - TABLE_MAP: 25 entity-to-table mappings
+  - FN_MAP: 8 edge function mappings
+  - MongoDB-style filter translator ($ne, $gt, $lt, $in, etc.)
+  - Sort parser (ascending/descending)
+  - EntityAPI with list/filter/create/update/delete/get
+- [x] `AuthContext.tsx` — Supabase Auth (email/password)
+- [x] `config.ts` — Environment-based configuration with fallbacks
+- [x] SQL migration: `001_initial_schema.sql` (26 tables, RLS, indexes)
+
+### Phase 4: Edge Functions (11 Deno functions)
+- [x] `sync-wordpress` — WooCommerce customers → members (supports Basic Auth + consumer keys)
+- [x] `sync-circle` — Circle.so members → members
+- [x] `sync-eventbrite` — Eventbrite events/attendees → events + rsvps
+- [x] `sync-humanitix` — Humanitix orders → rsvps
+- [x] `scheduled-sync-circle` — Scheduled Circle.so sync
+- [x] `send-email` — Transactional email via Resend
+- [x] `send-bulk-volunteer-message` — Bulk email to event volunteers
+- [x] `send-volunteer-reminders` — Automated volunteer shift reminders
+- [x] `eventbrite-webhook` — Incoming Eventbrite event webhooks
+- [x] `humanitix-webhook` — Incoming Humanitix order webhooks
+- [x] `wordpress-webhook` — Incoming WordPress/WooCommerce webhooks
+
+### Phase 5: Integrations & Tooling
+- [x] Google Calendar integration (GoogleCalendarScreen, web-based add-to-calendar)
+- [x] QR code scanner implementation (expo-camera CameraView)
+- [x] Integration setup wizard (`scripts/setup-integrations.mjs`)
+- [x] Environment variable configuration (.env + supabase secrets)
+- [x] .gitignore for secrets
+
+### Phase 6: Bug Fixes
+- [x] Added missing `COLORS.secondary` to theme.ts
+- [x] Fixed `clocked_in` → `checked_in` status check in StaffCheckInScreen
+- [x] Fixed Circle.so API key env var name mismatch (CIRCLE_API_KEY vs CIRCLE_API_TOKEN)
+- [x] Added WordPress Application Password support to sync-wordpress edge function
+
+---
+
+## IN PROGRESS
+
+### Supabase Project Setup
+- [ ] Create Supabase project and get credentials
+- [ ] Run SQL migration (`001_initial_schema.sql`)
+- [ ] Deploy edge functions (`supabase functions deploy`)
+- [ ] Set edge function secrets
+- [ ] Run `node scripts/setup-integrations.mjs` for guided setup
+
+---
+
+## TODO — Next Steps
+
+### Priority 1: Go-Live Essentials
+- [ ] **Set up Supabase project** — Create project, run migration, deploy functions
+- [ ] **Configure real credentials** — Run setup script with actual API keys
+- [ ] **Test authentication flow** — Sign up, sign in, profile load
+- [ ] **Test data sync** — Run each sync function and verify data
+- [ ] **App Store prep** — app.json metadata, splash screen, adaptive icon
+
+### Priority 2: User Experience
+- [ ] **Push notifications** — Expo Notifications for event reminders, check-in confirmations
+- [ ] **Offline support** — Cache critical data with AsyncStorage, queue mutations
+- [ ] **Image handling** — Supabase Storage for event images, avatars, media
+- [ ] **Deep linking** — expo-linking for event URLs, QR codes
+- [ ] **Pull-to-refresh** — Add RefreshControl to all list screens (some already have it)
+- [ ] **Loading skeletons** — Replace "Loading..." text with shimmer placeholders
+- [ ] **Error boundaries** — Graceful error states with retry buttons
+
+### Priority 3: Staff Features
+- [ ] **Staff notifications** — Real-time alerts for new check-ins, door sales
+- [ ] **Event analytics dashboard** — Charts for attendance, check-in rates, revenue
+- [ ] **Volunteer scheduling calendar** — Visual shift planning
+- [ ] **Export data** — CSV export for guest lists, attendance records
+- [ ] **Staff roles/permissions** — Fine-grained access control (door, manager, admin)
+
+### Priority 4: Member Features
+- [ ] **RSVP from app** — Let members RSVP to events directly
+- [ ] **Guest pass management** — Digital guest pass sharing
+- [ ] **Member directory** — Browse community members
+- [ ] **In-app purchases** — Stripe integration for memberships/shop
+- [ ] **Event photo gallery** — Browse/share event photos
+
+### Priority 5: Advanced Integrations
+- [ ] **Google Calendar OAuth** — Full two-way sync (requires OAuth consent)
+- [ ] **Apple Calendar** — Native iOS calendar via expo-calendar
+- [ ] **Stripe payments** — In-app membership upgrades, door sales
+- [ ] **SMS notifications** — Twilio for text check-in codes
+- [ ] **LLM Concierge** — AI-powered event recommendations (OpenAI/Anthropic)
+- [ ] **Real-time chat** — Supabase Realtime for community chat
+- [ ] **Analytics tracking** — Event tracking with Mixpanel/Amplitude
+
+### Priority 6: Production & Distribution
+- [ ] **App Store submission** — iOS App Store via EAS Build
+- [ ] **Google Play submission** — Android via EAS Build
+- [ ] **TestFlight beta** — Internal testing distribution
+- [ ] **OTA updates** — EAS Update for instant code pushes
+- [ ] **Error monitoring** — Sentry for crash reporting
+- [ ] **Performance monitoring** — React Native performance tracking
+- [ ] **CI/CD pipeline** — GitHub Actions for build → test → deploy
+
+---
+
+## Architecture
+
+```
+district-216-mobile/
+├── App.tsx                     # Root: Navigation + Providers
+├── src/
+│   ├── api/base44Client.ts     # Supabase client (drop-in Base44 replacement)
+│   ├── config.ts               # Environment configuration
+│   ├── lib/
+│   │   ├── AuthContext.tsx      # Supabase Auth provider
+│   │   ├── theme.ts            # Design system constants
+│   │   └── queryClient.ts      # TanStack React Query client
+│   ├── screens/                # 35 screen components
+│   └── components/ui/          # Reusable UI components
+├── supabase/
+│   ├── migrations/             # SQL schema
+│   └── functions/              # 11 Deno edge functions
+└── scripts/
+    └── setup-integrations.mjs  # API key setup wizard
+```
+
+## Tech Stack
+| Layer | Technology |
+|-------|-----------|
+| Framework | React Native 0.83.2 + Expo SDK 55 |
+| Language | TypeScript 5.9 |
+| Navigation | React Navigation 7 |
+| State/Data | TanStack React Query 5 |
+| Backend | Supabase (Postgres + Auth + Edge Functions) |
+| Email | Resend |
+| Camera | expo-camera (QR scanning) |
+| External | WordPress, Circle.so, Eventbrite, Humanitix |
+
+---
+
+*Last updated: Session 4*
