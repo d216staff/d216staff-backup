@@ -219,9 +219,24 @@ const auth = {
 
 // ── Functions adapter ────────────────────────────────────────
 
+// Map camelCase function names → kebab-case Supabase Edge Function names
+const FN_MAP = {
+  syncWordPress: 'sync-wordpress',
+  syncCircleSo: 'sync-circle',
+  syncEventbrite: 'sync-eventbrite',
+  syncHumanitix: 'sync-humanitix',
+  scheduledSyncCircle: 'scheduled-sync-circle',
+  sendBulkVolunteerMessage: 'send-bulk-volunteer-message',
+  sendEmail: 'send-email',
+  sendVolunteerReminders: 'send-volunteer-reminders',
+  sendEventReminders: 'send-event-reminders',
+  processPayment: 'process-payment',
+};
+
 const functions = {
   async invoke(name, payload) {
-    const { data, error } = await supabase.functions.invoke(name, {
+    const fnName = FN_MAP[name] || name;
+    const { data, error } = await supabase.functions.invoke(fnName, {
       body: payload ?? {},
     });
     if (error) throw error;
