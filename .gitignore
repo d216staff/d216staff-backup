@@ -42,3 +42,4 @@ supabase/.env.secrets
 # generated native folders
 /ios
 /android
+supabase/.temp/

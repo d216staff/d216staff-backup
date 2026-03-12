@@ -5,11 +5,12 @@ import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { queryClient } from './src/lib/queryClient';
 import { AuthProvider, useAuth } from './src/lib/AuthContext';
 import { COLORS } from './src/lib/theme';
+import { AppHeader } from './src/components/ui/AppHeader';
 
 import { Ionicons } from '@expo/vector-icons';
 
@@ -92,6 +93,29 @@ function TabIcon({ label, focused, color }: { label: string; focused: boolean; c
   );
 }
 
+/**
+ * HOC that wraps any screen component with safe area top padding + AppHeader.
+ * Components are memoized to prevent unnecessary re-renders.
+ */
+const safeAreaCache = new Map<React.ComponentType<any>, React.ComponentType<any>>();
+
+function withSafeArea(ScreenComponent: React.ComponentType<any>) {
+  if (safeAreaCache.has(ScreenComponent)) return safeAreaCache.get(ScreenComponent)!;
+
+  function SafeScreen(props: any) {
+    const insets = useSafeAreaInsets();
+    return (
+      <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: COLORS.background }}>
+        <AppHeader navigation={props.navigation} />
+        <ScreenComponent {...props} />
+      </View>
+    );
+  }
+  SafeScreen.displayName = `SafeArea(${ScreenComponent.displayName || ScreenComponent.name || 'Screen'})`;
+  safeAreaCache.set(ScreenComponent, SafeScreen);
+  return SafeScreen;
+}
+
 function MainTabs() {
   return (
     <Tab.Navigator
@@ -104,6 +128,8 @@ function MainTabs() {
           height: Platform.OS === 'ios' ? 88 : 64,
           paddingBottom: Platform.OS === 'ios' ? 28 : 8,
           paddingTop: 8,
+          position: 'absolute',
+          elevation: 0,
         },
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.textMuted,
@@ -115,35 +141,35 @@ function MainTabs() {
     >
       <Tab.Screen
         name="Home"
-        component={HomeScreen}
+        component={withSafeArea(HomeScreen)}
         options={{
           tabBarIcon: ({ focused, color }) => <TabIcon label="Home" focused={focused} color={color} />,
         }}
       />
       <Tab.Screen
         name="Events"
-        component={EventsScreen}
+        component={withSafeArea(EventsScreen)}
         options={{
           tabBarIcon: ({ focused, color }) => <TabIcon label="Events" focused={focused} color={color} />,
         }}
       />
       <Tab.Screen
         name="Videos"
-        component={VideosScreen}
+        component={withSafeArea(VideosScreen)}
         options={{
           tabBarIcon: ({ focused, color }) => <TabIcon label="Videos" focused={focused} color={color} />,
         }}
       />
       <Tab.Screen
         name="Community"
-        component={CommunityScreen}
+        component={withSafeArea(CommunityScreen)}
         options={{
           tabBarIcon: ({ focused, color }) => <TabIcon label="Community" focused={focused} color={color} />,
         }}
       />
       <Tab.Screen
         name="Profile"
-        component={ProfileScreen}
+        component={withSafeArea(ProfileScreen)}
         options={{
           tabBarIcon: ({ focused, color }) => <TabIcon label="Profile" focused={focused} color={color} />,
         }}
@@ -165,40 +191,40 @@ function AppNavigator() {
       <Stack.Screen name="MainTabs" component={MainTabs} />
 
       {/* Public screens */}
-      <Stack.Screen name="About" component={AboutScreen} />
-      <Stack.Screen name="Memberships" component={MembershipsScreen} />
-      <Stack.Screen name="Shop" component={ShopScreen} />
-      <Stack.Screen name="ArticleView" component={ArticleViewScreen} />
-      <Stack.Screen name="Journal" component={JournalScreen} />
-      <Stack.Screen name="MarqueeEvents" component={MarqueeEventsScreen} />
-      <Stack.Screen name="Roadmap" component={RoadmapScreen} />
-      <Stack.Screen name="Concierge" component={ConciergeScreen} />
-      <Stack.Screen name="Marketplace" component={MarketplaceScreen} />
-      <Stack.Screen name="MediaLibrary" component={MediaLibraryScreen} />
-      <Stack.Screen name="Checkout" component={CheckoutScreen} />
+      <Stack.Screen name="About" component={withSafeArea(AboutScreen)} />
+      <Stack.Screen name="Memberships" component={withSafeArea(MembershipsScreen)} />
+      <Stack.Screen name="Shop" component={withSafeArea(ShopScreen)} />
+      <Stack.Screen name="ArticleView" component={withSafeArea(ArticleViewScreen)} />
+      <Stack.Screen name="Journal" component={withSafeArea(JournalScreen)} />
+      <Stack.Screen name="MarqueeEvents" component={withSafeArea(MarqueeEventsScreen)} />
+      <Stack.Screen name="Roadmap" component={withSafeArea(RoadmapScreen)} />
+      <Stack.Screen name="Concierge" component={withSafeArea(ConciergeScreen)} />
+      <Stack.Screen name="Marketplace" component={withSafeArea(MarketplaceScreen)} />
+      <Stack.Screen name="MediaLibrary" component={withSafeArea(MediaLibraryScreen)} />
+      <Stack.Screen name="Checkout" component={withSafeArea(CheckoutScreen)} />
 
       {/* Staff screens */}
-      <Stack.Screen name="StaffDashboard" component={StaffDashboardScreen} />
-      <Stack.Screen name="StaffCheckIn" component={StaffCheckInScreen} />
-      <Stack.Screen name="StaffTonightList" component={StaffTonightListScreen} />
-      <Stack.Screen name="StaffChecklist" component={StaffChecklistScreen} />
-      <Stack.Screen name="StaffDoorSales" component={StaffDoorSalesScreen} />
-      <Stack.Screen name="StaffEvents" component={StaffEventsScreen} />
-      <Stack.Screen name="StaffMembers" component={StaffMembersScreen} />
-      <Stack.Screen name="StaffVolunteers" component={StaffVolunteersScreen} />
-      <Stack.Screen name="StaffVolunteerManagement" component={StaffVolunteerManagementScreen} />
-      <Stack.Screen name="StaffSync" component={StaffSyncScreen} />
-      <Stack.Screen name="StaffVendors" component={StaffVendorsScreen} />
-      <Stack.Screen name="StaffVenues" component={StaffVenuesScreen} />
-      <Stack.Screen name="EventScanner" component={EventScannerScreen} />
+      <Stack.Screen name="StaffDashboard" component={withSafeArea(StaffDashboardScreen)} />
+      <Stack.Screen name="StaffCheckIn" component={withSafeArea(StaffCheckInScreen)} />
+      <Stack.Screen name="StaffTonightList" component={withSafeArea(StaffTonightListScreen)} />
+      <Stack.Screen name="StaffChecklist" component={withSafeArea(StaffChecklistScreen)} />
+      <Stack.Screen name="StaffDoorSales" component={withSafeArea(StaffDoorSalesScreen)} />
+      <Stack.Screen name="StaffEvents" component={withSafeArea(StaffEventsScreen)} />
+      <Stack.Screen name="StaffMembers" component={withSafeArea(StaffMembersScreen)} />
+      <Stack.Screen name="StaffVolunteers" component={withSafeArea(StaffVolunteersScreen)} />
+      <Stack.Screen name="StaffVolunteerManagement" component={withSafeArea(StaffVolunteerManagementScreen)} />
+      <Stack.Screen name="StaffSync" component={withSafeArea(StaffSyncScreen)} />
+      <Stack.Screen name="StaffVendors" component={withSafeArea(StaffVendorsScreen)} />
+      <Stack.Screen name="StaffVenues" component={withSafeArea(StaffVenuesScreen)} />
+      <Stack.Screen name="EventScanner" component={withSafeArea(EventScannerScreen)} />
 
       {/* Admin screens */}
-      <Stack.Screen name="Admin" component={AdminScreen} />
-      <Stack.Screen name="AdminPlans" component={AdminPlansScreen} />
-      <Stack.Screen name="AdminSubscriptions" component={AdminSubscriptionsScreen} />
-      <Stack.Screen name="EventCheckInAdmin" component={EventCheckInAdminScreen} />
-      <Stack.Screen name="EventCheckInKiosk" component={EventCheckInKioskScreen} />
-      <Stack.Screen name="GoogleCalendar" component={GoogleCalendarScreen} />
+      <Stack.Screen name="Admin" component={withSafeArea(AdminScreen)} />
+      <Stack.Screen name="AdminPlans" component={withSafeArea(AdminPlansScreen)} />
+      <Stack.Screen name="AdminSubscriptions" component={withSafeArea(AdminSubscriptionsScreen)} />
+      <Stack.Screen name="EventCheckInAdmin" component={withSafeArea(EventCheckInAdminScreen)} />
+      <Stack.Screen name="EventCheckInKiosk" component={withSafeArea(EventCheckInKioskScreen)} />
+      <Stack.Screen name="GoogleCalendar" component={withSafeArea(GoogleCalendarScreen)} />
     </Stack.Navigator>
   );
 }

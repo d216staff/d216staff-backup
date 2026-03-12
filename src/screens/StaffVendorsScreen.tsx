@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Modal } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
@@ -11,12 +11,32 @@ import { Input } from '../components/ui/Input';
 import { HeaderBack, SearchBar, StatsCard, LoadingScreen } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 
-export default function StaffVendorsScreen({ navigation }: any) {
+const VENDOR_STATUSES = ['pending', 'checked_in', 'setup_complete', 'checked_out'] as const;
+const STATUS_COLORS: Record<string, string> = {
+  pending: COLORS.warning, checked_in: COLORS.info, setup_complete: COLORS.success, checked_out: COLORS.textMuted,
+};
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Pending', checked_in: 'Checked In', setup_complete: 'Setup Done', checked_out: 'Checked Out',
+};
+
+const EMPTY_FORM = { vendor_name: '', contact_person: '', contact_email: '', contact_phone: '', category: '', setup_location: '', notes: '' };
+
+export default function StaffVendorsScreen({ navigation, route }: any) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
-  const [showAddVendor, setShowAddVendor] = useState(false);
-  const [vendorForm, setVendorForm] = useState({ name: '', contact_person: '', contact_email: '', category: '', setup_location: '' });
+  const [showForm, setShowForm] = useState(false);
+  const [editingCheckIn, setEditingCheckIn] = useState<any>(null);
+  const [form, setForm] = useState({ ...EMPTY_FORM });
+
+  useEffect(() => {
+    if (route?.params?.openCreate) {
+      setEditingCheckIn(null);
+      setForm({ ...EMPTY_FORM });
+      setShowForm(true);
+      navigation.setParams({ openCreate: undefined });
+    }
+  }, [route?.params?.openCreate]);
 
   const { data: tonightEvent } = useQuery({
     queryKey: ['tonight-event'],
@@ -27,50 +47,71 @@ export default function StaffVendorsScreen({ navigation }: any) {
     enabled: !!user,
   });
 
-  const { data: vendors = [] } = useQuery({
-    queryKey: ['vendors'],
-    queryFn: () => base44.entities.Vendor.list(),
-    enabled: !!user,
-  });
-
   const { data: vendorCheckIns = [] } = useQuery({
     queryKey: ['vendor-checkins', tonightEvent?.id],
     queryFn: () => base44.entities.VendorCheckIn.filter({ event_id: tonightEvent.id }),
     enabled: !!tonightEvent,
   });
 
-  const createVendorCheckInMutation = useMutation({
-    mutationFn: (data: any) => base44.entities.VendorCheckIn.create({
-      ...data,
-      event_id: tonightEvent.id,
-      status: 'pending',
-    }),
+  const saveMutation = useMutation({
+    mutationFn: (data: any) => {
+      if (editingCheckIn) return base44.entities.VendorCheckIn.update(editingCheckIn.id, data);
+      return base44.entities.VendorCheckIn.create({ ...data, event_id: tonightEvent.id, status: 'pending' });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
-      setShowAddVendor(false);
-      setVendorForm({ name: '', contact_person: '', contact_email: '', category: '', setup_location: '' });
-      Alert.alert('Vendor added to event!');
+      setShowForm(false);
+      setEditingCheckIn(null);
+      setForm({ ...EMPTY_FORM });
+      Alert.alert(editingCheckIn ? 'Vendor updated!' : 'Vendor added!');
+    },
+    onError: (err: any) => Alert.alert('Error', err.message),
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => {
+      const update: any = { status };
+      if (status === 'checked_in') update.check_in_time = new Date().toISOString();
+      if (status === 'checked_out') update.check_out_time = new Date().toISOString();
+      return base44.entities.VendorCheckIn.update(id, update);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
     },
   });
 
-  const checkInVendorMutation = useMutation({
-    mutationFn: ({ id }: any) => base44.entities.VendorCheckIn.update(id, {
-      status: 'checked_in',
-      check_in_time: new Date().toISOString(),
-    }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
-      Alert.alert('Vendor checked in!');
-    },
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => base44.entities.VendorCheckIn.delete(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] }),
   });
+
+  const openEdit = (v: any) => {
+    setEditingCheckIn(v);
+    setForm({
+      vendor_name: v.vendor_name || '',
+      contact_person: v.contact_person || '',
+      contact_email: v.contact_email || '',
+      contact_phone: v.contact_phone || '',
+      category: v.category || '',
+      setup_location: v.setup_location || '',
+      notes: v.notes || '',
+    });
+    setShowForm(true);
+  };
+
+  const getNextStatus = (current: string) => {
+    const idx = VENDOR_STATUSES.indexOf(current as any);
+    return idx < VENDOR_STATUSES.length - 1 ? VENDOR_STATUSES[idx + 1] : null;
+  };
 
   const filteredVendorCheckIns = vendorCheckIns.filter((v: any) =>
-    !searchQuery ||
-    v.vendor_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    v.contact_person?.toLowerCase().includes(searchQuery.toLowerCase())
+    !searchQuery || v.vendor_name?.toLowerCase().includes(searchQuery.toLowerCase()) || v.contact_person?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const checkedIn = vendorCheckIns.filter((v: any) => v.status === 'checked_in' || v.status === 'setup_complete').length;
+  const statusCounts: Record<string, number> = { pending: 0, checked_in: 0, setup_complete: 0, checked_out: 0 };
+  vendorCheckIns.forEach((v: any) => { statusCounts[v.status] = (statusCounts[v.status] || 0) + 1; });
+
+  const updateField = (key: string, val: any) => setForm((f) => ({ ...f, [key]: val }));
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: COLORS.background }} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}>
@@ -78,7 +119,7 @@ export default function StaffVendorsScreen({ navigation }: any) {
 
       {!tonightEvent ? (
         <Card style={{ padding: SPACING.xl, alignItems: 'center' }}>
-          <Icon name="warning" size={48} color={COLORS.warning || '#FFA500'} />
+          <Icon name="warning" size={48} color={COLORS.warning} />
           <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginTop: SPACING.md, marginBottom: SPACING.sm }}>No Event Selected</Text>
           <Button title="Go to Events" onPress={() => navigation.navigate('StaffEvents')} />
         </Card>
@@ -91,76 +132,91 @@ export default function StaffVendorsScreen({ navigation }: any) {
             </Text>
           </Card>
 
-          <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg }}>
-            <StatsCard title="Vendors" value={vendorCheckIns.length} color={COLORS.cyan} />
-            <StatsCard title="Checked In" value={checkedIn} color={COLORS.success} />
-            <StatsCard title="Pending" value={vendorCheckIns.length - checkedIn} color={COLORS.warning} />
+          <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg, flexWrap: 'wrap' }}>
+            <StatsCard title="Total" value={vendorCheckIns.length} color={COLORS.cyan} />
+            <StatsCard title="Pending" value={statusCounts.pending} color={COLORS.warning} />
+            <StatsCard title="In" value={statusCounts.checked_in} color={COLORS.info} />
+            <StatsCard title="Setup" value={statusCounts.setup_complete} color={COLORS.success} />
           </View>
 
-          <Button title="+ Add Vendor" onPress={() => setShowAddVendor(true)} style={{ marginBottom: SPACING.lg }} />
+          <Button title="+ Add Vendor" onPress={() => { setEditingCheckIn(null); setForm({ ...EMPTY_FORM }); setShowForm(true); }} style={{ marginBottom: SPACING.lg }} />
           <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search vendors..." />
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.lg, marginBottom: SPACING.md }}>
-            <Icon name="cube" size={18} color={COLORS.white} style={{ marginRight: SPACING.xs }} />
-            <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>
-              Vendors ({filteredVendorCheckIns.length})
-            </Text>
-          </View>
+          <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold', marginTop: SPACING.lg, marginBottom: SPACING.md }}>
+            Vendors ({filteredVendorCheckIns.length})
+          </Text>
 
-          {filteredVendorCheckIns.map((v: any) => (
-            <Card key={v.id} style={{ marginBottom: SPACING.md, padding: SPACING.md }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 15 }}>{v.vendor_name}</Text>
-                  <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>{v.contact_person}</Text>
-                  {v.setup_location && (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                      <Icon name="location" size={11} color={COLORS.textMuted} style={{ marginRight: 3 }} />
-                      <Text style={{ color: COLORS.textMuted, fontSize: 11 }}>{v.setup_location}</Text>
+          {filteredVendorCheckIns.map((v: any) => {
+            const next = getNextStatus(v.status);
+            return (
+              <Card key={v.id} style={{ marginBottom: SPACING.md, padding: SPACING.md }}>
+                <TouchableOpacity onPress={() => openEdit(v)} activeOpacity={0.7}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 15 }}>{v.vendor_name}</Text>
+                      {v.contact_person && <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>{v.contact_person}</Text>}
+                      {v.setup_location && (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                          <Icon name="location" size={11} color={COLORS.textMuted} style={{ marginRight: 3 }} />
+                          <Text style={{ color: COLORS.textMuted, fontSize: 11 }}>{v.setup_location}</Text>
+                        </View>
+                      )}
+                      {v.category && <Badge color={COLORS.blue} style={{ marginTop: 4 }}>{v.category}</Badge>}
                     </View>
+                    <Badge color={STATUS_COLORS[v.status] || COLORS.textMuted}>{STATUS_LABELS[v.status] || v.status}</Badge>
+                  </View>
+                </TouchableOpacity>
+
+                {/* Status transition + actions */}
+                <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm, flexWrap: 'wrap' }}>
+                  {next && (
+                    <Button
+                      title={`→ ${STATUS_LABELS[next]}`}
+                      size="sm"
+                      onPress={() => statusMutation.mutate({ id: v.id, status: next })}
+                    />
                   )}
+                  <Button title="Edit" size="sm" variant="outline" onPress={() => openEdit(v)} />
+                  <Button title="Delete" size="sm" variant="danger" onPress={() => Alert.alert('Delete', 'Remove this vendor?', [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Delete', style: 'destructive', onPress: () => deleteMutation.mutate(v.id) },
+                  ])} />
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
-                  {v.status === 'checked_in' || v.status === 'setup_complete' ? (
-                    <Badge color={COLORS.success}>{v.status === 'setup_complete' ? 'Setup Done' : 'In'}</Badge>
-                  ) : (
-                    <Button title="Check In" size="sm" onPress={() => checkInVendorMutation.mutate({ id: v.id })} />
-                  )}
-                </View>
-              </View>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </>
       )}
 
-      {/* Add Vendor Modal */}
-      <Modal visible={showAddVendor} animationType="slide" transparent>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: SPACING.lg }}>
-          <Card style={{ padding: SPACING.xl }}>
-            <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.lg }}>Add Vendor to Event</Text>
-            <Input label="Vendor Name" value={vendorForm.name} onChangeText={(v: string) => setVendorForm({ ...vendorForm, name: v })} />
-            <Input label="Contact Person" value={vendorForm.contact_person} onChangeText={(v: string) => setVendorForm({ ...vendorForm, contact_person: v })} style={{ marginTop: SPACING.md }} />
-            <Input label="Contact Email" value={vendorForm.contact_email} onChangeText={(v: string) => setVendorForm({ ...vendorForm, contact_email: v })} style={{ marginTop: SPACING.md }} />
-            <Input label="Category" value={vendorForm.category} onChangeText={(v: string) => setVendorForm({ ...vendorForm, category: v })} style={{ marginTop: SPACING.md }} />
-            <Input label="Setup Location" value={vendorForm.setup_location} onChangeText={(v: string) => setVendorForm({ ...vendorForm, setup_location: v })} style={{ marginTop: SPACING.md }} />
-            <View style={{ flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.xl }}>
-              <Button title="Cancel" variant="outline" onPress={() => setShowAddVendor(false)} style={{ flex: 1 }} />
-              <Button
-                title="Add"
-                onPress={() => {
-                  if (!vendorForm.name) { Alert.alert('Error', 'Vendor name required'); return; }
-                  createVendorCheckInMutation.mutate({
-                    vendor_name: vendorForm.name,
-                    contact_person: vendorForm.contact_person,
-                    contact_email: vendorForm.contact_email,
-                    setup_location: vendorForm.setup_location,
-                  });
-                }}
-                loading={createVendorCheckInMutation.isPending}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </Card>
+      {/* Add/Edit Vendor Modal */}
+      <Modal visible={showForm} animationType="slide" transparent>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
+          <ScrollView bounces={false}>
+            <Card style={{ padding: SPACING.xl }}>
+              <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.lg }}>
+                {editingCheckIn ? 'Edit Vendor' : 'Add Vendor to Event'}
+              </Text>
+              <Input label="Vendor Name *" value={form.vendor_name} onChangeText={(v: string) => updateField('vendor_name', v)} />
+              <Input label="Contact Person" value={form.contact_person} onChangeText={(v: string) => updateField('contact_person', v)} style={{ marginTop: SPACING.md }} />
+              <Input label="Contact Email" value={form.contact_email} onChangeText={(v: string) => updateField('contact_email', v)} keyboardType="email-address" autoCapitalize="none" style={{ marginTop: SPACING.md }} />
+              <Input label="Contact Phone" value={form.contact_phone} onChangeText={(v: string) => updateField('contact_phone', v)} keyboardType="phone-pad" style={{ marginTop: SPACING.md }} />
+              <Input label="Category" value={form.category} onChangeText={(v: string) => updateField('category', v)} style={{ marginTop: SPACING.md }} />
+              <Input label="Setup Location" value={form.setup_location} onChangeText={(v: string) => updateField('setup_location', v)} style={{ marginTop: SPACING.md }} />
+              <Input label="Notes" value={form.notes} onChangeText={(v: string) => updateField('notes', v)} multiline style={{ marginTop: SPACING.md }} />
+              <View style={{ flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.xl }}>
+                <Button title="Cancel" variant="outline" onPress={() => { setShowForm(false); setEditingCheckIn(null); }} style={{ flex: 1 }} />
+                <Button
+                  title={editingCheckIn ? 'Update' : 'Add'}
+                  onPress={() => {
+                    if (!form.vendor_name) { Alert.alert('Error', 'Vendor name required'); return; }
+                    saveMutation.mutate(form);
+                  }}
+                  loading={saveMutation.isPending}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </Card>
+          </ScrollView>
         </View>
       </Modal>
     </ScrollView>

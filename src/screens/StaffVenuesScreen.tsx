@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Modal } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
@@ -8,15 +8,32 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
-import { HeaderBack, SearchBar, LoadingScreen } from '../components/ui/Common';
+import { HeaderBack, SearchBar, StatsCard, LoadingScreen } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 
-export default function StaffVenuesScreen({ navigation }: any) {
+const EMPTY_FORM = {
+  name: '', address: '', city: '', state: '', zip_code: '',
+  capacity: '', description: '', contact_info: '', contact_email: '',
+  phone: '', website: '', parking_info: '', accessibility_info: '',
+  is_active: true,
+};
+
+export default function StaffVenuesScreen({ navigation, route }: any) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
-  const [showAddVenue, setShowAddVenue] = useState(false);
-  const [venueForm, setVenueForm] = useState({ name: '', address: '', capacity: '', description: '', contact_info: '' });
+  const [showForm, setShowForm] = useState(false);
+  const [editingVenue, setEditingVenue] = useState<any>(null);
+  const [form, setForm] = useState({ ...EMPTY_FORM });
+
+  useEffect(() => {
+    if (route?.params?.openCreate) {
+      setEditingVenue(null);
+      setForm({ ...EMPTY_FORM });
+      setShowForm(true);
+      navigation.setParams({ openCreate: undefined });
+    }
+  }, [route?.params?.openCreate]);
 
   const { data: venues = [], isLoading } = useQuery({
     queryKey: ['venues'],
@@ -24,20 +41,57 @@ export default function StaffVenuesScreen({ navigation }: any) {
     enabled: !!user,
   });
 
-  const createVenueMutation = useMutation({
-    mutationFn: (data: any) => base44.entities.Venue.create(data),
+  const { data: events = [] } = useQuery({
+    queryKey: ['events'],
+    queryFn: () => base44.entities.Event.list(),
+    enabled: !!user,
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: (data: any) => {
+      const payload = { ...data };
+      if (payload.capacity) payload.capacity = parseInt(payload.capacity, 10);
+      if (editingVenue) return base44.entities.Venue.update(editingVenue.id, payload);
+      return base44.entities.Venue.create(payload);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['venues'] });
-      setShowAddVenue(false);
-      setVenueForm({ name: '', address: '', capacity: '', description: '', contact_info: '' });
-      Alert.alert('Venue created!');
+      setShowForm(false);
+      setEditingVenue(null);
+      setForm({ ...EMPTY_FORM });
+      Alert.alert(editingVenue ? 'Venue updated!' : 'Venue created!');
+    },
+    onError: (err: any) => Alert.alert('Error', err.message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => base44.entities.Venue.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['venues'] });
+      Alert.alert('Venue deleted');
     },
   });
 
-  const deleteVenueMutation = useMutation({
-    mutationFn: (id: string) => base44.entities.Venue.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['venues'] }),
-  });
+  const openEdit = (venue: any) => {
+    setEditingVenue(venue);
+    setForm({
+      name: venue.name || '',
+      address: venue.address || '',
+      city: venue.city || '',
+      state: venue.state || '',
+      zip_code: venue.zip_code || '',
+      capacity: venue.capacity ? String(venue.capacity) : '',
+      description: venue.description || '',
+      contact_info: venue.contact_info || '',
+      contact_email: venue.contact_email || '',
+      phone: venue.phone || '',
+      website: venue.website || '',
+      parking_info: venue.parking_info || '',
+      accessibility_info: venue.accessibility_info || '',
+      is_active: venue.is_active !== false,
+    });
+    setShowForm(true);
+  };
 
   if (isLoading) return <LoadingScreen message="Loading Venues..." />;
 
@@ -45,18 +99,27 @@ export default function StaffVenuesScreen({ navigation }: any) {
     !searchQuery || v.name?.toLowerCase().includes(searchQuery.toLowerCase()) || v.address?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // Count events per venue
+  const eventCounts: Record<string, number> = {};
+  events.forEach((e: any) => { if (e.venue_id) eventCounts[e.venue_id] = (eventCounts[e.venue_id] || 0) + 1; });
+
+  const updateField = (key: string, val: any) => setForm((f) => ({ ...f, [key]: val }));
+
   return (
     <ScrollView style={{ flex: 1, backgroundColor: COLORS.background }} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}>
       <HeaderBack title="Venue Management" onBack={() => navigation.goBack()} />
 
-      <Button title="+ Add Venue" onPress={() => setShowAddVenue(true)} style={{ marginBottom: SPACING.lg }} />
+      <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg }}>
+        <StatsCard title="Venues" value={venues.length} color={COLORS.primary} />
+        <StatsCard title="Active" value={venues.filter((v: any) => v.is_active !== false).length} color={COLORS.success} />
+      </View>
+
+      <Button title="+ Add Venue" onPress={() => { setEditingVenue(null); setForm({ ...EMPTY_FORM }); setShowForm(true); }} style={{ marginBottom: SPACING.lg }} />
       <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search venues..." />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.lg, marginBottom: SPACING.md }}>
         <Icon name="location" size={18} color={COLORS.white} style={{ marginRight: SPACING.xs }} />
-        <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>
-          Venues ({filteredVenues.length})
-        </Text>
+        <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>Venues ({filteredVenues.length})</Text>
       </View>
 
       {filteredVenues.length === 0 ? (
@@ -66,66 +129,109 @@ export default function StaffVenuesScreen({ navigation }: any) {
         </Card>
       ) : (
         filteredVenues.map((venue: any) => (
-          <Card key={venue.id} style={{ marginBottom: SPACING.md, padding: SPACING.lg }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>{venue.name}</Text>
-                {venue.address && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.xs }}>
-                    <Icon name="location" size={13} color={COLORS.textSecondary} style={{ marginRight: 3 }} />
-                    <Text style={{ color: COLORS.textSecondary, fontSize: 13 }}>{venue.address}</Text>
+          <Card key={venue.id} style={{ marginBottom: SPACING.md, padding: SPACING.lg, opacity: venue.is_active === false ? 0.5 : 1 }}>
+            <TouchableOpacity onPress={() => openEdit(venue)} activeOpacity={0.7}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>{venue.name}</Text>
+                  {venue.address && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.xs }}>
+                      <Icon name="location" size={13} color={COLORS.textSecondary} style={{ marginRight: 3 }} />
+                      <Text style={{ color: COLORS.textSecondary, fontSize: 13 }}>
+                        {venue.address}{venue.city ? `, ${venue.city}` : ''}{venue.state ? `, ${venue.state}` : ''}
+                      </Text>
+                    </View>
+                  )}
+                  {venue.capacity && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                      <Icon name="people" size={12} color={COLORS.textMuted} style={{ marginRight: 3 }} />
+                      <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>Capacity: {venue.capacity}</Text>
+                    </View>
+                  )}
+                  {venue.description && (
+                    <Text style={{ color: COLORS.textMuted, fontSize: 12, marginTop: SPACING.sm }} numberOfLines={2}>{venue.description}</Text>
+                  )}
+                  <View style={{ flexDirection: 'row', gap: SPACING.xs, marginTop: SPACING.sm }}>
+                    <Badge color={venue.is_active !== false ? COLORS.success : COLORS.textMuted}>
+                      {venue.is_active !== false ? 'Active' : 'Inactive'}
+                    </Badge>
+                    {eventCounts[venue.id] && (
+                      <Badge color={COLORS.blue}>{eventCounts[venue.id]} events</Badge>
+                    )}
                   </View>
-                )}
-                {venue.capacity && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                    <Icon name="people" size={12} color={COLORS.textMuted} style={{ marginRight: 3 }} />
-                    <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>Capacity: {venue.capacity}</Text>
-                  </View>
-                )}
-                {venue.description && (
-                  <Text style={{ color: COLORS.textMuted, fontSize: 12, marginTop: SPACING.sm }}>{venue.description}</Text>
-                )}
-                {venue.contact_info && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                    <Icon name="phone" size={12} color={COLORS.textMuted} style={{ marginRight: 3 }} />
-                    <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>{venue.contact_info}</Text>
-                  </View>
-                )}
+                </View>
+                <View style={{ flexDirection: 'row', gap: SPACING.xs }}>
+                  <TouchableOpacity onPress={() => openEdit(venue)} style={{ padding: 4 }}>
+                    <Icon name="edit" size={16} color={COLORS.secondary} />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => Alert.alert('Delete Venue', `Delete "${venue.name}"?`, [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Delete', style: 'destructive', onPress: () => deleteMutation.mutate(venue.id) },
+                  ])} style={{ padding: 4 }}>
+                    <Icon name="delete" size={16} color={COLORS.error} />
+                  </TouchableOpacity>
+                </View>
               </View>
-              <TouchableOpacity onPress={() => Alert.alert('Delete Venue', `Delete "${venue.name}"?`, [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Delete', style: 'destructive', onPress: () => deleteVenueMutation.mutate(venue.id) },
-              ])}>
-                <Icon name="delete" size={16} color={COLORS.error} style={{ padding: 4 }} />
-              </TouchableOpacity>
-            </View>
+            </TouchableOpacity>
           </Card>
         ))
       )}
 
-      {/* Add Venue Modal */}
-      <Modal visible={showAddVenue} animationType="slide" transparent>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: SPACING.lg }}>
-          <Card style={{ padding: SPACING.xl }}>
-            <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.lg }}>Add Venue</Text>
-            <Input label="Name" value={venueForm.name} onChangeText={(v: string) => setVenueForm({ ...venueForm, name: v })} />
-            <Input label="Address" value={venueForm.address} onChangeText={(v: string) => setVenueForm({ ...venueForm, address: v })} style={{ marginTop: SPACING.md }} />
-            <Input label="Capacity" value={venueForm.capacity} onChangeText={(v: string) => setVenueForm({ ...venueForm, capacity: v })} keyboardType="number-pad" style={{ marginTop: SPACING.md }} />
-            <Input label="Description" value={venueForm.description} onChangeText={(v: string) => setVenueForm({ ...venueForm, description: v })} multiline style={{ marginTop: SPACING.md }} />
-            <Input label="Contact Info" value={venueForm.contact_info} onChangeText={(v: string) => setVenueForm({ ...venueForm, contact_info: v })} style={{ marginTop: SPACING.md }} />
-            <View style={{ flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.xl }}>
-              <Button title="Cancel" variant="outline" onPress={() => setShowAddVenue(false)} style={{ flex: 1 }} />
-              <Button
-                title="Create"
-                onPress={() => {
-                  if (!venueForm.name) { Alert.alert('Error', 'Venue name required'); return; }
-                  createVenueMutation.mutate(venueForm);
-                }}
-                loading={createVenueMutation.isPending}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </Card>
+      {/* Add/Edit Venue Modal */}
+      <Modal visible={showForm} animationType="slide" transparent>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
+          <ScrollView bounces={false}>
+            <Card style={{ padding: SPACING.xl }}>
+              <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.lg }}>
+                {editingVenue ? 'Edit Venue' : 'Add Venue'}
+              </Text>
+
+              <Input label="Venue Name *" value={form.name} onChangeText={(v: string) => updateField('name', v)} />
+              <Input label="Street Address" value={form.address} onChangeText={(v: string) => updateField('address', v)} style={{ marginTop: SPACING.md }} />
+              <View style={{ flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.md }}>
+                <Input label="City" value={form.city} onChangeText={(v: string) => updateField('city', v)} style={{ flex: 2 }} />
+                <Input label="State" value={form.state} onChangeText={(v: string) => updateField('state', v)} style={{ flex: 1 }} />
+                <Input label="Zip" value={form.zip_code} onChangeText={(v: string) => updateField('zip_code', v)} keyboardType="number-pad" style={{ flex: 1 }} />
+              </View>
+              <Input label="Capacity" value={form.capacity} onChangeText={(v: string) => updateField('capacity', v)} keyboardType="number-pad" style={{ marginTop: SPACING.md }} />
+              <Input label="Description" value={form.description} onChangeText={(v: string) => updateField('description', v)} multiline style={{ marginTop: SPACING.md }} />
+              <Input label="Contact Name" value={form.contact_info} onChangeText={(v: string) => updateField('contact_info', v)} style={{ marginTop: SPACING.md }} />
+              <Input label="Contact Email" value={form.contact_email} onChangeText={(v: string) => updateField('contact_email', v)} keyboardType="email-address" autoCapitalize="none" style={{ marginTop: SPACING.md }} />
+              <Input label="Phone" value={form.phone} onChangeText={(v: string) => updateField('phone', v)} keyboardType="phone-pad" style={{ marginTop: SPACING.md }} />
+              <Input label="Website" value={form.website} onChangeText={(v: string) => updateField('website', v)} autoCapitalize="none" style={{ marginTop: SPACING.md }} />
+              <Input label="Parking Info" value={form.parking_info} onChangeText={(v: string) => updateField('parking_info', v)} multiline style={{ marginTop: SPACING.md }} />
+              <Input label="Accessibility Info" value={form.accessibility_info} onChangeText={(v: string) => updateField('accessibility_info', v)} multiline style={{ marginTop: SPACING.md }} />
+
+              {/* Active toggle */}
+              <TouchableOpacity
+                onPress={() => updateField('is_active', !form.is_active)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: SPACING.lg }}
+              >
+                <View style={{
+                  width: 22, height: 22, borderRadius: 4, borderWidth: 2,
+                  borderColor: form.is_active ? COLORS.success : COLORS.textMuted,
+                  backgroundColor: form.is_active ? COLORS.success : 'transparent',
+                  alignItems: 'center', justifyContent: 'center',
+                }}>
+                  {form.is_active && <Text style={{ color: COLORS.white, fontWeight: 'bold', fontSize: 12 }}>✓</Text>}
+                </View>
+                <Text style={{ color: COLORS.white, fontSize: 14 }}>Active Venue</Text>
+              </TouchableOpacity>
+
+              <View style={{ flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.xl }}>
+                <Button title="Cancel" variant="outline" onPress={() => { setShowForm(false); setEditingVenue(null); }} style={{ flex: 1 }} />
+                <Button
+                  title={editingVenue ? 'Update' : 'Create'}
+                  onPress={() => {
+                    if (!form.name) { Alert.alert('Error', 'Venue name required'); return; }
+                    saveMutation.mutate(form);
+                  }}
+                  loading={saveMutation.isPending}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </Card>
+          </ScrollView>
         </View>
       </Modal>
     </ScrollView>

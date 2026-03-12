@@ -1,64 +1,54 @@
 // supabase/functions/sync-circle/index.ts
 // Syncs Circle.so community members → members table
 // Supports both Circle API v1 (legacy) and v2 (current)
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { corsHeaders } from '../_shared/cors.ts';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
-// Circle API v2 uses cursor-based pagination
+// Circle Admin API v2 — page-based pagination, Bearer auth
+// Correct endpoint: https://app.circle.so/api/admin/v2/community_members
 async function fetchCircleV2(token: string, communityId: string): Promise<any[]> {
   let allMembers: any[] = [];
-  let cursor: string | null = null;
-
+  let page = 1;
   while (true) {
-    const params = new URLSearchParams({ limit: '100' });
+    const params = new URLSearchParams({ per_page: '100', page: String(page) });
     if (communityId) params.set('community_id', communityId);
-    if (cursor) params.set('after', cursor);
-
-    const url = `https://api.circle.so/api/v2/community_members?${params}`;
+    const url = `https://app.circle.so/api/admin/v2/community_members?${params}`;
+    console.log(`Circle v2 fetch: ${url}`);
     const resp = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     });
-
     if (!resp.ok) {
       const text = await resp.text();
-      throw new Error(`Circle API v2 error ${resp.status}: ${text}`);
+      throw new Error(`Circle v2 ${resp.status}: ${text.substring(0, 200)}`);
     }
-
     const body = await resp.json();
-    const records = body.records || body.data || body.members || [];
+    const records = body.records || body.data || body.members || body.community_members || [];
     if (!Array.isArray(records) || records.length === 0) break;
-
     allMembers = allMembers.concat(records);
-
-    // Cursor pagination
-    if (body.has_next_page && body.next_cursor) {
-      cursor = body.next_cursor;
-    } else if (body.meta?.next_cursor) {
-      cursor = body.meta.next_cursor;
-    } else {
-      break;
-    }
+    // v2 pagination: has_next_page boolean or check if we got a full page
+    if (body.has_next_page === false) break;
+    if (records.length < 100) break;
+    page++;
   }
-
   return allMembers;
 }
 
-// Fallback: Circle API v1 (page-based)
+// Circle Admin API v1 fallback — page-based pagination, Token auth
 async function fetchCircleV1(token: string, communityId: string): Promise<any[]> {
   let page = 1;
   let allMembers: any[] = [];
   while (true) {
     const url = `https://app.circle.so/api/v1/community_members?community_id=${communityId}&per_page=100&page=${page}`;
-    const resp = await fetch(url, {
-      headers: { Authorization: `Token ${token}` },
-    });
+    console.log(`Circle v1 fetch: ${url}`);
+    // Try both Token and Bearer auth formats
+    let resp = await fetch(url, { headers: { Authorization: `Token ${token}` } });
+    if (!resp.ok || (await resp.clone().text()).includes('unauthorized')) {
+      resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    }
     if (!resp.ok) break;
-    const members = await resp.json();
+    const data = await resp.json();
+    if (data?.status === 'unauthorized' || data?.message?.includes('unauthorized')) break;
+    const members = data.community_members || data;
     if (!Array.isArray(members) || members.length === 0) break;
     allMembers = allMembers.concat(members);
     page++;
@@ -66,92 +56,144 @@ async function fetchCircleV1(token: string, communityId: string): Promise<any[]>
   return allMembers;
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 
-    const CIRCLE_TOKEN = Deno.env.get('CIRCLE_API_KEY') || Deno.env.get('CIRCLE_API_TOKEN') || '';
-    const COMMUNITY_ID = Deno.env.get('CIRCLE_COMMUNITY_ID') || '';
+    const admin = createClient(supabaseUrl, serviceKey);
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    });
 
-    if (!CIRCLE_TOKEN) {
-      return new Response(
-        JSON.stringify({ error: 'CIRCLE_API_KEY not configured' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-      );
+    // Auth check — require authenticated user, auto-promote first admin
+    const { data: { user: authUser }, error: authErr } = await userClient.auth.getUser();
+    if (authErr || !authUser) {
+      return new Response(JSON.stringify({ error: 'Not authenticated' }), {
+        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    // Ensure user has a row in public.users; auto-create if missing
+    let { data: userProfile } = await admin.from('users').select('role').eq('id', authUser.id).maybeSingle();
+    if (!userProfile) {
+      const { count } = await admin.from('users').select('id', { count: 'exact', head: true }).eq('role', 'admin');
+      const autoRole = (count === 0) ? 'admin' : 'member';
+      await admin.from('users').insert({
+        id: authUser.id, email: authUser.email,
+        full_name: authUser.user_metadata?.full_name || authUser.email,
+        role: autoRole,
+      });
+      userProfile = { role: autoRole };
+      console.log(`Auto-created user ${authUser.email} with role ${autoRole}`);
+    }
+    const role = userProfile?.role || 'member';
+    if (!['admin', 'manager'].includes(role)) {
+      return new Response(JSON.stringify({ error: 'Unauthorized — admin or manager role required', your_role: role }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Accept both env var names
+    const apiKey = Deno.env.get('CIRCLE_API_KEY') || Deno.env.get('CIRCLE_API_TOKEN') || '';
+    const communityId = Deno.env.get('CIRCLE_COMMUNITY_ID') || '';
+
+    if (!apiKey) {
+      return new Response(JSON.stringify({
+        error: 'Circle.so credentials not configured',
+        message: 'Set CIRCLE_API_KEY and CIRCLE_COMMUNITY_ID as Supabase secrets',
+      }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // Try v2 first, fall back to v1
-    let allMembers: any[] = [];
+    let circleMembers: any[] = [];
     let apiVersion = 'v2';
+    console.log(`Fetching from Circle.so community: ${communityId}`);
     try {
-      allMembers = await fetchCircleV2(CIRCLE_TOKEN, COMMUNITY_ID);
-    } catch {
+      circleMembers = await fetchCircleV2(apiKey, communityId);
+    } catch (v2Error: any) {
+      console.log(`Circle v2 failed (${v2Error.message}), falling back to v1`);
       apiVersion = 'v1';
-      allMembers = await fetchCircleV1(CIRCLE_TOKEN, COMMUNITY_ID);
+      circleMembers = await fetchCircleV1(apiKey, communityId);
     }
+    console.log(`Found ${circleMembers.length} members via Circle ${apiVersion}`);
 
     let synced = 0;
     let created = 0;
     let updated = 0;
 
-    for (const cm of allMembers) {
-      const email = (cm.email || cm.user_email || '')?.toLowerCase();
-      if (!email) continue;
+    for (const cm of circleMembers) {
+      try {
+        const email = (cm.email || cm.user_email || '')?.toLowerCase();
+        if (!email) continue;
 
-      const fullName = cm.name || cm.display_name ||
-        `${cm.first_name || ''} ${cm.last_name || ''}`.trim() || email;
-      const bio = cm.bio || cm.headline || cm.about || '';
-      const interests = cm.tag_list || cm.tags || [];
-      const avatar = cm.avatar_url || cm.profile_image_url || cm.image_url || '';
+        const fullName = cm.name || cm.display_name ||
+          `${cm.first_name || ''} ${cm.last_name || ''}`.trim() || email;
+        const bio = cm.bio || cm.headline || cm.about || '';
+        const interests = cm.tag_list || cm.tags || [];
+        const avatar = cm.avatar_url || cm.profile_image_url || cm.image_url || '';
 
-      const { data: existing } = await supabase
-        .from('members')
-        .select('id')
-        .eq('user_email', email)
-        .maybeSingle();
-
-      if (existing) {
-        await supabase
+        // Upsert into members table
+        const { data: existingMember } = await admin
           .from('members')
-          .update({
-            full_name: fullName,
-            name: fullName,
-            circle_id: String(cm.id),
-            bio,
-            interests,
-            avatar_url: avatar,
-          })
-          .eq('id', existing.id);
-        updated++;
-      } else {
-        await supabase.from('members').insert({
-          user_email: email,
-          created_by: email,
+          .select('id')
+          .or(`email.eq.${email},created_by.eq.${email}`)
+          .maybeSingle();
+
+        const memberData = {
           full_name: fullName,
           name: fullName,
-          circle_id: String(cm.id),
+          circle_so_id: String(cm.id),
           bio,
           interests,
           avatar_url: avatar,
-          joined_date: cm.created_at || new Date().toISOString(),
-        });
-        created++;
+          profile_photo_url: avatar,
+          last_sync_date: new Date().toISOString(),
+        };
+
+        if (existingMember) {
+          await admin.from('members').update(memberData).eq('id', existingMember.id);
+          updated++;
+        } else {
+          await admin.from('members').insert({
+            email: email,
+            created_by: email,
+            ...memberData,
+            joined_date: cm.created_at || new Date().toISOString(),
+          });
+          created++;
+        }
+
+        // Update users table if the auth user exists
+        const { data: userRow } = await admin
+          .from('users')
+          .select('id')
+          .eq('email', email)
+          .maybeSingle();
+        if (userRow) {
+          await admin.from('users').update({
+            full_name: fullName,
+            circle_so_id: String(cm.id),
+          }).eq('id', userRow.id);
+        }
+
+        synced++;
+      } catch (memberError: any) {
+        console.error(`Error syncing Circle member:`, memberError.message);
       }
-      synced++;
     }
 
     return new Response(
-      JSON.stringify({ success: true, api_version: apiVersion, synced, created, updated, total: allMembers.length }),
+      JSON.stringify({ success: true, api_version: apiVersion, synced, created, updated, total: circleMembers.length,
+        message: `Synced ${synced} members from Circle.so ${apiVersion} (${created} created, ${updated} updated)` }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   } catch (err: any) {
+    console.error('Circle.so sync error:', err);
     return new Response(
-      JSON.stringify({ error: err.message }),
+      JSON.stringify({ error: err.message, details: 'Check edge function logs for more info' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   }

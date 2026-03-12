@@ -40,9 +40,13 @@ const TABLE_MAP: Record<string, string> = {
   Order: 'orders',
   Video: 'videos',
   Subscription: 'subscriptions',
+  SubscriptionPlan: 'subscription_plans',
   Address: 'addresses',
   PaymentMethod: 'payment_methods',
   CartItem: 'cart_items',
+  Product: 'products',
+  GalleryPhoto: 'gallery_photos',
+  ProfileUpdate: 'profile_updates',
   User: 'profiles',
 };
 
@@ -212,7 +216,17 @@ export const base44 = {
       const { data: result, error } = await supabase.functions.invoke(fnName, {
         body: data || {},
       });
-      if (error) throw error;
+      if (error) {
+        // Try to extract the actual error from the edge function response
+        let detail = error.message || 'Unknown error';
+        try {
+          if ((error as any).context?.json) {
+            const body = await (error as any).context.json();
+            detail = body?.error || body?.message || detail;
+          }
+        } catch {}
+        throw new Error(detail);
+      }
       return { data: result };
     },
   },

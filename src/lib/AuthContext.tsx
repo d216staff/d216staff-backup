@@ -1,6 +1,9 @@
 import React, { createContext, useState, useContext, useEffect, ReactNode } from 'react';
 import { supabase } from '../api/base44Client';
 
+/** Hardcoded super-admin emails that should always have admin role */
+const SUPER_ADMINS = ['chapsworth@gmail.com'];
+
 interface AuthContextType {
   user: any | null;
   isAuthenticated: boolean;
@@ -53,18 +56,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = async (authUser: any) => {
     try {
-      const { data: profile } = await supabase
-        .from('profiles')
+      // Fetch profile from users table (matches web app)
+      const { data: profile, error } = await supabase
+        .from('users')
         .select('*')
         .eq('id', authUser.id)
         .single();
 
-      const merged = { ...authUser, ...(profile ?? {}), email: authUser.email };
+      const merged = {
+        id: authUser.id,
+        email: authUser.email,
+        full_name: authUser.user_metadata?.full_name || authUser.email,
+        role: 'member',
+        ...(profile ?? {}),
+      };
+
+      // Ensure super-admin promotion
+      if (
+        merged.email &&
+        SUPER_ADMINS.includes(merged.email.toLowerCase()) &&
+        merged.role !== 'admin'
+      ) {
+        try {
+          await supabase.from('users').update({ role: 'admin' }).eq('id', merged.id);
+          merged.role = 'admin';
+        } catch (e) {
+          console.warn('Failed to set super-admin role:', e);
+        }
+      }
+
       setUser(merged);
       setIsAuthenticated(true);
       setAuthError(null);
     } catch {
-      setUser({ ...authUser, email: authUser.email });
+      // Still set basic auth info even if profile fetch fails
+      setUser({ id: authUser.id, email: authUser.email, role: 'member' });
       setIsAuthenticated(true);
     }
   };

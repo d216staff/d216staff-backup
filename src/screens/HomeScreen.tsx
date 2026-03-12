@@ -31,23 +31,9 @@ export default function HomeScreen({ navigation }: any) {
       contentContainerStyle={{ paddingBottom: 100 }}
       showsVerticalScrollIndicator={false}
     >
-      {/* Hero */}
-      <View style={{ padding: SPACING.xl, paddingTop: SPACING.xxxl, alignItems: 'center' }}>
-        <Image
-          source={{ uri: 'https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae526b554_LogoKitforDistrict216_Icon_White_111323.png' }}
-          style={{ width: 64, height: 64, marginBottom: SPACING.lg }}
-        />
-        <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold', textAlign: 'center' }}>
-          DISTRICT 216
-        </Text>
-        <Text style={{ color: COLORS.textSecondary, fontSize: 14, textAlign: 'center', marginTop: SPACING.sm }}>
-          Elevating Culture. Building Community.
-        </Text>
-      </View>
-
       {/* Welcome */}
       {user && (
-        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: SPACING.lg }}>
+        <View style={{ paddingHorizontal: SPACING.lg, marginTop: SPACING.md, marginBottom: SPACING.lg }}>
           <Card variant="highlighted">
             <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: '600' }}>
               Welcome, {user.full_name || user.email}
