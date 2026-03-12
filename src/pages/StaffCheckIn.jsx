@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 import {
   ArrowLeft, Search, CheckCircle, Users, Gift,
   UserCheck, AlertCircle, QrCode, Hash,
@@ -26,7 +27,7 @@ export default function StaffCheckIn() {
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'volunteer')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -160,12 +161,27 @@ export default function StaffCheckIn() {
         check_in_time: new Date().toISOString(),
         check_in_method: checkInMethod === 'pin' ? 'manual' : checkInMethod === 'qr' ? 'qr_code' : 'manual'
       });
+      return rsvp;
     },
-    onSuccess: () => {
+    onSuccess: (rsvp) => {
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
       queryClient.invalidateQueries({ queryKey: ['rsvps'] });
       toast.success('Member/Attendee checked in successfully');
       setPinInput("");
+
+      // Send check-in confirmation email (non-blocking)
+      if (rsvp.user_email) {
+        base44.functions.invoke('sendEmail', {
+          type: 'check_in_confirmation',
+          data: {
+            recipient_email: rsvp.user_email,
+            user_name: rsvp.user_name || rsvp.user_email,
+            event_title: tonightEvent?.title,
+            check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+            app_url: window.location.origin
+          }
+        }).catch(err => console.error('Failed to send check-in email:', err));
+      }
     },
   });
 
@@ -185,8 +201,10 @@ export default function StaffCheckIn() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
-            <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+              <AlertCircle className="w-8 h-8 text-[#727CFF]" />
+            </div>
             <h2 className="text-2xl font-bold text-white mb-3">No Event Selected</h2>
             <p className="text-[#727CFF] mb-6">
               Please select an event as "Tonight's List" from Event Management
@@ -263,8 +281,16 @@ export default function StaffCheckIn() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <h1 className="text-3xl font-bold text-white mb-2">Check-In Station</h1>
-          <Card className="bg-gradient-to-br from-[#3210FC]/10 to-transparent border-[#3210FC]/30 p-4 mb-4">
+          <div className="flex items-center gap-4 mb-4">
+            <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+              <CheckCircle className="w-7 h-7 text-[#727CFF]" />
+            </div>
+            <div>
+              <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">STAFF PORTAL</p>
+              <h1 className="d216-heading text-3xl font-bold text-white mb-2">Check-In Station</h1>
+            </div>
+          </div>
+          <Card className="bg-gradient-to-br from-[#3210FC]/10 to-transparent border-white/[0.08] p-4 mb-4">
             <h2 className="text-xl font-bold text-white mb-2">{tonightEvent.title}</h2>
             <div className="flex items-center gap-4 text-sm text-[#727CFF]">
               <div className="flex items-center gap-1">
@@ -286,16 +312,16 @@ export default function StaffCheckIn() {
         </div>
 
         <Tabs value={checkInMethod} onValueChange={setCheckInMethod} className="space-y-6">
-          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 grid w-full grid-cols-3">
-            <TabsTrigger value="search">
+          <TabsList className="bg-white/[0.04] border border-white/[0.06] rounded-xl p-1 grid w-full grid-cols-3">
+            <TabsTrigger value="search" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40">
               <Search className="w-4 h-4 mr-2" />
               Search
             </TabsTrigger>
-            <TabsTrigger value="pin">
+            <TabsTrigger value="pin" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40">
               <Hash className="w-4 h-4 mr-2" />
               PIN Entry
             </TabsTrigger>
-            <TabsTrigger value="qr">
+            <TabsTrigger value="qr" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40">
               <QrCode className="w-4 h-4 mr-2" />
               QR Code
             </TabsTrigger>
@@ -308,7 +334,7 @@ export default function StaffCheckIn() {
                 placeholder="Search by name or email..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF] text-lg py-6"
+                className="pl-10 bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25 text-lg py-6"
               />
             </div>
 
@@ -525,16 +551,16 @@ export default function StaffCheckIn() {
             )}
 
             {searchQuery && !filteredVolunteers.length && !filteredComps.length && !filteredMembers.length && !filteredEventbriteRSVPs.length && !filteredVendors.length && (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-8 text-center">
                 <AlertCircle className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
-                <p className="text-[#FEFEFE]">No results found</p>
+                <p className="text-white/80">No results found</p>
                 <p className="text-[#727CFF] text-sm">Try searching by name or email</p>
               </Card>
             )}
           </TabsContent>
 
           <TabsContent value="pin" className="space-y-6 mt-6">
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8">
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-8">
               <div className="text-center mb-6">
                 <Hash className="w-16 h-16 text-[#3210FC] mx-auto mb-4" />
                 <h2 className="text-2xl font-bold text-white mb-2">Enter PIN</h2>
@@ -548,7 +574,7 @@ export default function StaffCheckIn() {
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
                   maxLength={5}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white text-center text-3xl tracking-widest py-8"
+                  className="bg-white/[0.05] border-white/[0.08] text-white text-center text-3xl tracking-widest py-8"
                 />
                 <Button
                   onClick={handlePinCheckIn}
@@ -562,14 +588,14 @@ export default function StaffCheckIn() {
           </TabsContent>
 
           <TabsContent value="qr" className="space-y-6 mt-6">
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-8 text-center">
               <QrCode className="w-16 h-16 text-[#3210FC] mx-auto mb-4" />
               <h2 className="text-2xl font-bold text-white mb-2">QR Code Scanner</h2>
               <p className="text-[#727CFF] mb-6">
                 QR code scanning functionality would integrate here
               </p>
-              <div className="bg-[#3210FC]/10 rounded-lg p-6">
-                <p className="text-[#FEFEFE] text-sm">
+              <div className="bg-white/[0.04] rounded-lg p-6">
+                <p className="text-white/80 text-sm">
                   In production, this would use device camera to scan QR codes from RSVPs
                 </p>
               </div>

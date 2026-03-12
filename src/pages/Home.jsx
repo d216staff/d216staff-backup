@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Calendar, PlayCircle, Users, BookOpen, ArrowRight, Sparkles, ChevronLeft, ChevronRight, Edit } from "lucide-react";
+import { Calendar, PlayCircle, Users, BookOpen, ArrowRight, Sparkles, ChevronLeft, ChevronRight, Edit, MapPin, Clock } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
 import ImageUpload from "../components/shared/ImageUpload";
@@ -58,7 +58,7 @@ export default function Home() {
     }
   });
 
-  const defaultHeroImage = "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae80708e0_IMG_2659.png";
+  const defaultHeroImage = "/images/hero-default.png";
   const currentHeroImage = heroSettings?.setting_value || defaultHeroImage;
 
   const { data: upcomingEvents } = useQuery({
@@ -105,30 +105,14 @@ export default function Home() {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <div className="pb-6">
-      <style>{`
-        .hero-gradient {
-          background: linear-gradient(135deg, #4318FF 0%, #6B46FF 50%, #3D1DFF 100%);
-        }
-        .hero-text {
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-          letter-spacing: -0.02em;
-        }
-        .hero-overlay {
-          background: linear-gradient(to bottom, rgba(32, 18, 77, 0.7), rgba(32, 18, 77, 0.9));
-        }
-      `}</style>
-
-      {/* Hero Section */}
-      <div className="relative min-h-screen flex flex-col items-center justify-center px-4 py-12 overflow-hidden -mt-20 pt-20">
+    <div className="pb-8">
+      {/* ==================== HERO SECTION ==================== */}
+      <div className="relative min-h-[100svh] flex flex-col items-center justify-center px-4 overflow-hidden -mt-[72px]" style={{ paddingTop: 'max(72px, env(safe-area-inset-top, 0px) + 72px)', paddingBottom: '4rem' }}>
         {/* Admin Edit Button */}
         {isAdmin && (
           <Button
-            onClick={() => {
-              setHeroImageUrl(currentHeroImage);
-              setShowHeroEditor(true);
-            }}
-            className="absolute top-24 right-4 z-20 bg-white/10 backdrop-blur-md hover:bg-white/20 text-white border border-white/30"
+            onClick={() => { setHeroImageUrl(currentHeroImage); setShowHeroEditor(true); }}
+            className="absolute top-24 right-6 z-20 bg-white/10 backdrop-blur-md hover:bg-white/20 text-white border border-white/20 rounded-xl"
             size="sm"
           >
             <Edit className="w-4 h-4 mr-2" />
@@ -136,68 +120,64 @@ export default function Home() {
           </Button>
         )}
 
-        {/* Background Image */}
+        {/* Background Image with modern overlay */}
         <div className="absolute inset-0">
-          <img 
-            src={currentHeroImage}
-            alt="Community"
-            className="w-full h-full object-cover"
-          />
-          <div className="hero-overlay absolute inset-0" />
+          <img src={currentHeroImage} alt="Community" className="w-full h-full object-cover" />
+          <div className="absolute inset-0" style={{
+            background: 'linear-gradient(180deg, rgba(15,10,46,0.6) 0%, rgba(15,10,46,0.4) 40%, rgba(15,10,46,0.8) 80%, rgba(15,10,46,1) 100%)'
+          }} />
         </div>
 
         {/* Hero Content */}
         <div className="relative z-10 w-full max-w-5xl mx-auto text-center">
           <motion.div
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
+            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           >
-            <h1 className="hero-text text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 leading-tight px-4">
+            <h1 className="d216-heading text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold text-white mb-8 leading-[1.05] px-2">
               A Membership Driven Psychedelic Social Club for Thinkers, Creators & Trailblazers.
             </h1>
             
-            <p className="hero-text text-lg sm:text-xl md:text-2xl text-white/95 mb-12 leading-relaxed max-w-4xl mx-auto px-4">
+            <p className="text-lg sm:text-xl md:text-2xl text-white/80 mb-14 leading-relaxed max-w-3xl mx-auto px-4 font-light">
               Join our community dedicated to connection, healing, learning, and expanding consciousness through art, music, cannabis, and psychedelics.
             </p>
             
             <Link to={createPageUrl("Memberships")}>
-              <Button className="bg-white text-[#4318FF] hover:bg-white/90 text-lg px-10 py-7 rounded-full font-bold shadow-2xl hover:scale-105 transition-all duration-300">
+              <button className="d216-btn-primary text-white text-lg px-12 py-5 rounded-full font-semibold tracking-wide inline-flex items-center gap-3 group">
                 BECOME A MEMBER
-                <ArrowRight className="ml-2 w-5 h-5" />
-              </Button>
+                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              </button>
             </Link>
           </motion.div>
         </div>
+
+        {/* Scroll indicator */}
+        <motion.div 
+          className="absolute bottom-8 left-1/2 -translate-x-1/2"
+          animate={{ y: [0, 8, 0] }}
+          transition={{ duration: 2, repeat: Infinity }}
+        >
+          <div className="w-6 h-10 border-2 border-white/20 rounded-full flex justify-center pt-2">
+            <div className="w-1 h-2.5 bg-white/40 rounded-full" />
+          </div>
+        </motion.div>
       </div>
 
       {/* Hero Background Editor Modal */}
       <Dialog open={showHeroEditor} onOpenChange={setShowHeroEditor}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+        <DialogContent className="bg-[#0f0a2e] border-[#727CFF]/20 max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="text-white text-xl">Edit Hero Background</DialogTitle>
+            <DialogTitle className="text-white text-xl d216-heading">Edit Hero Background</DialogTitle>
           </DialogHeader>
-          
           <div className="space-y-4">
-            <ImageUpload
-              value={heroImageUrl}
-              onChange={setHeroImageUrl}
-              label="Hero Background Image"
-            />
-            
+            <ImageUpload value={heroImageUrl} onChange={setHeroImageUrl} label="Hero Background Image" />
             <div className="flex gap-3">
-              <Button
-                variant="outline"
-                onClick={() => setShowHeroEditor(false)}
-                className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={() => updateHeroMutation.mutate(heroImageUrl)}
+              <Button variant="outline" onClick={() => setShowHeroEditor(false)}
+                className="flex-1 border-white/10 text-white/60 hover:bg-white/5">Cancel</Button>
+              <Button onClick={() => updateHeroMutation.mutate(heroImageUrl)}
                 disabled={updateHeroMutation.isPending}
-                className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
-              >
+                className="flex-1 d216-btn-primary text-white border-0">
                 {updateHeroMutation.isPending ? 'Saving...' : 'Save Background'}
               </Button>
             </div>
@@ -205,67 +185,63 @@ export default function Home() {
         </DialogContent>
       </Dialog>
 
-      {/* Past Marquee Events Section */}
+      {/* ==================== MARQUEE EVENTS ==================== */}
       {pastMarqueeEvents.length > 0 && (
-        <section className="py-16 bg-gradient-to-b from-indigo-500 via-blue-500 to-indigo-600">
-          <div className="max-w-4xl mx-auto px-4">
-            <motion.h2
-              initial={{ opacity: 0, y: 20 }}
+        <section className="relative py-24 overflow-hidden">
+          <div className="absolute inset-0" style={{
+            background: 'linear-gradient(135deg, #3210FC 0%, #1a0d8a 30%, #4318FF 60%, #3210FC 100%)'
+          }} />
+          <div className="absolute inset-0 opacity-20" style={{
+            backgroundImage: 'radial-gradient(circle at 20% 50%, rgba(255,255,255,0.1), transparent 50%), radial-gradient(circle at 80% 50%, rgba(114,124,255,0.2), transparent 50%)'
+          }} />
+          
+          <div className="relative max-w-5xl mx-auto px-4">
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="text-4xl md:text-5xl font-bold text-white text-center mb-12 tracking-wide"
+              className="text-center mb-16"
             >
-              2025 MARQUEE EVENTS
-            </motion.h2>
+              <p className="text-white/50 text-sm font-medium tracking-[0.2em] uppercase mb-4">Featured</p>
+              <h2 className="d216-heading text-5xl md:text-6xl font-bold text-white tracking-tight">
+                {new Date().getFullYear()} MARQUEE EVENTS
+              </h2>
+            </motion.div>
 
-            <div className="space-y-16">
+            <div className="space-y-20">
               {pastMarqueeEvents.map((event, index) => (
                 <motion.div
                   key={event.id}
-                  initial={{ opacity: 0, y: 30 }}
+                  initial={{ opacity: 0, y: 40 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  transition={{ delay: index * 0.1 }}
+                  transition={{ delay: index * 0.15 }}
                   className="text-center"
                 >
                   {event.image_url && (
-                    <div className="relative inline-block w-full max-w-md">
-                      <div className="bg-white p-4 rounded-lg shadow-2xl">
-                        <img 
-                          src={event.image_url}
-                          alt={event.title}
-                          className="w-full h-auto rounded"
-                        />
+                    <div className="relative inline-block w-full max-w-lg group">
+                      <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-2xl shadow-black/30 transition-transform duration-500 group-hover:scale-[1.02]">
+                        <img src={event.image_url} alt={event.title} className="w-full h-auto rounded-xl" />
                       </div>
                     </div>
                   )}
-                  
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    whileInView={{ opacity: 1 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: 0.3 }}
-                    className="mt-8"
-                  >
-                    <p className="text-2xl md:text-3xl font-light text-white tracking-widest">
-                      PAST EVENT
-                    </p>
-                  </motion.div>
+                  <p className="mt-8 text-xl md:text-2xl font-light text-white/60 tracking-[0.3em] uppercase">
+                    PAST EVENT
+                  </p>
                 </motion.div>
               ))}
             </div>
 
-            {/* Past Marquee Events Heading at Bottom */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="mt-20 text-center"
+              className="mt-24 text-center"
             >
-              <h3 className="text-3xl md:text-4xl font-light text-white tracking-widest mb-2">
+              <h3 className="text-3xl md:text-4xl font-light text-white/40 tracking-[0.3em]">
                 PAST MARQUEE
               </h3>
-              <h3 className="text-3xl md:text-4xl font-light text-white tracking-widest line-through decoration-2">
+              <h3 className="text-3xl md:text-4xl font-light text-white/40 tracking-[0.3em] line-through decoration-1 decoration-white/20 mt-1">
                 EVENTS
               </h3>
             </motion.div>
@@ -273,97 +249,84 @@ export default function Home() {
         </section>
       )}
 
-      {/* Mission & Vision */}
-      <section className="px-4 py-16 bg-white">
-        <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-8">
+      {/* ==================== MISSION & VISION ==================== */}
+      <section className="px-4 py-24 bg-white">
+        <div className="max-w-6xl mx-auto">
           <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
+            className="text-center mb-16"
           >
-            <Card className="bg-gradient-to-br from-[#4318FF]/10 to-transparent border-[#4318FF]/20 p-8 h-full">
-              <h2 className="text-3xl font-bold text-[#4318FF] mb-4 border-b-4 border-[#4318FF] inline-block pb-2">
-                OUR MISSION
-              </h2>
-              <p className="text-gray-700 leading-relaxed text-lg mt-6">
-                Cultivate lively communities of psychedelics pioneers that exchange ideas, explore health innovations, author new policies, and grow the ecosystem into a mindful industry.
-              </p>
-            </Card>
+            <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.2em] uppercase mb-3">Who We Are</p>
           </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-          >
-            <Card className="bg-gradient-to-br from-[#4318FF]/10 to-transparent border-[#4318FF]/20 p-8 h-full">
-              <h2 className="text-3xl font-bold text-[#4318FF] mb-4 border-b-4 border-[#4318FF] inline-block pb-2">
-                OUR VISION
-              </h2>
-              <p className="text-gray-700 leading-relaxed text-lg mt-6">
-                Advance the full legalization and normalization of healthy psychedelics use in our daily lives, worldwide.
-              </p>
-            </Card>
-          </motion.div>
+          <div className="grid md:grid-cols-2 gap-8">
+            <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}>
+              <div className="relative p-10 rounded-2xl border border-[#3210FC]/10 bg-gradient-to-br from-[#3210FC]/[0.04] to-transparent h-full group hover:border-[#3210FC]/20 transition-all duration-500">
+                <div className="w-12 h-1 bg-gradient-to-r from-[#3210FC] to-[#727CFF] rounded-full mb-8" />
+                <h2 className="d216-heading text-3xl font-bold text-gray-900 mb-6">OUR MISSION</h2>
+                <p className="text-gray-600 leading-[1.8] text-lg">
+                  Cultivate lively communities of psychedelics pioneers that exchange ideas, explore health innovations, author new policies, and grow the ecosystem into a mindful industry.
+                </p>
+              </div>
+            </motion.div>
+
+            <motion.div initial={{ opacity: 0, x: 30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}>
+              <div className="relative p-10 rounded-2xl border border-[#3210FC]/10 bg-gradient-to-br from-[#3210FC]/[0.04] to-transparent h-full group hover:border-[#3210FC]/20 transition-all duration-500">
+                <div className="w-12 h-1 bg-gradient-to-r from-[#727CFF] to-[#3210FC] rounded-full mb-8" />
+                <h2 className="d216-heading text-3xl font-bold text-gray-900 mb-6">OUR VISION</h2>
+                <p className="text-gray-600 leading-[1.8] text-lg">
+                  Advance the full legalization and normalization of healthy psychedelics use in our daily lives, worldwide.
+                </p>
+              </div>
+            </motion.div>
+          </div>
         </div>
       </section>
 
-      {/* Quick Stats */}
-      <section className="px-4 py-12 bg-gradient-to-b from-white to-gray-50">
-        <div className="max-w-6xl mx-auto grid grid-cols-3 gap-6">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.1 }}
-          >
-            <Card className="bg-white border-[#4318FF]/20 p-6 text-center hover:shadow-xl transition-shadow">
-              <PlayCircle className="w-12 h-12 text-[#4318FF] mx-auto mb-3" />
-              <div className="text-4xl font-bold text-[#4318FF]">100+</div>
-              <div className="text-sm text-gray-600 mt-1">Videos</div>
-            </Card>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.2 }}
-          >
-            <Card className="bg-white border-[#4318FF]/20 p-6 text-center hover:shadow-xl transition-shadow">
-              <Calendar className="w-12 h-12 text-[#4318FF] mx-auto mb-3" />
-              <div className="text-4xl font-bold text-[#4318FF]">{upcomingEvents.length}</div>
-              <div className="text-sm text-gray-600 mt-1">Upcoming Events</div>
-            </Card>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.3 }}
-          >
-            <Card className="bg-white border-[#4318FF]/20 p-6 text-center hover:shadow-xl transition-shadow">
-              <Users className="w-12 h-12 text-[#4318FF] mx-auto mb-3" />
-              <div className="text-4xl font-bold text-[#4318FF]">500+</div>
-              <div className="text-sm text-gray-600 mt-1">Members</div>
-            </Card>
-          </motion.div>
+      {/* ==================== QUICK STATS ==================== */}
+      <section className="px-4 py-20 bg-gradient-to-b from-white to-gray-50/80">
+        <div className="max-w-5xl mx-auto">
+          <div className="grid grid-cols-3 gap-4 sm:gap-8">
+            {[
+              { icon: PlayCircle, value: String(recentVideos.length || 0), label: "Videos" },
+              { icon: Calendar, value: String(upcomingEvents.length), label: "Upcoming Events" },
+              { icon: Users, value: String(latestArticles.length || 0), label: "Articles" },
+            ].map((stat, index) => (
+              <motion.div
+                key={stat.label}
+                initial={{ opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: index * 0.1 }}
+              >
+                <div className="text-center p-6 sm:p-8 rounded-2xl border border-gray-100 bg-white hover:shadow-xl hover:shadow-[#3210FC]/5 transition-all duration-500 group">
+                  <stat.icon className="w-10 h-10 sm:w-12 sm:h-12 text-[#3210FC] mx-auto mb-4 group-hover:scale-110 transition-transform duration-300" />
+                  <div className="d216-heading text-4xl sm:text-5xl font-bold text-[#3210FC] mb-1">{stat.value}</div>
+                  <div className="text-sm text-gray-500 font-medium">{stat.label}</div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* Upcoming Events */}
+      {/* ==================== UPCOMING EVENTS ==================== */}
       {upcomingEvents.length > 0 && (
-        <section className="px-4 py-16 bg-gray-50">
+        <section className="px-4 py-24 bg-gray-50/50">
           <div className="max-w-6xl mx-auto">
-            <div className="flex justify-between items-center mb-8">
-              <h2 className="text-3xl font-bold text-[#4318FF] flex items-center gap-3">
-                <Calendar className="w-8 h-8" />
-                Upcoming Events
-              </h2>
+            <div className="flex justify-between items-end mb-12">
+              <div>
+                <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">What's Coming</p>
+                <h2 className="d216-heading text-4xl font-bold text-gray-900 flex items-center gap-3">
+                  <Calendar className="w-8 h-8 text-[#3210FC]" />
+                  Upcoming Events
+                </h2>
+              </div>
               <Link to={createPageUrl("Events")}>
-                <Button variant="ghost" className="text-[#4318FF] hover:bg-[#4318FF]/10">
-                  View All
+                <Button variant="ghost" className="text-[#3210FC] hover:bg-[#3210FC]/5 rounded-xl font-medium">
+                  View All <ArrowRight className="w-4 h-4 ml-1" />
                 </Button>
               </Link>
             </div>
@@ -372,27 +335,33 @@ export default function Home() {
               {upcomingEvents.slice(0, 3).map((event, index) => (
                 <motion.div
                   key={event.id}
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 25 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: index * 0.1 }}
                 >
                   <Link to={createPageUrl("Events")}>
-                    <Card className="bg-white border-[#4318FF]/20 overflow-hidden hover:shadow-xl transition-all hover:scale-105">
+                    <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 hover:shadow-xl hover:shadow-[#3210FC]/5 transition-all duration-500 group hover:-translate-y-1">
                       {event.image_url && (
-                        <div className="relative h-48 overflow-hidden">
-                          <img src={event.image_url} alt={event.title} className="w-full h-full object-cover" />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                        <div className="relative h-52 overflow-hidden">
+                          <img src={event.image_url} alt={event.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
                         </div>
                       )}
-                      <div className="p-4">
-                        <h3 className="font-bold text-gray-900 mb-2 line-clamp-2">{event.title}</h3>
-                        <div className="flex items-center gap-2 text-sm text-gray-600">
-                          <Calendar className="w-4 h-4" />
-                          {format(new Date(event.date), "MMM d • h:mm a")}
+                      <div className="p-5">
+                        <h3 className="d216-heading font-bold text-gray-900 text-lg mb-3 line-clamp-2 group-hover:text-[#3210FC] transition-colors">{event.title}</h3>
+                        <div className="flex items-center gap-2 text-sm text-gray-500">
+                          <Clock className="w-3.5 h-3.5" />
+                          {format(new Date(event.date), "MMM d, yyyy \u00B7 h:mm a")}
                         </div>
+                        {event.location && (
+                          <div className="flex items-center gap-2 text-sm text-gray-400 mt-1.5">
+                            <MapPin className="w-3.5 h-3.5" />
+                            <span className="truncate">{event.location}</span>
+                          </div>
+                        )}
                       </div>
-                    </Card>
+                    </div>
                   </Link>
                 </motion.div>
               ))}
@@ -401,18 +370,21 @@ export default function Home() {
         </section>
       )}
 
-      {/* Latest Articles */}
+      {/* ==================== JOURNAL / ARTICLES ==================== */}
       {latestArticles.length > 0 && (
-        <section className="px-4 py-16 bg-white">
+        <section className="px-4 py-24 bg-white">
           <div className="max-w-6xl mx-auto">
-            <div className="flex justify-between items-center mb-8">
-              <h2 className="text-3xl font-bold text-[#4318FF] flex items-center gap-3">
-                <BookOpen className="w-8 h-8" />
-                From The Journal
-              </h2>
+            <div className="flex justify-between items-end mb-12">
+              <div>
+                <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Latest Stories</p>
+                <h2 className="d216-heading text-4xl font-bold text-gray-900 flex items-center gap-3">
+                  <BookOpen className="w-8 h-8 text-[#3210FC]" />
+                  From The Journal
+                </h2>
+              </div>
               <Link to={createPageUrl("Journal")}>
-                <Button variant="ghost" className="text-[#4318FF] hover:bg-[#4318FF]/10">
-                  View All
+                <Button variant="ghost" className="text-[#3210FC] hover:bg-[#3210FC]/5 rounded-xl font-medium">
+                  View All <ArrowRight className="w-4 h-4 ml-1" />
                 </Button>
               </Link>
             </div>
@@ -421,21 +393,21 @@ export default function Home() {
               {latestArticles.map((article, index) => (
                 <motion.div
                   key={article.id}
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 25 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: index * 0.1 }}
                 >
                   <Link to={createPageUrl(`ArticleView?id=${article.id}`)}>
-                    <Card className="bg-white border-[#4318FF]/20 p-6 hover:shadow-xl transition-all hover:scale-105 h-full">
-                      <h3 className="font-bold text-gray-900 text-lg mb-3 line-clamp-2">{article.title}</h3>
-                      <p className="text-gray-600 text-sm line-clamp-3 mb-4">{article.excerpt}</p>
+                    <div className="bg-white rounded-2xl p-7 border border-gray-100 hover:shadow-xl hover:shadow-[#3210FC]/5 transition-all duration-500 h-full group hover:-translate-y-1">
+                      <h3 className="d216-heading font-bold text-gray-900 text-lg mb-3 line-clamp-2 group-hover:text-[#3210FC] transition-colors">{article.title}</h3>
+                      <p className="text-gray-500 text-sm line-clamp-3 mb-5 leading-relaxed">{article.excerpt}</p>
                       {article.published_date && (
-                        <div className="text-xs text-gray-500">
+                        <div className="text-xs text-gray-400 font-medium">
                           {format(new Date(article.published_date), "MMM d, yyyy")}
                         </div>
                       )}
-                    </Card>
+                    </div>
                   </Link>
                 </motion.div>
               ))}
@@ -444,25 +416,68 @@ export default function Home() {
         </section>
       )}
 
-      {/* CTA Section */}
-      <section className="px-4 py-16 hero-gradient">
-        <div className="max-w-4xl mx-auto text-center">
-          <Card className="bg-white/10 backdrop-blur-lg border-white/20 p-12">
-            <Sparkles className="w-16 h-16 text-white mx-auto mb-6" />
-            <h3 className="text-3xl font-bold text-white mb-4">
+      {/* ==================== CTA SECTION ==================== */}
+      <section className="relative px-4 py-24 overflow-hidden">
+        <div className="absolute inset-0" style={{
+          background: 'linear-gradient(135deg, #3210FC 0%, #4318FF 50%, #1a0d8a 100%)'
+        }} />
+        <div className="absolute inset-0 opacity-10" style={{
+          backgroundImage: 'radial-gradient(circle at 30% 70%, rgba(255,255,255,0.2), transparent 50%)'
+        }} />
+        
+        <div className="relative max-w-3xl mx-auto text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <div className="w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-sm flex items-center justify-center mx-auto mb-8 border border-white/10">
+              <Sparkles className="w-8 h-8 text-white" />
+            </div>
+            <h3 className="d216-heading text-4xl md:text-5xl font-bold text-white mb-5">
               Ready to Join?
             </h3>
-            <p className="text-white/90 text-lg mb-8">
+            <p className="text-white/70 text-lg mb-10 max-w-xl mx-auto leading-relaxed">
               Become part of a community dedicated to consciousness expansion, healing, and building a mindful psychedelic industry.
             </p>
             <Link to={createPageUrl("Memberships")}>
-              <Button className="bg-white text-[#4318FF] hover:bg-white/90 text-lg px-8 py-6 rounded-full font-semibold hover:scale-105 transition-transform">
+              <button className="bg-white text-[#3210FC] hover:bg-white/90 text-lg px-10 py-5 rounded-full font-semibold shadow-2xl shadow-black/20 hover:scale-[1.03] transition-all duration-300 inline-flex items-center gap-3 group">
                 EXPLORE MEMBERSHIPS
-              </Button>
+                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              </button>
             </Link>
-          </Card>
+          </motion.div>
         </div>
       </section>
+
+      {/* ==================== FOOTER ==================== */}
+      <footer className="px-4 py-12 bg-[#0f0a2e] border-t border-white/[0.04]">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-3">
+              <img 
+                src="/images/logo-icon.png"
+                alt="District 216"
+                className="h-7 w-7 opacity-60"
+              />
+              <span className="text-white/30 text-sm font-medium tracking-wide">District 216</span>
+            </div>
+            <div className="flex flex-wrap justify-center gap-6">
+              {[
+                { label: "Home", url: createPageUrl("Home") },
+                { label: "Events", url: createPageUrl("Events") },
+                { label: "Videos", url: createPageUrl("Videos") },
+                { label: "Community", url: createPageUrl("Community") },
+                { label: "Profile", url: createPageUrl("Profile") },
+              ].map(link => (
+                <Link key={link.label} to={link.url} className="text-white/25 hover:text-white/60 text-sm transition-colors">
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

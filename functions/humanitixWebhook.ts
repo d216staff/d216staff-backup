@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
+import { createClientFromRequest } from './_shared/base44-compat.ts';
 
 Deno.serve(async (req) => {
     try {
@@ -11,14 +11,25 @@ Deno.serve(async (req) => {
         console.log('Humanitix webhook received:', JSON.stringify(payload, null, 2));
 
         // Humanitix webhook validation
-        // Check for Humanitix signature if configured
         const humanitixSignature = req.headers.get('x-humanitix-signature');
         const webhookSecret = Deno.env.get('HUMANITIX_WEBHOOK_SECRET');
         
-        if (webhookSecret && humanitixSignature) {
-            // Verify webhook signature for security
-            // Note: Humanitix signature verification logic would go here
-            // For now, we'll accept the webhook if the secret is configured
+        if (webhookSecret) {
+            if (!humanitixSignature) {
+                return Response.json({ error: 'Missing signature' }, { status: 401 });
+            }
+            // HMAC-SHA256 signature verification
+            const encoder = new TextEncoder();
+            const key = await crypto.subtle.importKey(
+                'raw', encoder.encode(webhookSecret),
+                { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+            );
+            const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(JSON.stringify(payload)));
+            const computed = Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
+            if (computed !== humanitixSignature) {
+                console.error('Invalid Humanitix webhook signature');
+                return Response.json({ error: 'Invalid signature' }, { status: 401 });
+            }
         }
 
         // Handle different Humanitix event types

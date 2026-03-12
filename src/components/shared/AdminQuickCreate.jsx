@@ -60,7 +60,7 @@ export default function AdminQuickCreate() {
       color: "from-orange-500 to-amber-600",
       action: () => {
         setIsOpen(false);
-        navigate(createPageUrl("AdminVendors"));
+        navigate(createPageUrl("StaffVendors"));
       }
     },
     {
@@ -116,8 +116,8 @@ export default function AdminQuickCreate() {
                 exit={{ opacity: 0, y: -10, scale: 0.95 }}
                 className="fixed top-16 right-4 z-50 w-[320px]"
               >
-                <Card className="bg-[#20124D] border-[#3210FC]/50 p-3 shadow-2xl">
-                  <div className="flex items-center gap-2 mb-3 pb-3 border-b border-[#3210FC]/30">
+                <Card className="bg-[#0f0a2e] border-white/[0.08] p-3 shadow-2xl">
+                  <div className="flex items-center gap-2 mb-3 pb-3 border-b border-white/[0.08]">
                     <Sparkles className="w-5 h-5 text-[#3210FC]" />
                     <h3 className="text-white font-semibold">Quick Create</h3>
                   </div>
@@ -132,7 +132,7 @@ export default function AdminQuickCreate() {
                           initial={{ opacity: 0, x: -20 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: idx * 0.05 }}
-                          className="w-full text-left p-3 rounded-lg hover:bg-[#3210FC]/20 transition-all group"
+                          className="w-full text-left p-3 rounded-lg hover:bg-white/[0.05] transition-all group"
                         >
                           <div className="flex items-start gap-3">
                             <div className={`p-2 bg-gradient-to-br ${action.color} rounded-lg group-hover:scale-110 transition-transform flex-shrink-0`}>

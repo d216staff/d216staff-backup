@@ -110,7 +110,7 @@ export default function QRScanner({ onScan, onClose }) {
       className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4"
     >
       <div className="w-full max-w-lg">
-        <Card className="bg-[#20124D] border-[#3210FC]/50 p-6">
+        <Card className="bg-[#0f0a2e] border-white/[0.08] p-6">
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center gap-2">
               <Camera className="w-5 h-5 text-[#3210FC]" />
@@ -167,7 +167,7 @@ export default function QRScanner({ onScan, onClose }) {
                 )}
               </div>
 
-              <div className="bg-[#3210FC]/20 border border-[#3210FC]/50 rounded-lg p-4 text-center mb-4">
+              <div className="bg-white/[0.05] border border-white/[0.08] rounded-lg p-4 text-center mb-4">
                 <p className="text-[#727CFF] text-sm">
                   Position the QR code within the frame
                 </p>
@@ -179,7 +179,7 @@ export default function QRScanner({ onScan, onClose }) {
                   stopCamera();
                   setManualMode(true);
                 }}
-                className="w-full border-[#3210FC]/50 text-[#727CFF]"
+                className="w-full border-white/[0.08] text-[#727CFF]"
               >
                 <Keyboard className="w-4 h-4 mr-2" />
                 Enter Code Manually
@@ -195,12 +195,12 @@ export default function QRScanner({ onScan, onClose }) {
                   value={manualCode}
                   onChange={(e) => setManualCode(e.target.value)}
                   placeholder="Enter or paste code here"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white text-lg text-center"
+                  className="bg-white/[0.05] border-white/[0.08] text-white text-lg text-center"
                   autoFocus
                 />
               </div>
 
-              <div className="bg-[#3210FC]/20 border border-[#3210FC]/50 rounded-lg p-4 text-center">
+              <div className="bg-white/[0.05] border border-white/[0.08] rounded-lg p-4 text-center">
                 <p className="text-[#727CFF] text-sm">
                   Ask guest to show their QR code and enter the code manually
                 </p>
@@ -215,7 +215,7 @@ export default function QRScanner({ onScan, onClose }) {
                     setError(null);
                     startCamera();
                   }}
-                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                  className="flex-1 border-white/[0.08] text-[#727CFF]"
                 >
                   <Camera className="w-4 h-4 mr-2" />
                   Use Camera

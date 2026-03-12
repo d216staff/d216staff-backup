@@ -31,7 +31,7 @@ export default function EventDetailsModal({ event, onClose, onEdit, onDelete }) 
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1">
@@ -46,7 +46,7 @@ export default function EventDetailsModal({ event, onClose, onEdit, onDelete }) 
                   {event.event_type?.replace('_', ' ')}
                 </Badge>
                 {event.category && (
-                  <Badge variant="outline" className="border-[#3210FC]/50 text-[#727CFF] capitalize">
+                  <Badge variant="outline" className="border-white/[0.08] text-[#727CFF] capitalize">
                     {event.category}
                   </Badge>
                 )}
@@ -57,7 +57,7 @@ export default function EventDetailsModal({ event, onClose, onEdit, onDelete }) 
                 onClick={() => onEdit(event)}
                 size="sm"
                 variant="outline"
-                className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+                className="border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04]"
               >
                 <Edit className="w-4 h-4 mr-1" />
                 Edit
@@ -94,21 +94,21 @@ export default function EventDetailsModal({ event, onClose, onEdit, onDelete }) 
 
           {/* Event Details */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="flex items-start gap-3 p-3 bg-[#3210FC]/10 rounded-lg">
+            <div className="flex items-start gap-3 p-3 bg-white/[0.04] rounded-lg">
               <Calendar className="w-5 h-5 text-[#3210FC] mt-0.5" />
               <div>
                 <p className="text-xs text-[#727CFF] mb-1">Date & Time</p>
                 <p className="text-white font-medium">
                   {format(new Date(event.date), "EEEE, MMMM d, yyyy")}
                 </p>
-                <p className="text-[#FEFEFE] text-sm">
+                <p className="text-white/80 text-sm">
                   {format(new Date(event.date), "h:mm a")}
                 </p>
               </div>
             </div>
 
             {event.location && (
-              <div className="flex items-start gap-3 p-3 bg-[#3210FC]/10 rounded-lg">
+              <div className="flex items-start gap-3 p-3 bg-white/[0.04] rounded-lg">
                 <MapPin className="w-5 h-5 text-[#3210FC] mt-0.5" />
                 <div>
                   <p className="text-xs text-[#727CFF] mb-1">Location</p>
@@ -118,7 +118,7 @@ export default function EventDetailsModal({ event, onClose, onEdit, onDelete }) 
             )}
 
             {event.max_attendees && (
-              <div className="flex items-start gap-3 p-3 bg-[#3210FC]/10 rounded-lg">
+              <div className="flex items-start gap-3 p-3 bg-white/[0.04] rounded-lg">
                 <Users className="w-5 h-5 text-[#3210FC] mt-0.5" />
                 <div>
                   <p className="text-xs text-[#727CFF] mb-1">Capacity</p>
@@ -128,7 +128,7 @@ export default function EventDetailsModal({ event, onClose, onEdit, onDelete }) 
             )}
 
             {event.required_tier && (
-              <div className="flex items-start gap-3 p-3 bg-[#3210FC]/10 rounded-lg">
+              <div className="flex items-start gap-3 p-3 bg-white/[0.04] rounded-lg">
                 <Crown className="w-5 h-5 text-[#3210FC] mt-0.5" />
                 <div>
                   <p className="text-xs text-[#727CFF] mb-1">Required Tier</p>
@@ -142,18 +142,18 @@ export default function EventDetailsModal({ event, onClose, onEdit, onDelete }) 
 
           {/* Description */}
           {event.description && (
-            <div className="p-4 bg-[#3210FC]/10 rounded-lg">
+            <div className="p-4 bg-white/[0.04] rounded-lg">
               <h3 className="text-white font-semibold mb-2 flex items-center gap-2">
                 <Tag className="w-4 h-4 text-[#3210FC]" />
                 Description
               </h3>
-              <p className="text-[#FEFEFE]">{event.description}</p>
+              <p className="text-white/80">{event.description}</p>
             </div>
           )}
 
           {/* Speakers */}
           {event.speaker_names && event.speaker_names.length > 0 && (
-            <div className="p-4 bg-[#3210FC]/10 rounded-lg">
+            <div className="p-4 bg-white/[0.04] rounded-lg">
               <h3 className="text-white font-semibold mb-3 flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#3210FC]" />
                 Featured Speakers
@@ -170,7 +170,7 @@ export default function EventDetailsModal({ event, onClose, onEdit, onDelete }) 
 
           {/* Ticketing Links */}
           {(event.eventbrite_url || event.humanitix_url) && (
-            <div className="p-4 bg-[#3210FC]/10 rounded-lg">
+            <div className="p-4 bg-white/[0.04] rounded-lg">
               <h3 className="text-white font-semibold mb-3 flex items-center gap-2">
                 <DollarSign className="w-4 h-4 text-[#3210FC]" />
                 Ticket Links
@@ -214,7 +214,7 @@ export default function EventDetailsModal({ event, onClose, onEdit, onDelete }) 
           )}
 
           {/* Meta Information */}
-          <div className="p-4 bg-[#3210FC]/10 rounded-lg">
+          <div className="p-4 bg-white/[0.04] rounded-lg">
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <p className="text-[#727CFF]">Event ID</p>

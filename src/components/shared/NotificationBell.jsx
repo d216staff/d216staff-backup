@@ -102,10 +102,10 @@ export default function NotificationBell({ user }) {
               initial={{ opacity: 0, y: -10, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.95 }}
-              className="fixed top-20 left-0 right-0 mx-auto w-[90%] max-w-md bg-[#20124D] border border-[#3210FC]/50 rounded-lg shadow-xl z-50 max-h-[80vh] overflow-hidden flex flex-col"
+              className="fixed top-20 left-0 right-0 mx-auto w-[90%] max-w-md bg-[#0f0a2e] border border-white/[0.08] rounded-lg shadow-xl z-50 max-h-[80vh] overflow-hidden flex flex-col"
             >
               {/* Header */}
-              <div className="p-4 border-b border-[#3210FC]/30 flex items-center justify-between">
+              <div className="p-4 border-b border-white/[0.08] flex items-center justify-between">
                 <h3 className="text-white font-bold">Notifications</h3>
                 <div className="flex items-center gap-2">
                   {unreadCount > 0 && (
@@ -150,7 +150,7 @@ export default function NotificationBell({ user }) {
                           animate={{ opacity: 1 }}
                           className={`p-4 cursor-pointer transition-colors relative ${
                             !notification.read 
-                              ? 'bg-[#3210FC]/10 hover:bg-[#3210FC]/20' 
+                              ? 'bg-white/[0.04] hover:bg-white/[0.05]' 
                               : 'hover:bg-[#3210FC]/5'
                           }`}
                           onClick={() => handleNotificationClick(notification)}
@@ -164,7 +164,7 @@ export default function NotificationBell({ user }) {
                             <div className="flex-1 min-w-0">
                               <div className="flex items-start justify-between gap-2 mb-1">
                                 <h4 className={`text-sm font-medium ${
-                                  !notification.read ? 'text-white' : 'text-[#FEFEFE]'
+                                  !notification.read ? 'text-white' : 'text-white/80'
                                 }`}>
                                   {notification.title}
                                 </h4>

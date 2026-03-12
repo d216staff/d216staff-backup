@@ -1,12 +1,25 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
+import { createClientFromRequest } from './_shared/base44-compat.ts';
 
 Deno.serve(async (req) => {
   try {
     // Validate webhook signature if configured
     const webhookSecret = Deno.env.get('WORDPRESS_WEBHOOK_SECRET');
     if (webhookSecret) {
-      const signature = req.headers.get('X-WP-Signature');
-      // In production, validate signature here
+      const signature = req.headers.get('X-WP-Signature') || req.headers.get('x-wp-webhook-signature');
+      if (!signature) {
+        return Response.json({ error: 'Missing signature' }, { status: 401 });
+      }
+      const bodyText = JSON.stringify(await req.clone().json());
+      const encoder = new TextEncoder();
+      const key = await crypto.subtle.importKey(
+        'raw', encoder.encode(webhookSecret),
+        { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+      );
+      const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(bodyText));
+      const computed = Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
+      if (computed !== signature) {
+        return Response.json({ error: 'Invalid signature' }, { status: 401 });
+      }
     }
 
     const payload = await req.json();

@@ -161,7 +161,7 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto d216-glass rounded-2xl">
         <DialogHeader>
           <div className="flex items-start justify-between">
             <DialogTitle className="text-2xl font-bold text-white pr-8">
@@ -201,32 +201,32 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
               alt={event.title}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0f0a2e] to-transparent" />
           </div>
         )}
 
         <div className="space-y-4">
           {/* Event Info */}
           <div className="grid gap-3">
-            <div className="flex items-center gap-3 text-[#FEFEFE]">
+            <div className="flex items-center gap-3 text-white/80">
               <Calendar className="w-5 h-5 text-[#3210FC]" />
               <span>{format(new Date(event.date), "EEEE, MMMM d, yyyy 'at' h:mm a")}</span>
             </div>
             
             {event.location && (
-              <div className="flex items-center gap-3 text-[#FEFEFE]">
+              <div className="flex items-center gap-3 text-white/80">
                 <MapPin className="w-5 h-5 text-[#3210FC]" />
                 <span>{event.location}</span>
               </div>
             )}
 
-            <div className="flex items-center gap-3 text-[#FEFEFE]">
+            <div className="flex items-center gap-3 text-white/80">
               <Users className="w-5 h-5 text-[#3210FC]" />
               <span>{goingCount} {goingCount === 1 ? 'person' : 'people'} going</span>
             </div>
 
             {event.capacity && (
-              <div className="flex items-center gap-3 text-[#FEFEFE]">
+              <div className="flex items-center gap-3 text-white/80">
                 <Clock className="w-5 h-5 text-[#3210FC]" />
                 <span>Capacity: {goingCount} / {event.capacity}</span>
               </div>
@@ -235,8 +235,8 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
 
           {/* Description */}
           {event.description && (
-            <div className="bg-[#3210FC]/10 rounded-lg p-4">
-              <p className="text-[#FEFEFE] whitespace-pre-wrap">{event.description}</p>
+            <div className="bg-white/[0.04] rounded-lg p-4">
+              <p className="text-white/80 whitespace-pre-wrap">{event.description}</p>
             </div>
           )}
 
@@ -249,7 +249,7 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
 
           {/* User Actions */}
           {user && (
-            <div className="space-y-3 pt-4 border-t border-[#3210FC]/30">
+            <div className="space-y-3 pt-4 border-t border-white/[0.08]">
               {/* RSVP Status */}
               <div className="flex gap-2">
                 <Button
@@ -270,7 +270,7 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
                     onClick={() => rsvpMutation.mutate('not_going')}
                     disabled={rsvpMutation.isPending}
                     variant="outline"
-                    className="border-[#3210FC]/50 text-[#727CFF]"
+                    className="border-white/[0.08] text-[#727CFF]"
                   >
                     <X className="w-4 h-4 mr-2" />
                     Cancel
@@ -295,7 +295,7 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
                       <Button
                         onClick={() => setShowQRCode(!showQRCode)}
                         variant="outline"
-                        className="w-full border-[#3210FC]/50 text-[#727CFF]"
+                        className="w-full border-white/[0.08] text-[#727CFF]"
                       >
                         <QrCode className="w-4 h-4 mr-2" />
                         {showQRCode ? 'Hide' : 'Show'} QR Code

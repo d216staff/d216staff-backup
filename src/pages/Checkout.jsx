@@ -1,17 +1,22 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, CreditCard, Lock, ArrowLeft, Loader2, Check } from "lucide-react";
+import { CheckCircle, Lock, ArrowLeft, Loader2, Check, CreditCard, Mail } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+
+// Authorize.net Accept.js client ID (set via env or hardcode for now)
+const AUTHNET_CLIENT_KEY = import.meta.env.VITE_AUTHNET_CLIENT_KEY || '';
+const AUTHNET_API_LOGIN_ID = import.meta.env.VITE_AUTHNET_API_LOGIN_ID || '';
+const AUTHNET_SANDBOX = import.meta.env.VITE_AUTHNET_SANDBOX !== 'false';
 
 export default function Checkout() {
   const navigate = useNavigate();
@@ -25,6 +30,39 @@ export default function Checkout() {
   const [processing, setProcessing] = useState(false);
   const [orderComplete, setOrderComplete] = useState(false);
   const [orderId, setOrderId] = useState(null);
+  const [acceptJsLoaded, setAcceptJsLoaded] = useState(false);
+  const acceptJsLoadedRef = useRef(false);
+
+  const [cardData, setCardData] = useState({
+    cardNumber: '',
+    expMonth: '',
+    expYear: '',
+    cardCode: '',
+  });
+
+  // Load Accept.js script
+  useEffect(() => {
+    if (acceptJsLoadedRef.current) return;
+    const scriptUrl = AUTHNET_SANDBOX
+      ? 'https://jstest.authorize.net/v1/Accept.js'
+      : 'https://js.authorize.net/v1/Accept.js';
+    
+    const existing = document.querySelector(`script[src="${scriptUrl}"]`);
+    if (existing) {
+      setAcceptJsLoaded(true);
+      acceptJsLoadedRef.current = true;
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = scriptUrl;
+    script.async = true;
+    script.onload = () => {
+      setAcceptJsLoaded(true);
+      acceptJsLoadedRef.current = true;
+    };
+    document.head.appendChild(script);
+  }, []);
 
   const [formData, setFormData] = useState({
     full_name: '',
@@ -35,10 +73,6 @@ export default function Checkout() {
     state: '',
     zip_code: '',
     country: 'USA',
-    card_number: '',
-    card_name: '',
-    expiry: '',
-    cvv: '',
   });
 
   const { data: user } = useQuery({
@@ -79,160 +113,38 @@ export default function Checkout() {
     orderDescription = `${selectedPlan.name} - ${cycle}`;
   }
 
-  const createSubscriptionMutation = useMutation({
-    mutationFn: async (orderData) => {
-      if (checkoutType === 'shop') {
-        const orderNumber = `ORD-${Date.now()}`;
-        const order = await base44.entities.Order.create({
-          user_email: orderData.email,
-          order_number: orderNumber,
-          items: cartItems.map(item => ({
-            name: `${item.product_name}${item.size ? ` (${item.size})` : ''}${item.color ? ` - ${item.color}` : ''}`,
-            quantity: item.quantity,
-            price: item.product_price
-          })),
-          total: total,
-          status: 'completed',
-          payment_method: 'demo_card'
-        });
-
-        await Promise.all(cartItems.map(item => base44.entities.CartItem.delete(item.id)));
-
-        await base44.entities.Address.create({
-          user_email: orderData.email,
-          type: 'billing',
-          street_address: orderData.street_address,
-          city: orderData.city,
-          state: orderData.state,
-          zip_code: orderData.zip_code,
-          country: orderData.country,
-          is_default: false
-        });
-
-        // Send shop order confirmation notification
-        await base44.entities.Notification.create({
-          user_email: orderData.email,
-          title: "Order Confirmed! 🎉",
-          message: `Your order (${orderNumber}) has been placed successfully. Track your items in your profile.`,
-          type: "system",
-          action_url: createPageUrl('Profile')
-        });
-
-        return { order, orderNumber };
-      } else {
-        // Process membership subscription
-        const subscription = await base44.entities.Subscription.create({
-          user_email: orderData.email,
-          membership_tier: tier,
-          status: 'active',
-          billing_cycle: cycle,
-          amount: amount,
-          start_date: new Date().toISOString().split('T')[0],
-          end_date: new Date(Date.now() + (cycle === 'monthly' ? 30 : 365) * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-          auto_renew: true
-        });
-
-        const orderNumber = `SUB-${Date.now()}`;
-        const order = await base44.entities.Order.create({
-          user_email: orderData.email,
-          order_number: orderNumber,
-          items: [{
-            name: orderDescription,
-            quantity: 1,
-            price: amount
-          }],
-          total: total,
-          status: 'completed',
-          payment_method: 'demo_card'
-        });
-
-        await base44.entities.Address.create({
-          user_email: orderData.email,
-          type: 'billing',
-          street_address: orderData.street_address,
-          city: orderData.city,
-          state: orderData.state,
-          zip_code: orderData.zip_code,
-          country: orderData.country,
-          is_default: false
-        });
-
-        // CRITICAL: Update/Create Member record with tier
-        try {
-          const members = await base44.asServiceRole.entities.Member.filter({ created_by: orderData.email });
-          if (members && members.length > 0) {
-            await base44.asServiceRole.entities.Member.update(members[0].id, {
-              membership_tier: tier,
-              joined_date: members[0].joined_date || new Date().toISOString().split('T')[0] // Preserve existing date if any
-            });
-          } else {
-            await base44.asServiceRole.entities.Member.create({
-              created_by: orderData.email, // Assuming created_by is user's email
-              membership_tier: tier,
-              joined_date: new Date().toISOString().split('T')[0]
-            });
-          }
-        } catch (memberError) {
-          console.error('Failed to update member tier:', memberError);
-          // Continue anyway - admin can fix manually if needed
-        }
-
-        // Send welcome email and notifications
-        try {
-          await base44.functions.invoke('sendEmail', {
-            type: 'welcome_member',
-            data: {
-              recipient_email: orderData.email,
-              user_name: orderData.full_name,
-              membership_tier: selectedPlan.name,
-              billing_cycle: cycle,
-              order_number: orderNumber,
-              app_url: window.location.origin
-            }
-          });
-
-          // Create welcome notification
-          await base44.entities.Notification.create({
-            user_email: orderData.email,
-            title: "Welcome to District 216! 🎉",
-            message: `Your ${selectedPlan.name} membership is now active. Start exploring events, videos, and the community!`,
-            type: "membership",
-            action_url: createPageUrl('Events')
-          });
-
-          // Create benefits notification
-          await base44.entities.Notification.create({
-            user_email: orderData.email,
-            title: "Membership Benefits Unlocked",
-            message: `Check out all the exclusive benefits available with your ${selectedPlan.name} membership.`,
-            type: "membership",
-            action_url: createPageUrl('Profile')
-          });
-        } catch (emailError) {
-          console.error('Failed to send communications:', emailError);
-          // Non-critical - continue with success
-        }
-
-        return { subscription, order, orderNumber };
+  // Tokenize card via Accept.js then process payment server-side
+  const tokenizeAndPay = useCallback(() => {
+    return new Promise((resolve, reject) => {
+      if (!window.Accept) {
+        reject(new Error('Accept.js not loaded'));
+        return;
       }
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['subscription'] });
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-      queryClient.invalidateQueries({ queryKey: ['addresses'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['cart-items'] });
-      queryClient.invalidateQueries({ queryKey: ['member-data'] });
-      queryClient.invalidateQueries({ queryKey: ['user'] }); // Invalidate user to refetch member data
-      setOrderId(data.orderNumber);
-      setOrderComplete(true);
-      toast.success(checkoutType === 'shop' ? 'Order placed successfully! 🎉' : 'Welcome to District 216! 🎉');
-    },
-    onError: (error) => {
-      toast.error(`Failed to process order: ${error.message}`);
-      setProcessing(false);
-    }
-  });
+
+      const authData = {
+        clientKey: AUTHNET_CLIENT_KEY,
+        apiLoginID: AUTHNET_API_LOGIN_ID,
+      };
+
+      const cardDataForAccept = {
+        cardNumber: cardData.cardNumber.replace(/\s/g, ''),
+        month: cardData.expMonth.padStart(2, '0'),
+        year: cardData.expYear,
+        cardCode: cardData.cardCode,
+      };
+
+      const secureData = { authData, cardData: cardDataForAccept };
+
+      window.Accept.dispatchData(secureData, (response) => {
+        if (response.messages.resultCode === 'Error') {
+          const errorMsg = response.messages.message.map(m => m.text).join(', ');
+          reject(new Error(errorMsg));
+        } else {
+          resolve(response.opaqueData);
+        }
+      });
+    });
+  }, [cardData]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -248,17 +160,77 @@ export default function Checkout() {
         toast.error('Please fill in all address fields');
         return;
       }
+
+      // Save address, proceed to payment step
+      try {
+        await base44.entities.Address.create({
+          user_email: formData.email,
+          type: 'billing',
+          street_address: formData.street_address,
+          city: formData.city,
+          state: formData.state,
+          zip_code: formData.zip_code,
+          country: formData.country,
+          is_default: false
+        });
+      } catch (err) {
+        console.error('Failed to save address:', err);
+      }
       setStep(3);
     } else if (step === 3) {
-      if (!formData.card_number || !formData.card_name || !formData.expiry || !formData.cvv) {
-        toast.error('Please fill in all payment details');
+      // Validate card fields
+      const cleanNumber = cardData.cardNumber.replace(/\s/g, '');
+      if (!cleanNumber || cleanNumber.length < 13 || !cardData.expMonth || !cardData.expYear || !cardData.cardCode) {
+        toast.error('Please fill in all card fields');
         return;
       }
-      
+
       setProcessing(true);
-      setTimeout(() => {
-        createSubscriptionMutation.mutate(formData);
-      }, 2000);
+      try {
+        // Step 1: Tokenize via Accept.js (client-side — card data never hits our server)
+        const opaqueData = await tokenizeAndPay();
+
+        // Step 2: Send token to our edge function
+        const nameParts = formData.full_name.split(' ');
+        const paymentData = {
+          type: checkoutType,
+          opaqueData,
+          billingAddress: {
+            firstName: nameParts[0] || '',
+            lastName: nameParts.slice(1).join(' ') || '',
+            address: formData.street_address,
+            city: formData.city,
+            state: formData.state,
+            zip: formData.zip_code,
+            country: formData.country,
+          },
+          ...(checkoutType === 'shop'
+            ? {
+                items: cartItems.map(item => ({
+                  id: item.id,
+                  name: `${item.product_name}${item.size ? ` (${item.size})` : ''}${item.color ? ` - ${item.color}` : ''}`,
+                  price: item.product_price,
+                  quantity: item.quantity,
+                })),
+              }
+            : { tier, cycle }),
+        };
+
+        const result = await base44.functions.invoke('processPayment', paymentData);
+
+        if (result.success) {
+          setOrderId(result.order_number);
+          setOrderComplete(true);
+          queryClient.invalidateQueries();
+        } else {
+          throw new Error(result.error || 'Payment failed');
+        }
+      } catch (err) {
+        console.error('Payment error:', err);
+        toast.error(`Payment failed: ${err.message}`);
+      } finally {
+        setProcessing(false);
+      }
     }
   };
 
@@ -273,7 +245,7 @@ export default function Checkout() {
   if (checkoutType === 'membership' && !selectedPlan) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-8 text-center">
+        <Card className="d216-glass rounded-2xl p-8 text-center">
           <h1 className="text-2xl font-bold text-white mb-2">Plan Not Found</h1>
           <p className="text-[#727CFF] mb-6">The selected membership plan is not available.</p>
           <Button onClick={() => navigate(createPageUrl("Memberships"))} className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
@@ -292,7 +264,7 @@ export default function Checkout() {
           animate={{ opacity: 1, scale: 1 }}
           className="max-w-lg w-full"
         >
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-8 text-center">
+          <Card className="d216-glass rounded-2xl p-8 text-center">
             <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
@@ -310,7 +282,7 @@ export default function Checkout() {
                 : 'Your membership is now active and ready to explore'}
             </p>
             
-            <div className="bg-[#3210FC]/20 rounded-lg p-6 mb-6 text-left">
+            <div className="bg-white/[0.05] rounded-lg p-6 mb-6 text-left">
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-[#727CFF]">Order Number:</span>
@@ -333,7 +305,7 @@ export default function Checkout() {
                     </div>
                   </>
                 )}
-                <div className="flex justify-between pt-2 border-t border-[#3210FC]/30">
+                <div className="flex justify-between pt-2 border-t border-white/[0.08]">
                   <span className="text-[#727CFF]">Total Paid:</span>
                   <span className="text-white font-bold text-lg">${total?.toFixed(2)}</span>
                 </div>
@@ -341,23 +313,33 @@ export default function Checkout() {
             </div>
 
             {checkoutType === 'membership' && (
-              <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 mb-6">
-                <p className="text-green-400 text-sm font-medium">
-                  ✓ Welcome email sent to {formData.email}<br/>
-                  ✓ In-app notifications created<br/>
-                  ✓ Membership tier activated<br/>
-                  ✓ Full access unlocked
-                </p>
+              <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4 mb-6 space-y-2">
+                {[
+                  `Welcome email sent to ${formData.email}`,
+                  'In-app notifications created',
+                  'Membership tier activated',
+                  'Full access unlocked'
+                ].map((text, i) => (
+                  <div key={i} className="flex items-center gap-2 text-green-400 text-sm font-medium">
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{text}</span>
+                  </div>
+                ))}
               </div>
             )}
 
             {checkoutType === 'shop' && (
-              <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4 mb-6">
-                <p className="text-blue-400 text-sm font-medium">
-                  ✓ Order confirmation sent<br/>
-                  ✓ Processing your items<br/>
-                  ✓ Track order in your profile
-                </p>
+              <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4 mb-6 space-y-2">
+                {[
+                  'Order confirmation sent',
+                  'Processing your items',
+                  'Track order in your profile'
+                ].map((text, i) => (
+                  <div key={i} className="flex items-center gap-2 text-blue-400 text-sm font-medium">
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{text}</span>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -371,15 +353,15 @@ export default function Checkout() {
               <Button 
                 onClick={() => navigate(createPageUrl("Profile"))}
                 variant="outline"
-                className="w-full border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10 py-6 text-base"
+                className="w-full border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04] py-6 text-base"
               >
                 View Profile
               </Button>
             </div>
 
-            <div className="mt-6 pt-6 border-t border-[#3210FC]/30">
-              <p className="text-[#727CFF] text-sm">
-                📧 Confirmation sent to <span className="text-white font-medium">{formData.email}</span>
+            <div className="mt-6 pt-6 border-t border-white/[0.08]">
+              <p className="text-[#727CFF] text-sm flex items-center gap-2">
+                <Mail className="w-4 h-4" /> Confirmation sent to <span className="text-white font-medium">{formData.email}</span>
               </p>
             </div>
           </Card>
@@ -401,10 +383,18 @@ export default function Checkout() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             {checkoutType === 'shop' ? 'Back to Shop' : 'Back to Memberships'}
           </Button>
-          <h1 className="text-3xl font-bold text-white mb-2">Checkout</h1>
-          <p className="text-[#727CFF]">
-            {checkoutType === 'shop' ? 'Complete your purchase' : 'Complete your membership purchase'}
-          </p>
+          <div className="flex items-center gap-4 mb-2">
+            <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+              <CreditCard className="w-7 h-7 text-[#727CFF]" />
+            </div>
+            <div>
+              <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">DISTRICT 216</p>
+              <h1 className="d216-heading text-3xl font-bold text-white mb-2">Checkout</h1>
+              <p className="text-white/40 text-[15px]">
+                {checkoutType === 'shop' ? 'Complete your purchase' : 'Complete your membership purchase'}
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Progress Steps */}
@@ -413,7 +403,7 @@ export default function Checkout() {
             <React.Fragment key={num}>
               <div className="flex items-center gap-2">
                 <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${
-                  step >= num ? 'bg-[#3210FC] text-white' : 'bg-[#3210FC]/20 text-[#727CFF]'
+                  step >= num ? 'bg-[#3210FC] text-white' : 'bg-white/[0.05] text-[#727CFF]'
                 }`}>
                   {num}
                 </div>
@@ -422,7 +412,7 @@ export default function Checkout() {
                 </span>
               </div>
               {num < 3 && (
-                <div className={`w-12 h-1 rounded ${step > num ? 'bg-[#3210FC]' : 'bg-[#3210FC]/20'}`} />
+                <div className={`w-12 h-1 rounded ${step > num ? 'bg-[#3210FC]' : 'bg-white/[0.05]'}`} />
               )}
             </React.Fragment>
           ))}
@@ -431,7 +421,7 @@ export default function Checkout() {
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Main Form */}
           <div className="lg:col-span-2">
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6">
+            <Card className="d216-glass rounded-2xl p-6">
               <form onSubmit={handleSubmit} className="space-y-6">
                 <AnimatePresence mode="wait">
                   {/* Step 1: Personal Info */}
@@ -450,7 +440,7 @@ export default function Checkout() {
                         <Input
                           value={formData.full_name}
                           onChange={(e) => setFormData({...formData, full_name: e.target.value})}
-                          className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                          className="bg-white/[0.05] border-white/[0.08] text-white"
                           placeholder="John Doe"
                           required
                         />
@@ -462,7 +452,7 @@ export default function Checkout() {
                           type="email"
                           value={formData.email}
                           onChange={(e) => setFormData({...formData, email: e.target.value})}
-                          className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                          className="bg-white/[0.05] border-white/[0.08] text-white"
                           placeholder="john@example.com"
                           required
                         />
@@ -474,7 +464,7 @@ export default function Checkout() {
                           type="tel"
                           value={formData.phone}
                           onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                          className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                          className="bg-white/[0.05] border-white/[0.08] text-white"
                           placeholder="(555) 123-4567"
                         />
                       </div>
@@ -497,7 +487,7 @@ export default function Checkout() {
                         <Input
                           value={formData.street_address}
                           onChange={(e) => setFormData({...formData, street_address: e.target.value})}
-                          className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                          className="bg-white/[0.05] border-white/[0.08] text-white"
                           placeholder="123 Main St"
                           required
                         />
@@ -509,7 +499,7 @@ export default function Checkout() {
                           <Input
                             value={formData.city}
                             onChange={(e) => setFormData({...formData, city: e.target.value})}
-                            className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                            className="bg-white/[0.05] border-white/[0.08] text-white"
                             placeholder="Chicago"
                             required
                           />
@@ -519,7 +509,7 @@ export default function Checkout() {
                           <Input
                             value={formData.state}
                             onChange={(e) => setFormData({...formData, state: e.target.value})}
-                            className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                            className="bg-white/[0.05] border-white/[0.08] text-white"
                             placeholder="IL"
                             required
                           />
@@ -532,7 +522,7 @@ export default function Checkout() {
                           <Input
                             value={formData.zip_code}
                             onChange={(e) => setFormData({...formData, zip_code: e.target.value})}
-                            className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                            className="bg-white/[0.05] border-white/[0.08] text-white"
                             placeholder="60601"
                             required
                           />
@@ -543,7 +533,7 @@ export default function Checkout() {
                             value={formData.country} 
                             onValueChange={(val) => setFormData({...formData, country: val})}
                           >
-                            <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                            <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -566,62 +556,75 @@ export default function Checkout() {
                       exit={{ opacity: 0, x: -20 }}
                       className="space-y-4"
                     >
-                      <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-xl font-bold text-white">Payment Information</h2>
-                        <Lock className="w-5 h-5 text-green-500" />
-                      </div>
+                      <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                        <CreditCard className="w-5 h-5" />
+                        Payment Details
+                      </h2>
 
-                      <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 mb-4">
-                        <p className="text-yellow-500 text-sm">
-                          🔒 Demo Mode: Use any test card number (e.g., 4242 4242 4242 4242)
+                      <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 mb-4">
+                        <p className="text-green-400 text-sm flex items-center gap-2">
+                          <Lock className="w-3 h-3" />
+                          Card info is tokenized by Authorize.net and never touches our servers
                         </p>
                       </div>
                       
                       <div>
                         <label className="block text-sm text-[#727CFF] mb-2">Card Number *</label>
-                        <div className="relative">
-                          <Input
-                            value={formData.card_number}
-                            onChange={(e) => setFormData({...formData, card_number: e.target.value})}
-                            className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white pl-10"
-                            placeholder="4242 4242 4242 4242"
-                            maxLength={19}
-                            required
-                          />
-                          <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#727CFF]" />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-sm text-[#727CFF] mb-2">Cardholder Name *</label>
                         <Input
-                          value={formData.card_name}
-                          onChange={(e) => setFormData({...formData, card_name: e.target.value})}
-                          className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
-                          placeholder="John Doe"
+                          value={cardData.cardNumber}
+                          onChange={(e) => {
+                            const v = e.target.value.replace(/\D/g, '').substring(0, 16);
+                            const formatted = v.replace(/(\d{4})/g, '$1 ').trim();
+                            setCardData({...cardData, cardNumber: formatted});
+                          }}
+                          className="bg-white/[0.05] border-white/[0.08] text-white font-mono"
+                          placeholder="4111 1111 1111 1111"
+                          maxLength={19}
                           required
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-3 gap-4">
                         <div>
-                          <label className="block text-sm text-[#727CFF] mb-2">Expiry Date *</label>
-                          <Input
-                            value={formData.expiry}
-                            onChange={(e) => setFormData({...formData, expiry: e.target.value})}
-                            className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
-                            placeholder="MM/YY"
-                            maxLength={5}
-                            required
-                          />
+                          <label className="block text-sm text-[#727CFF] mb-2">Month *</label>
+                          <Select 
+                            value={cardData.expMonth} 
+                            onValueChange={(val) => setCardData({...cardData, expMonth: val})}
+                          >
+                            <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
+                              <SelectValue placeholder="MM" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {Array.from({length: 12}, (_, i) => String(i + 1).padStart(2, '0')).map(m => (
+                                <SelectItem key={m} value={m}>{m}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <label className="block text-sm text-[#727CFF] mb-2">Year *</label>
+                          <Select 
+                            value={cardData.expYear} 
+                            onValueChange={(val) => setCardData({...cardData, expYear: val})}
+                          >
+                            <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
+                              <SelectValue placeholder="YYYY" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {Array.from({length: 10}, (_, i) => String(new Date().getFullYear() + i)).map(y => (
+                                <SelectItem key={y} value={y}>{y}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
                         <div>
                           <label className="block text-sm text-[#727CFF] mb-2">CVV *</label>
                           <Input
-                            value={formData.cvv}
-                            onChange={(e) => setFormData({...formData, cvv: e.target.value})}
-                            className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
-                            placeholder="123"
+                            type="password"
+                            value={cardData.cardCode}
+                            onChange={(e) => setCardData({...cardData, cardCode: e.target.value.replace(/\D/g, '').substring(0, 4)})}
+                            className="bg-white/[0.05] border-white/[0.08] text-white font-mono"
+                            placeholder="•••"
                             maxLength={4}
                             required
                           />
@@ -638,7 +641,7 @@ export default function Checkout() {
                       type="button"
                       variant="outline"
                       onClick={() => setStep(step - 1)}
-                      className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                      className="flex-1 border-white/[0.08] text-[#727CFF]"
                       disabled={processing}
                     >
                       Back
@@ -652,10 +655,13 @@ export default function Checkout() {
                     {processing ? (
                       <>
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Processing...
+                        Processing payment...
                       </>
                     ) : step === 3 ? (
-                      `Pay $${total?.toFixed(2) || '0.00'}`
+                      <>
+                        <Lock className="w-4 h-4 mr-2" />
+                        Pay ${total?.toFixed(2) || '0.00'}
+                      </>
                     ) : (
                       'Continue'
                     )}
@@ -667,7 +673,7 @@ export default function Checkout() {
 
           {/* Order Summary Sidebar */}
           <div className="lg:col-span-1">
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 sticky top-24">
+            <Card className="d216-glass rounded-2xl p-6 sticky top-24">
               <h2 className="text-xl font-bold text-white mb-4">Order Summary</h2>
               
               {checkoutType === 'shop' ? (
@@ -675,7 +681,7 @@ export default function Checkout() {
                   {cartItems.length > 0 ? (
                     <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
                       {cartItems.map(item => (
-                        <div key={item.id} className="bg-[#3210FC]/20 rounded-lg p-3">
+                        <div key={item.id} className="bg-white/[0.05] rounded-lg p-3">
                           <div className="flex gap-3 items-center">
                             {item.product_image && (
                               <img src={item.product_image} alt={item.product_name} className="w-12 h-12 rounded object-cover" />
@@ -701,17 +707,17 @@ export default function Checkout() {
                 </div>
               ) : selectedPlan ? (
                 <div className="space-y-4">
-                  <div className="bg-[#3210FC]/20 rounded-lg p-4">
+                  <div className="bg-white/[0.05] rounded-lg p-4">
                     <h3 className="font-semibold text-white text-lg mb-2">{selectedPlan.name}</h3>
-                    <p className="text-sm text-[#FEFEFE] mb-3">{selectedPlan.description}</p>
+                    <p className="text-sm text-white/80 mb-3">{selectedPlan.description}</p>
                     <Badge className="bg-[#3210FC] text-white capitalize mb-3">{cycle}</Badge>
                     
                     {selectedPlan.features && selectedPlan.features.length > 0 && (
-                      <div className="border-t border-[#3210FC]/30 pt-3 mt-3">
+                      <div className="border-t border-white/[0.08] pt-3 mt-3">
                         <p className="text-xs text-[#727CFF] font-semibold mb-2">Includes:</p>
                         <ul className="space-y-2">
                           {selectedPlan.features.map((feature, i) => (
-                            <li key={i} className="flex items-start gap-2 text-xs text-[#FEFEFE]">
+                            <li key={i} className="flex items-start gap-2 text-xs text-white/80">
                               <Check className="w-3 h-3 text-green-400 flex-shrink-0 mt-0.5" />
                               <span>{feature}</span>
                             </li>
@@ -723,7 +729,7 @@ export default function Checkout() {
                 </div>
               ) : null}
 
-              <div className="space-y-3 text-sm border-t border-[#3210FC]/30 pt-4 mt-4">
+              <div className="space-y-3 text-sm border-t border-white/[0.08] pt-4 mt-4">
                 <div className="flex justify-between">
                   <span className="text-[#727CFF]">Subtotal</span>
                   <span className="text-white">${amount?.toFixed(2) || '0.00'}</span>
@@ -732,17 +738,18 @@ export default function Checkout() {
                   <span className="text-[#727CFF]">Tax</span>
                   <span className="text-white">${tax?.toFixed(2) || '0.00'}</span>
                 </div>
-                <div className="flex justify-between text-lg font-bold border-t border-[#3210FC]/30 pt-3">
+                <div className="flex justify-between text-lg font-bold border-t border-white/[0.08] pt-3">
                   <span className="text-white">Total</span>
                   <span className="text-white">${total?.toFixed(2) || '0.00'}</span>
                 </div>
               </div>
 
               {checkoutType === 'membership' && (
-                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 mt-4">
-                  <p className="text-green-400 text-sm">
-                    ✓ {cycle === 'yearly' ? 'Save 2 months!' : 'Cancel anytime'}
-                  </p>
+                <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-3 mt-4">
+                  <div className="flex items-center gap-2 text-green-400 text-sm">
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{cycle === 'yearly' ? 'Save 2 months!' : 'Cancel anytime'}</span>
+                  </div>
                 </div>
               )}
 

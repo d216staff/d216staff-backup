@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 import { ArrowLeft, MapPin, Plus, Edit, Trash2, Phone, Mail, User, Accessibility, Car, Users, CheckCircle2, XCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -41,7 +42,7 @@ export default function StaffVenues() {
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'manager')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -196,9 +197,15 @@ export default function StaffVenues() {
           </Button>
           
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-            <div>
-              <h1 className="text-3xl font-bold text-white mb-2">Venue Management</h1>
-              <p className="text-[#727CFF]">Manage event locations and venues</p>
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+                <MapPin className="w-7 h-7 text-[#727CFF]" />
+              </div>
+              <div>
+                <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">STAFF PORTAL</p>
+                <h1 className="d216-heading text-3xl font-bold text-white mb-2">Venue Management</h1>
+                <p className="text-white/40 text-[15px]">Manage event locations and venues</p>
+              </div>
             </div>
             
             <Button
@@ -214,14 +221,16 @@ export default function StaffVenues() {
             placeholder="Search venues by name, city, or address..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+            className="bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25"
           />
         </div>
 
         {filteredVenues.length === 0 ? (
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
-            <MapPin className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
-            <p className="text-[#FEFEFE]">{searchTerm ? 'No venues matching your search' : 'No venues yet'}</p>
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-8 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+              <MapPin className="w-8 h-8 text-[#727CFF]" />
+            </div>
+            <p className="text-white/40 text-[15px]">{searchTerm ? 'No venues matching your search' : 'No venues yet'}</p>
             <Button onClick={handleAdd} className="mt-4 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
               <Plus className="w-4 h-4 mr-2" />
               Add First Venue
@@ -236,7 +245,7 @@ export default function StaffVenues() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.05 }}
               >
-                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-5 h-full flex flex-col">
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-5 h-full flex flex-col">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1">
                       <h3 className="text-lg font-bold text-white mb-1">{venue.name}</h3>
@@ -252,7 +261,7 @@ export default function StaffVenues() {
                   </div>
 
                   <div className="space-y-2 mb-4 flex-1">
-                    <div className="flex items-start gap-2 text-sm text-[#FEFEFE]">
+                    <div className="flex items-start gap-2 text-sm text-white/80">
                       <MapPin className="w-4 h-4 text-[#727CFF] mt-0.5 shrink-0" />
                       <div>
                         <div>{venue.address}</div>
@@ -261,34 +270,34 @@ export default function StaffVenues() {
                     </div>
 
                     {venue.capacity && (
-                      <div className="flex items-center gap-2 text-sm text-[#FEFEFE]">
+                      <div className="flex items-center gap-2 text-sm text-white/80">
                         <Users className="w-4 h-4 text-[#727CFF]" />
                         <span>Capacity: {venue.capacity}</span>
                       </div>
                     )}
 
                     {venue.contact_name && (
-                      <div className="flex items-center gap-2 text-sm text-[#FEFEFE]">
+                      <div className="flex items-center gap-2 text-sm text-white/80">
                         <User className="w-4 h-4 text-[#727CFF]" />
                         <span>{venue.contact_name}</span>
                       </div>
                     )}
 
                     {venue.contact_phone && (
-                      <div className="flex items-center gap-2 text-sm text-[#FEFEFE]">
+                      <div className="flex items-center gap-2 text-sm text-white/80">
                         <Phone className="w-4 h-4 text-[#727CFF]" />
                         <span>{venue.contact_phone}</span>
                       </div>
                     )}
 
                     {venue.contact_email && (
-                      <div className="flex items-center gap-2 text-sm text-[#FEFEFE]">
+                      <div className="flex items-center gap-2 text-sm text-white/80">
                         <Mail className="w-4 h-4 text-[#727CFF]" />
                         <span className="truncate">{venue.contact_email}</span>
                       </div>
                     )}
 
-                    <div className="pt-2 border-t border-[#3210FC]/30">
+                    <div className="pt-2 border-t border-white/[0.08]">
                       <div className="text-xs text-[#727CFF]">
                         {getEventCount(venue.id)} event(s) using this venue
                       </div>
@@ -300,7 +309,7 @@ export default function StaffVenues() {
                       onClick={() => handleEdit(venue)}
                       variant="outline"
                       size="sm"
-                      className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                      className="flex-1 border-white/[0.08] text-[#727CFF]"
                     >
                       <Edit className="w-3 h-3 mr-1" />
                       Edit
@@ -322,7 +331,7 @@ export default function StaffVenues() {
       </div>
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-white text-xl">
               {editingVenue ? 'Edit Venue' : 'Add New Venue'}
@@ -337,7 +346,7 @@ export default function StaffVenues() {
                   value={formData.name}
                   onChange={(e) => setFormData({...formData, name: e.target.value})}
                   placeholder="The District House"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -348,7 +357,7 @@ export default function StaffVenues() {
                   value={formData.address}
                   onChange={(e) => setFormData({...formData, address: e.target.value})}
                   placeholder="123 Main St"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -359,7 +368,7 @@ export default function StaffVenues() {
                   value={formData.city}
                   onChange={(e) => setFormData({...formData, city: e.target.value})}
                   placeholder="New York"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -370,7 +379,7 @@ export default function StaffVenues() {
                   value={formData.state}
                   onChange={(e) => setFormData({...formData, state: e.target.value})}
                   placeholder="NY"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
 
@@ -380,14 +389,14 @@ export default function StaffVenues() {
                   value={formData.zip_code}
                   onChange={(e) => setFormData({...formData, zip_code: e.target.value})}
                   placeholder="10001"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
 
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Venue Type *</label>
                 <Select value={formData.venue_type} onValueChange={(value) => setFormData({...formData, venue_type: value})}>
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -406,7 +415,7 @@ export default function StaffVenues() {
                   value={formData.capacity}
                   onChange={(e) => setFormData({...formData, capacity: e.target.value})}
                   placeholder="100"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
 
@@ -416,7 +425,7 @@ export default function StaffVenues() {
                   value={formData.contact_name}
                   onChange={(e) => setFormData({...formData, contact_name: e.target.value})}
                   placeholder="John Doe"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
 
@@ -426,7 +435,7 @@ export default function StaffVenues() {
                   value={formData.contact_phone}
                   onChange={(e) => setFormData({...formData, contact_phone: e.target.value})}
                   placeholder="(555) 123-4567"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
 
@@ -437,7 +446,7 @@ export default function StaffVenues() {
                   value={formData.contact_email}
                   onChange={(e) => setFormData({...formData, contact_email: e.target.value})}
                   placeholder="contact@venue.com"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
 
@@ -447,7 +456,7 @@ export default function StaffVenues() {
                   value={formData.description}
                   onChange={(e) => setFormData({...formData, description: e.target.value})}
                   placeholder="Venue description and amenities..."
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   rows={3}
                 />
               </div>
@@ -458,7 +467,7 @@ export default function StaffVenues() {
                   value={formData.parking_info}
                   onChange={(e) => setFormData({...formData, parking_info: e.target.value})}
                   placeholder="Street parking available, lot nearby..."
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   rows={2}
                 />
               </div>
@@ -469,7 +478,7 @@ export default function StaffVenues() {
                   value={formData.accessibility_notes}
                   onChange={(e) => setFormData({...formData, accessibility_notes: e.target.value})}
                   placeholder="Wheelchair accessible, elevator available..."
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   rows={2}
                 />
               </div>
@@ -481,7 +490,7 @@ export default function StaffVenues() {
                   onChange={(e) => setFormData({...formData, is_active: e.target.checked})}
                   className="w-4 h-4"
                 />
-                <label className="text-sm text-[#FEFEFE]">Venue is active</label>
+                <label className="text-sm text-white/80">Venue is active</label>
               </div>
             </div>
 
@@ -494,7 +503,7 @@ export default function StaffVenues() {
                   setEditingVenue(null);
                   resetForm();
                 }}
-                className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                className="flex-1 border-white/[0.08] text-[#727CFF]"
               >
                 Cancel
               </Button>

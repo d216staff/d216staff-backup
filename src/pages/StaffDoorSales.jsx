@@ -8,11 +8,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 import { ArrowLeft, QrCode, Share2, Copy, DollarSign, Check } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import QRCode from "npm:qrcode";
+import QRCode from "qrcode";
 
 export default function StaffDoorSales() {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ export default function StaffDoorSales() {
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'manager')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -151,12 +152,20 @@ export default function StaffDoorSales() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <h1 className="text-3xl font-bold text-white mb-2">Door Sales</h1>
-          <p className="text-[#727CFF]">Generate QR codes for Eventbrite ticket purchases</p>
+          <div className="flex items-center gap-4 mb-2">
+            <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+              <QrCode className="w-7 h-7 text-[#727CFF]" />
+            </div>
+            <div>
+              <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">STAFF PORTAL</p>
+              <h1 className="d216-heading text-3xl font-bold text-white mb-2">Door Sales</h1>
+              <p className="text-white/40 text-[15px]">Generate QR codes for Eventbrite ticket purchases</p>
+            </div>
+          </div>
         </div>
 
         {/* Event Selection */}
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6 mb-6">
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-6 mb-6">
           <h2 className="text-xl font-bold text-white mb-4">Select Event</h2>
           
           {events.length === 0 ? (
@@ -165,7 +174,7 @@ export default function StaffDoorSales() {
               <Button 
                 onClick={() => navigate(createPageUrl("Admin"))}
                 variant="outline"
-                className="border-[#3210FC]/50 text-[#727CFF]"
+                className="border-white/[0.08] text-[#727CFF]"
               >
                 Configure Events
               </Button>
@@ -173,7 +182,7 @@ export default function StaffDoorSales() {
           ) : (
             <>
               <Select value={selectedEventId} onValueChange={handleEventChange}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white mb-4">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white mb-4">
                   <SelectValue placeholder="Choose an event..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -187,7 +196,7 @@ export default function StaffDoorSales() {
 
               {selectedEvent && (
                 <div className="space-y-4">
-                  <div className="bg-[#3210FC]/10 rounded-lg p-4">
+                  <div className="bg-white/[0.04] rounded-lg p-4">
                     <h3 className="text-white font-semibold mb-2">{selectedEvent.title}</h3>
                     <p className="text-[#727CFF] text-sm mb-2">
                       {format(new Date(selectedEvent.date), "EEEE, MMMM d, yyyy 'at' h:mm a")}
@@ -201,7 +210,7 @@ export default function StaffDoorSales() {
                     <div>
                       <label className="block text-sm text-[#727CFF] mb-2">Ticket Type</label>
                       <Select value={ticketType} onValueChange={setTicketType}>
-                        <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                        <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -251,7 +260,7 @@ export default function StaffDoorSales() {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
           >
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8">
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-8">
               <div className="text-center mb-6">
                 <Badge className="bg-[#3210FC] text-white text-lg px-4 py-2 mb-4">
                   {selectedEvent.event_type === 'marquee' 
@@ -274,7 +283,7 @@ export default function StaffDoorSales() {
                 <Button
                   onClick={handleCopyUrl}
                   variant="outline"
-                  className="flex-1 border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+                  className="flex-1 border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04]"
                 >
                   {copied ? <Check className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
                   {copied ? 'Copied!' : 'Copy URL'}
@@ -282,14 +291,14 @@ export default function StaffDoorSales() {
                 <Button
                   onClick={handleShare}
                   variant="outline"
-                  className="flex-1 border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+                  className="flex-1 border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04]"
                 >
                   <Share2 className="w-4 h-4 mr-2" />
                   Share
                 </Button>
               </div>
 
-              <div className="mt-6 p-4 bg-[#3210FC]/10 rounded-lg">
+              <div className="mt-6 p-4 bg-white/[0.04] rounded-lg">
                 <p className="text-[#727CFF] text-sm break-all">{getTicketUrl()}</p>
               </div>
             </Card>

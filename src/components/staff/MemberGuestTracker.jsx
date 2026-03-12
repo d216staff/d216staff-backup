@@ -23,11 +23,11 @@ export default function MemberGuestTracker({ member, onDeductGuest }) {
   const totalAllowance = member.annual_guest_allowance || 0;
 
   return (
-    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4">
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-[#3210FC]/20 rounded-lg">
+            <div className="p-2 bg-white/[0.05] rounded-lg">
               <Users className="w-5 h-5 text-[#3210FC]" />
             </div>
             <div>
@@ -40,15 +40,15 @@ export default function MemberGuestTracker({ member, onDeductGuest }) {
         </div>
 
         <div className="grid grid-cols-3 gap-3">
-          <div className="bg-[#20124D]/50 rounded-lg p-3 text-center">
+          <div className="bg-[#0f0a2e]/50 rounded-lg p-3 text-center">
             <div className="text-2xl font-bold text-white">{totalAllowance}</div>
             <div className="text-xs text-[#727CFF]">Annual</div>
           </div>
-          <div className="bg-[#20124D]/50 rounded-lg p-3 text-center">
+          <div className="bg-[#0f0a2e]/50 rounded-lg p-3 text-center">
             <div className="text-2xl font-bold text-green-400">{member.guests_remaining || 0}</div>
             <div className="text-xs text-green-300">Remaining</div>
           </div>
-          <div className="bg-[#20124D]/50 rounded-lg p-3 text-center">
+          <div className="bg-[#0f0a2e]/50 rounded-lg p-3 text-center">
             <div className="text-2xl font-bold text-purple-400">{totalAllowance - (member.guests_remaining || 0)}</div>
             <div className="text-xs text-purple-300">Used</div>
           </div>

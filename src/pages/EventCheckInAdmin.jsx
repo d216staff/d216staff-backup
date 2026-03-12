@@ -17,6 +17,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 
 export default function EventCheckInAdmin() {
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -56,20 +57,34 @@ export default function EventCheckInAdmin() {
 
   const manualCheckInMutation = useMutation({
     mutationFn: (data) => base44.entities.EventCheckIn.create(data),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['check-ins'] });
       setShowManualCheckIn(false);
       toast.success('Check-in recorded!');
+
+      // Send check-in confirmation email (non-blocking)
+      if (variables.user_email) {
+        base44.functions.invoke('sendEmail', {
+          type: 'check_in_confirmation',
+          data: {
+            recipient_email: variables.user_email,
+            user_name: variables.user_name || variables.user_email,
+            event_title: selectedEvent?.title,
+            check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+            app_url: window.location.origin
+          }
+        }).catch(err => console.error('Failed to send check-in email:', err));
+      }
     },
   });
 
-  if (user?.role !== 'admin') {
+  if (!hasRole(user, 'manager')) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-8 text-center">
+        <Card className="d216-glass rounded-2xl p-8 text-center">
           <Shield className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-white mb-2">Admin Access Required</h1>
-          <p className="text-[#727CFF] mb-6">You need admin privileges to access event check-in management.</p>
+          <h1 className="text-2xl font-bold text-white mb-2">Staff Access Required</h1>
+          <p className="text-[#727CFF] mb-6">You need manager or admin privileges to access event check-in management.</p>
           <Button 
             onClick={() => navigate(createPageUrl("Home"))}
             className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
@@ -140,7 +155,7 @@ export default function EventCheckInAdmin() {
       {/* Event Selector */}
       <div className="px-4 py-6">
         <div className="max-w-7xl mx-auto">
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 mb-6">
+          <Card className="d216-glass rounded-2xl p-6 mb-6">
             <h2 className="text-lg font-semibold text-white mb-4">Select Event</h2>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {upcomingEvents.map((event) => (
@@ -153,7 +168,7 @@ export default function EventCheckInAdmin() {
                     className={`p-4 cursor-pointer transition-all ${
                       selectedEvent?.id === event.id
                         ? 'bg-[#3210FC] border-[#3210FC]'
-                        : 'bg-[#3210FC]/10 border-[#3210FC]/30 hover:border-[#3210FC]/60'
+                        : 'bg-white/[0.04] border-white/[0.08] hover:border-[#3210FC]/60'
                     }`}
                     onClick={() => setSelectedEvent(event)}
                   >
@@ -218,7 +233,7 @@ export default function EventCheckInAdmin() {
                 <Button 
                   onClick={() => setShowManualCheckIn(true)}
                   variant="outline"
-                  className="border-[#3210FC]/50 text-[#727CFF]"
+                  className="border-white/[0.08] text-[#727CFF]"
                 >
                   <UserPlus className="w-4 h-4 mr-2" />
                   Manual Check-In
@@ -226,7 +241,7 @@ export default function EventCheckInAdmin() {
                 <Button 
                   onClick={exportToCSV}
                   variant="outline"
-                  className="border-[#3210FC]/50 text-[#727CFF]"
+                  className="border-white/[0.08] text-[#727CFF]"
                   disabled={checkIns.length === 0}
                 >
                   <Download className="w-4 h-4 mr-2" />
@@ -236,7 +251,7 @@ export default function EventCheckInAdmin() {
 
               {/* Tabs */}
               <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 mb-6">
+                <TabsList className="bg-white/[0.05] border border-white/[0.08] mb-6">
                   <TabsTrigger value="overview" className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">
                     Overview
                   </TabsTrigger>
@@ -249,11 +264,11 @@ export default function EventCheckInAdmin() {
                 </TabsList>
 
                 <TabsContent value="overview">
-                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6">
+                  <Card className="d216-glass rounded-2xl p-6">
                     <h3 className="text-xl font-bold text-white mb-4">Recent Check-Ins</h3>
                     <div className="space-y-3">
                       {checkIns.slice(-10).reverse().map((checkIn) => (
-                        <div key={checkIn.id} className="flex items-center justify-between p-3 bg-[#3210FC]/10 rounded-lg">
+                        <div key={checkIn.id} className="flex items-center justify-between p-3 bg-white/[0.04] rounded-lg">
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
                               <span className="text-white font-bold text-sm">
@@ -280,10 +295,10 @@ export default function EventCheckInAdmin() {
                 </TabsContent>
 
                 <TabsContent value="checked-in">
-                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6">
+                  <Card className="d216-glass rounded-2xl p-6">
                     <div className="space-y-3">
                       {checkIns.map((checkIn) => (
-                        <div key={checkIn.id} className="flex items-center justify-between p-4 bg-[#3210FC]/10 rounded-lg">
+                        <div key={checkIn.id} className="flex items-center justify-between p-4 bg-white/[0.04] rounded-lg">
                           <div className="flex items-center gap-3">
                             <CheckCircle className="w-6 h-6 text-green-400" />
                             <div>
@@ -306,7 +321,7 @@ export default function EventCheckInAdmin() {
                 </TabsContent>
 
                 <TabsContent value="expected">
-                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6">
+                  <Card className="d216-glass rounded-2xl p-6">
                     <div className="mb-4">
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#727CFF]" />
@@ -314,7 +329,7 @@ export default function EventCheckInAdmin() {
                           placeholder="Search attendees..."
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+                          className="pl-10 bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25"
                         />
                       </div>
                     </div>
@@ -322,7 +337,7 @@ export default function EventCheckInAdmin() {
                       {filteredRSVPs.map((rsvp) => {
                         const isCheckedIn = checkIns.some(ci => ci.user_email === rsvp.user_email);
                         return (
-                          <div key={rsvp.id} className="flex items-center justify-between p-4 bg-[#3210FC]/10 rounded-lg">
+                          <div key={rsvp.id} className="flex items-center justify-between p-4 bg-white/[0.04] rounded-lg">
                             <div className="flex items-center gap-3">
                               <div className={`w-3 h-3 rounded-full ${isCheckedIn ? 'bg-green-400' : 'bg-orange-400'}`} />
                               <div>
@@ -356,7 +371,7 @@ export default function EventCheckInAdmin() {
       {/* QR Code Dialog */}
       {showQRDialog && selectedEvent && (
         <Dialog open={showQRDialog} onOpenChange={setShowQRDialog}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-md">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-md">
             <DialogHeader>
               <DialogTitle className="text-white text-center text-2xl">Event Check-In QR Code</DialogTitle>
             </DialogHeader>

@@ -44,23 +44,26 @@ export default function Memberships() {
   return (
     <div className="pb-6">
       {/* Header */}
-      <div className="px-4 pt-6 pb-6 text-center">
+      <div className="px-4 pt-8 pb-8 text-center max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <Sparkles className="w-12 h-12 text-[#3210FC] mx-auto mb-4" />
-          <h1 className="text-2xl md:text-3xl font-bold text-white mb-3">
-            Purchase A Membership
+          <div className="w-16 h-16 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center mx-auto mb-5">
+            <Sparkles className="w-8 h-8 text-[#3210FC]" />
+          </div>
+          <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Memberships</p>
+          <h1 className="d216-heading text-3xl md:text-4xl font-bold text-white mb-3">
+            Choose Your Experience
           </h1>
-          <p className="text-[#727CFF] text-sm">
-            Choose the experience that aligns with your journey
+          <p className="text-white/40 text-[15px] max-w-md mx-auto">
+            Select the membership that aligns with your journey
           </p>
         </motion.div>
       </div>
 
       {/* Membership Cards */}
-      <div className="px-4 space-y-4 mb-8">
+      <div className="px-4 mb-12 max-w-7xl mx-auto grid md:grid-cols-2 xl:grid-cols-4 gap-5">
         {plans.map((plan, index) => (
           <motion.div
             key={plan.id}
@@ -68,27 +71,27 @@ export default function Memberships() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
           >
-            <Card className="relative overflow-hidden border-[#3210FC]/50 bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm">
+            <div className="d216-card-hover relative overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-sm">
               {plan.is_popular && (
                 <div className="absolute top-3 right-3 z-10">
-                  <div className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white text-xs font-bold px-3 py-1 rounded-full">
-                    POPULAR
+                  <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-bold px-3 py-1 rounded-full tracking-wider uppercase">
+                    Popular
                   </div>
                 </div>
               )}
 
               {/* Header with Image */}
               {plan.image_url && (
-                <div className="relative h-32 overflow-hidden">
+                <div className="relative h-36 overflow-hidden">
                   <img 
                     src={plan.image_url} 
                     alt={plan.name}
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
-                  <div className="absolute bottom-3 left-3 right-3">
-                    <div className="text-white text-2xl font-bold">{plan.name.split(' ')[0]}</div>
-                    <div className="text-white text-sm uppercase tracking-wider">
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0f0a2e] via-[#0f0a2e]/60 to-transparent" />
+                  <div className="absolute bottom-4 left-4 right-4">
+                    <div className="d216-heading text-white text-2xl font-bold">{plan.name.split(' ')[0]}</div>
+                    <div className="text-white/50 text-sm uppercase tracking-widest">
                       {plan.name.split(' ').slice(1).join(' ')}
                     </div>
                   </div>
@@ -96,128 +99,134 @@ export default function Memberships() {
               )}
 
               {/* Pricing */}
-              <div className="p-4 border-b border-[#3210FC]/50">
+              <div className="p-5 border-b border-white/[0.06]">
                 <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-xs text-[#727CFF]">FROM:</span>
-                  <span className="text-2xl font-bold text-white">${plan.monthly_price.toFixed(2)}</span>
-                  <span className="text-[#727CFF]">/ month</span>
+                  <span className="text-[10px] text-[#727CFF]/60 uppercase tracking-wider font-medium">From</span>
+                  <span className="d216-heading text-3xl font-bold text-white">${plan.monthly_price.toFixed(2)}</span>
+                  <span className="text-white/30 text-sm">/ month</span>
                 </div>
-                <div className="text-sm text-[#727CFF]">
+                <div className="text-sm text-white/30">
                   or ${plan.yearly_price.toFixed(2)} / year
                 </div>
               </div>
 
               {/* Description */}
               {plan.description && (
-                <div className="p-4 border-b border-[#3210FC]/50">
-                  <p className="text-sm text-[#FEFEFE]">{plan.description}</p>
+                <div className="px-5 py-4 border-b border-white/[0.06]">
+                  <p className="text-sm text-white/50">{plan.description}</p>
                 </div>
               )}
 
               {/* Features */}
-              <div className="p-4">
+              <div className="p-5">
                 {plan.features && plan.features.length > 0 && (
-                  <ul className="space-y-3 mb-4">
+                  <ul className="space-y-3 mb-5">
                     {plan.features.map((feature, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-green-400 flex-shrink-0 mt-0.5" />
-                        <span className="text-sm text-[#FEFEFE]">{feature}</span>
+                      <li key={i} className="flex items-start gap-2.5">
+                        <div className="w-5 h-5 rounded-md bg-green-500/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+                          <Check className="w-3 h-3 text-green-400" />
+                        </div>
+                        <span className="text-sm text-white/60">{feature}</span>
                       </li>
                     ))}
                   </ul>
                 )}
 
-                <div className="space-y-2">
-                  <Button 
-                    className="w-full bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white"
+                <div className="space-y-2.5">
+                  <button 
+                    className="d216-btn-primary w-full rounded-xl py-3 text-sm font-semibold"
                     onClick={() => navigate(createPageUrl(`Checkout?tier=${plan.tier_id}&cycle=monthly`))}
                   >
-                    Select Monthly - ${plan.monthly_price.toFixed(2)}
-                  </Button>
-                  <Button 
-                    variant="outline"
-                    className="w-full border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+                    Select Monthly — ${plan.monthly_price.toFixed(2)}
+                  </button>
+                  <button 
+                    className="w-full rounded-xl py-3 text-sm font-medium border border-white/[0.08] text-white/50 hover:text-white hover:bg-white/[0.04] transition-all"
                     onClick={() => navigate(createPageUrl(`Checkout?tier=${plan.tier_id}&cycle=yearly`))}
                   >
-                    Select Yearly - ${plan.yearly_price.toFixed(2)}
-                  </Button>
+                    Select Yearly — ${plan.yearly_price.toFixed(2)}
+                  </button>
                 </div>
               </div>
-            </Card>
+            </div>
           </motion.div>
         ))}
       </div>
 
       {plans.length === 0 && (
-        <div className="text-center py-20 px-4">
-          <Sparkles className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-          <p className="text-[#FEFEFE] text-lg">No membership plans available at the moment</p>
-          <p className="text-[#727CFF] text-sm">Check back soon!</p>
+        <div className="text-center py-24 px-4">
+          <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+            <Sparkles className="w-8 h-8 text-[#727CFF]" />
+          </div>
+          <p className="text-white/60 text-lg font-medium mb-2">No membership plans available</p>
+          <p className="text-white/30 text-sm">Check back soon!</p>
         </div>
       )}
 
       {/* Plan Comparison */}
       {plans.length > 0 && (
-        <div className="px-4 mb-8">
-          <h2 className="text-2xl font-bold text-white mb-4 text-center">Plan Comparison</h2>
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden">
+        <div className="px-4 mb-8 max-w-7xl mx-auto">
+          <div className="text-center mb-6">
+            <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Compare</p>
+            <h2 className="d216-heading text-2xl font-bold text-white">Plan Comparison</h2>
+          </div>
+          <div className="d216-glass rounded-2xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-[#3210FC]/50">
-                    <th className="text-left p-3 text-[#727CFF] font-semibold"></th>
-                    <th className="p-3 text-white font-semibold text-center">Online</th>
-                    <th className="p-3 text-white font-semibold text-center">TDH</th>
-                    <th className="p-3 text-white font-semibold text-center">Marquee</th>
-                    <th className="p-3 text-white font-semibold text-center">Business</th>
+                  <tr className="border-b border-white/[0.08]">
+                    <th className="text-left p-4 text-white/30 font-medium text-xs uppercase tracking-wider"></th>
+                    <th className="p-4 text-white font-semibold text-center text-xs uppercase tracking-wider">Online</th>
+                    <th className="p-4 text-white font-semibold text-center text-xs uppercase tracking-wider">TDH</th>
+                    <th className="p-4 text-white font-semibold text-center text-xs uppercase tracking-wider">Marquee</th>
+                    <th className="p-4 text-white font-semibold text-center text-xs uppercase tracking-wider">Business</th>
                   </tr>
                 </thead>
                 <tbody>
                   {comparisonFeatures.map((feature, idx) => (
-                    <tr key={idx} className="border-b border-[#3210FC]/30">
-                      <td className="p-3 text-[#FEFEFE]">{feature.name}</td>
-                      <td className="p-3 text-center">
+                    <tr key={idx} className="border-b border-white/[0.05] hover:bg-white/[0.02] transition-colors">
+                      <td className="p-4 text-white/60">{feature.name}</td>
+                      <td className="p-4 text-center">
                         {typeof feature.online === 'boolean' ? (
                           feature.online ? (
-                            <Check className="w-5 h-5 text-green-400 mx-auto" />
+                            <div className="w-5 h-5 rounded-md bg-green-500/15 flex items-center justify-center mx-auto"><Check className="w-3 h-3 text-green-400" /></div>
                           ) : (
-                            <X className="w-5 h-5 text-gray-600 mx-auto" />
+                            <X className="w-4 h-4 text-white/15 mx-auto" />
                           )
                         ) : (
-                          <span className="text-[#727CFF] text-xs">{feature.online}</span>
+                          <span className="text-[#727CFF] text-xs font-medium">{feature.online}</span>
                         )}
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="p-4 text-center">
                         {typeof feature.tdh === 'boolean' ? (
                           feature.tdh ? (
-                            <Check className="w-5 h-5 text-green-400 mx-auto" />
+                            <div className="w-5 h-5 rounded-md bg-green-500/15 flex items-center justify-center mx-auto"><Check className="w-3 h-3 text-green-400" /></div>
                           ) : (
-                            <X className="w-5 h-5 text-gray-600 mx-auto" />
+                            <X className="w-4 h-4 text-white/15 mx-auto" />
                           )
                         ) : (
-                          <span className="text-[#727CFF] text-xs">{feature.tdh}</span>
+                          <span className="text-[#727CFF] text-xs font-medium">{feature.tdh}</span>
                         )}
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="p-4 text-center">
                         {typeof feature.marquee === 'boolean' ? (
                           feature.marquee ? (
-                            <Check className="w-5 h-5 text-green-400 mx-auto" />
+                            <div className="w-5 h-5 rounded-md bg-green-500/15 flex items-center justify-center mx-auto"><Check className="w-3 h-3 text-green-400" /></div>
                           ) : (
-                            <X className="w-5 h-5 text-gray-600 mx-auto" />
+                            <X className="w-4 h-4 text-white/15 mx-auto" />
                           )
                         ) : (
-                          <span className="text-[#727CFF] text-xs">{feature.marquee}</span>
+                          <span className="text-[#727CFF] text-xs font-medium">{feature.marquee}</span>
                         )}
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="p-4 text-center">
                         {typeof feature.business === 'boolean' ? (
                           feature.business ? (
-                            <Check className="w-5 h-5 text-green-400 mx-auto" />
+                            <div className="w-5 h-5 rounded-md bg-green-500/15 flex items-center justify-center mx-auto"><Check className="w-3 h-3 text-green-400" /></div>
                           ) : (
-                            <X className="w-5 h-5 text-gray-600 mx-auto" />
+                            <X className="w-4 h-4 text-white/15 mx-auto" />
                           )
                         ) : (
-                          <span className="text-[#727CFF] text-xs">{feature.business}</span>
+                          <span className="text-[#727CFF] text-xs font-medium">{feature.business}</span>
                         )}
                       </td>
                     </tr>
@@ -225,7 +234,7 @@ export default function Memberships() {
                 </tbody>
               </table>
             </div>
-          </Card>
+          </div>
         </div>
       )}
     </div>

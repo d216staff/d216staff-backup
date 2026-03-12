@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 import QRScanner from "../components/events/QRScanner";
 import ManualCheckIn from "../components/events/ManualCheckIn"; // New import
 
@@ -94,6 +95,18 @@ export default function EventScanner() {
       setLastScan(checkIn);
       toast.success(`${rsvp.user_name || rsvp.user_email} checked in successfully!`); // Use user_name for toast
       
+      // Send check-in confirmation email (non-blocking)
+      base44.functions.invoke('sendEmail', {
+        type: 'check_in_confirmation',
+        data: {
+          recipient_email: rsvp.user_email,
+          user_name: rsvp.user_name || rsvp.user_email,
+          event_title: selectedEvent?.title,
+          check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+          app_url: window.location.origin
+        }
+      }).catch(err => console.error('Failed to send check-in email:', err));
+
       // Auto-hide result after 3 seconds
       setTimeout(() => {
         setScanResult(null);
@@ -114,13 +127,13 @@ export default function EventScanner() {
     },
   });
 
-  if (user?.role !== 'admin') {
+  if (!hasRole(user, 'manager')) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-8 text-center">
+        <Card className="d216-glass rounded-2xl p-8 text-center">
           <Shield className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-white mb-2">Admin Access Required</h1>
-          <p className="text-[#727CFF] mb-6">You need admin privileges to access the event scanner.</p>
+          <h1 className="text-2xl font-bold text-white mb-2">Staff Access Required</h1>
+          <p className="text-[#727CFF] mb-6">You need manager or admin privileges to access the event scanner.</p>
           <Button 
             onClick={() => navigate(createPageUrl("Home"))}
             className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
@@ -171,7 +184,7 @@ export default function EventScanner() {
                   whileTap={{ scale: 0.98 }}
                 >
                   <Card 
-                    className="p-4 cursor-pointer bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 hover:border-[#3210FC] transition-all"
+                    className="p-4 cursor-pointer d216-glass rounded-2xl hover:border-[#3210FC] transition-all"
                     onClick={() => setSelectedEvent(event)}
                   >
                     {event.image_url && (
@@ -195,12 +208,12 @@ export default function EventScanner() {
               <Button
                 variant="outline"
                 onClick={() => setSelectedEvent(null)}
-                className="border-[#3210FC]/50 text-[#727CFF] mb-4"
+                className="border-white/[0.08] text-[#727CFF] mb-4"
               >
                 ← Change Event
               </Button>
               
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 mb-6">
+              <Card className="d216-glass rounded-2xl p-6 mb-6">
                 <h2 className="text-2xl font-bold text-white mb-2">{selectedEvent.title}</h2>
                 <p className="text-[#727CFF] mb-4">
                   {format(new Date(selectedEvent.date), "EEEE, MMMM d, yyyy • h:mm a")}
@@ -235,7 +248,7 @@ export default function EventScanner() {
                 <Button
                   onClick={() => setShowManualCheckIn(true)}
                   variant="outline"
-                  className="border-[#3210FC]/50 text-[#727CFF]"
+                  className="border-white/[0.08] text-[#727CFF]"
                 >
                   <User className="w-4 h-4 mr-2" />
                   Manual Check-In
@@ -289,7 +302,7 @@ export default function EventScanner() {
               <h3 className="text-lg font-bold text-white mb-4">Recent Check-Ins</h3>
               <div className="space-y-3">
                 {checkIns.slice(-10).reverse().map((checkIn) => (
-                  <Card key={checkIn.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+                  <Card key={checkIn.id} className="d216-glass rounded-2xl p-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">

@@ -8,11 +8,15 @@ import {
   Home, Calendar, PlayCircle, MessageCircle, User, BookOpen,
   ShoppingCart, Store, Sparkles, Users, Video, QrCode,
   Image, Crown, Plus, Settings, BarChart, Shield, FileText,
-  X, LogOut, UserCircle, PlusCircle, ShoppingBag, Map
+  X, LogOut, UserCircle, PlusCircle, ShoppingBag, Map,
+  ListChecks, ClipboardList, UserCheck, Ticket
 } from "lucide-react";
+import { isAdmin as checkIsAdmin, isManager as checkIsManager, isVolunteer as checkIsVolunteer, getRoleLabel } from "@/lib/roles";
 
 export default function QuickAccessMenu({ isOpen, onClose, user }) {
-  const isAdmin = user?.role === 'admin';
+  const userIsAdmin = checkIsAdmin(user);
+  const userIsManager = checkIsManager(user);
+  const userIsVolunteer = checkIsVolunteer(user);
 
   const handleLogout = () => {
     base44.auth.logout();
@@ -21,24 +25,51 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
   const adminShortcuts = [
     { title: "Dashboard", icon: BarChart, url: createPageUrl("Admin"), color: "from-purple-600 to-indigo-600" },
     { title: "Staff", icon: Shield, url: createPageUrl("StaffDashboard"), color: "from-red-600 to-pink-600" },
-    { title: "Events", icon: Calendar, url: createPageUrl("Events"), color: "from-blue-600 to-cyan-600" },
+    { title: "Events", icon: Calendar, url: createPageUrl("StaffEvents"), color: "from-blue-600 to-cyan-600" },
     { title: "Check-In", icon: QrCode, url: createPageUrl("EventScanner"), color: "from-green-600 to-emerald-600" },
+    { title: "Tonight", icon: ListChecks, url: createPageUrl("StaffTonightList"), color: "from-violet-600 to-purple-600" },
+    { title: "Members", icon: Users, url: createPageUrl("StaffMembers"), color: "from-indigo-600 to-blue-600" },
+    { title: "Volunteers", icon: UserCheck, url: createPageUrl("StaffVolunteerManagement"), color: "from-sky-600 to-blue-600" },
+    { title: "Vendors", icon: Store, url: createPageUrl("StaffVendors"), color: "from-orange-600 to-amber-600" },
     { title: "Media", icon: Image, url: createPageUrl("MediaLibrary"), color: "from-pink-600 to-rose-600" },
+    { title: "Plans", icon: Crown, url: createPageUrl("AdminPlans"), color: "from-yellow-600 to-orange-600" },
+    { title: "Subscriptions", icon: Crown, url: createPageUrl("AdminSubscriptions"), color: "from-purple-600 to-pink-600" },
     { title: "Journal", icon: BookOpen, url: createPageUrl("Journal"), color: "from-amber-600 to-orange-600" },
     { title: "Videos", icon: Video, url: createPageUrl("Videos"), color: "from-red-600 to-pink-600" },
     { title: "Community", icon: MessageCircle, url: createPageUrl("Community"), color: "from-teal-600 to-cyan-600" },
-    { title: "Marketplace", icon: Store, url: createPageUrl("Marketplace"), color: "from-violet-600 to-purple-600" },
     { title: "Shop", icon: ShoppingBag, url: createPageUrl("Shop"), color: "from-cyan-600 to-blue-600" },
-    { title: "Plans", icon: Crown, url: createPageUrl("AdminPlans"), color: "from-yellow-600 to-orange-600" },
-    { title: "Members", icon: Users, url: createPageUrl("AdminSubscriptions"), color: "from-indigo-600 to-blue-600" },
-    { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },
-    { title: "Concierge", icon: Sparkles, url: createPageUrl("Concierge"), color: "from-yellow-600 to-amber-600" },
-    { title: "About", icon: Shield, url: createPageUrl("About"), color: "from-emerald-600 to-green-600" },
-    { title: "Memberships", icon: Crown, url: createPageUrl("Memberships"), color: "from-orange-600 to-red-600" },
-    { title: "Settings", icon: Settings, url: createPageUrl("Profile"), color: "from-gray-600 to-slate-600" },
-    { title: "Home", icon: Home, url: createPageUrl("Home"), color: "from-[#3210FC] to-[#727CFF]" },
+    { title: "Marketplace", icon: Store, url: createPageUrl("Marketplace"), color: "from-violet-600 to-purple-600" },
+    { title: "Sync", icon: Settings, url: createPageUrl("StaffSync"), color: "from-gray-600 to-slate-600" },
     { title: "Reports", icon: FileText, url: createPageUrl("EventCheckInAdmin"), color: "from-cyan-600 to-blue-600" },
     { title: "Roadmap", icon: Map, url: createPageUrl("Roadmap"), color: "from-teal-600 to-cyan-600" },
+    { title: "Home", icon: Home, url: createPageUrl("Home"), color: "from-[#3210FC] to-[#727CFF]" },
+  ];
+
+  const managerShortcuts = [
+    { title: "Staff", icon: Shield, url: createPageUrl("StaffDashboard"), color: "from-red-600 to-pink-600" },
+    { title: "Events", icon: Calendar, url: createPageUrl("StaffEvents"), color: "from-blue-600 to-cyan-600" },
+    { title: "Check-In", icon: QrCode, url: createPageUrl("EventScanner"), color: "from-green-600 to-emerald-600" },
+    { title: "Tonight", icon: ListChecks, url: createPageUrl("StaffTonightList"), color: "from-violet-600 to-purple-600" },
+    { title: "Volunteers", icon: UserCheck, url: createPageUrl("StaffVolunteerManagement"), color: "from-sky-600 to-blue-600" },
+    { title: "Vendors", icon: Store, url: createPageUrl("StaffVendors"), color: "from-orange-600 to-amber-600" },
+    { title: "Door Sales", icon: Ticket, url: createPageUrl("StaffDoorSales"), color: "from-amber-600 to-yellow-600" },
+    { title: "Checklist", icon: ClipboardList, url: createPageUrl("StaffChecklist"), color: "from-rose-600 to-pink-600" },
+    { title: "Reports", icon: FileText, url: createPageUrl("EventCheckInAdmin"), color: "from-cyan-600 to-blue-600" },
+    { title: "Home", icon: Home, url: createPageUrl("Home"), color: "from-[#3210FC] to-[#727CFF]" },
+    { title: "Events", icon: Calendar, url: createPageUrl("Events"), color: "from-blue-600 to-cyan-600" },
+    { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },
+  ];
+
+  const volunteerShortcuts = [
+    { title: "Tonight", icon: ListChecks, url: createPageUrl("StaffTonightList"), color: "from-violet-600 to-purple-600" },
+    { title: "Check-In", icon: QrCode, url: createPageUrl("StaffCheckIn"), color: "from-green-600 to-emerald-600" },
+    { title: "Checklist", icon: ClipboardList, url: createPageUrl("StaffChecklist"), color: "from-rose-600 to-pink-600" },
+    { title: "My Shifts", icon: UserCheck, url: createPageUrl("StaffVolunteers"), color: "from-sky-600 to-blue-600" },
+    { title: "Home", icon: Home, url: createPageUrl("Home"), color: "from-[#3210FC] to-[#727CFF]" },
+    { title: "Events", icon: Calendar, url: createPageUrl("Events"), color: "from-blue-600 to-cyan-600" },
+    { title: "Videos", icon: PlayCircle, url: createPageUrl("Videos"), color: "from-red-600 to-pink-600" },
+    { title: "Community", icon: MessageCircle, url: createPageUrl("Community"), color: "from-teal-600 to-cyan-600" },
+    { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },
   ];
 
   const memberShortcuts = [
@@ -55,14 +86,14 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "About", icon: Shield, url: createPageUrl("About"), color: "from-emerald-600 to-green-600" },
   ];
 
-  const quickCreateOptions = isAdmin ? [
+  const quickCreateOptions = userIsAdmin ? [
     { title: "New Event", icon: Calendar, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("Events"), 100); } },
     { title: "New Article", icon: BookOpen, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("Journal"), 100); } },
     { title: "New Video", icon: Video, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("Videos"), 100); } },
     { title: "Upload Media", icon: Image, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("MediaLibrary"), 100); } },
   ] : [];
 
-  const shortcuts = isAdmin ? adminShortcuts : memberShortcuts;
+  const shortcuts = userIsAdmin ? adminShortcuts : userIsManager ? managerShortcuts : userIsVolunteer ? volunteerShortcuts : memberShortcuts;
 
   if (!isOpen) return null;
 
@@ -75,12 +106,12 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
         className="fixed inset-0 z-[100] bg-[#1a0f3d] flex flex-col"
       >
         {/* Header */}
-        <div className="flex-shrink-0 p-6 border-b border-[#3210FC]/30">
+        <div className="flex-shrink-0 p-6 border-b border-white/[0.08]">
           <div className="flex justify-between items-center max-w-7xl mx-auto">
             <div>
               <h2 className="text-2xl font-bold text-white mb-1">Quick Access</h2>
               <p className="text-[#727CFF] text-sm">
-                {isAdmin ? 'Admin shortcuts' : 'Navigate to your favorite sections'}
+                {userIsAdmin ? 'Admin shortcuts' : userIsManager ? 'Staff shortcuts' : userIsVolunteer ? 'Volunteer shortcuts' : 'Navigate to your favorite sections'}
               </p>
             </div>
             <Button
@@ -128,7 +159,7 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
             </div>
 
             {/* Quick Create Section (Admin Only) */}
-            {isAdmin && quickCreateOptions.length > 0 && (
+            {userIsAdmin && quickCreateOptions.length > 0 && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -146,7 +177,7 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
                       <button
                         key={option.title}
                         onClick={option.action}
-                        className="flex flex-col items-center gap-2 p-4 rounded-xl bg-[#3210FC]/20 hover:bg-[#3210FC]/30 border border-[#3210FC]/30 transition-all group"
+                        className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white/[0.05] hover:bg-[#3210FC]/30 border border-white/[0.08] transition-all group"
                       >
                         <div className="w-12 h-12 rounded-xl bg-[#3210FC] flex items-center justify-center group-hover:scale-110 transition-transform">
                           <Icon className="w-6 h-6 text-white" />
@@ -164,7 +195,7 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
         </div>
 
         {/* Footer - Profile & Logout */}
-        <div className="flex-shrink-0 border-t border-[#3210FC]/30 bg-[#1a0f3d]/80 backdrop-blur-lg">
+        <div className="flex-shrink-0 border-t border-white/[0.08] bg-[#1a0f3d]/80 backdrop-blur-lg">
           <div className="max-w-7xl mx-auto p-6">
             <div className="flex items-center justify-between">
               {/* User Info */}
@@ -185,7 +216,7 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
                 <Link to={createPageUrl("Profile")} onClick={onClose}>
                   <Button
                     variant="outline"
-                    className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+                    className="border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04]"
                   >
                     <UserCircle className="w-4 h-4 mr-2" />
                     Profile

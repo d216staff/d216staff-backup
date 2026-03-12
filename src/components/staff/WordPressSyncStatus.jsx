@@ -39,10 +39,10 @@ export default function WordPressSyncStatus({
   }
 
   return (
-    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6">
+    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-6">
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-[#3210FC]/20 rounded-lg">
+          <div className="p-3 bg-white/[0.05] rounded-lg">
             <Database className="w-8 h-8 text-[#3210FC]" />
           </div>
           <div>
@@ -57,11 +57,11 @@ export default function WordPressSyncStatus({
       </div>
 
       <div className="grid grid-cols-2 gap-4 mb-4">
-        <div className="bg-[#20124D]/50 rounded-lg p-4">
+        <div className="bg-[#0f0a2e]/50 rounded-lg p-4">
           <div className="text-3xl font-bold text-white mb-1">{memberCount || 0}</div>
           <div className="text-sm text-[#727CFF]">Members Synced</div>
         </div>
-        <div className="bg-[#20124D]/50 rounded-lg p-4">
+        <div className="bg-[#0f0a2e]/50 rounded-lg p-4">
           <div className="text-sm text-[#727CFF] mb-1">Last Sync</div>
           <div className="text-white font-semibold">
             {lastSync ? new Date(lastSync).toLocaleString() : 'Never'}

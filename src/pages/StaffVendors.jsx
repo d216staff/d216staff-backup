@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 import {
   ArrowLeft, Package, Clock, CheckCircle,
   AlertCircle, Search, Plus, Trash2, Edit
@@ -30,7 +31,7 @@ export default function StaffVendors() {
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'manager')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -142,8 +143,10 @@ export default function StaffVendors() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
-            <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+              <AlertCircle className="w-8 h-8 text-[#727CFF]" />
+            </div>
             <h2 className="text-2xl font-bold text-white mb-3">Marquee Events Only</h2>
             <p className="text-[#727CFF] mb-6">
               Vendor check-in is only available for Marquee events
@@ -186,13 +189,21 @@ export default function StaffVendors() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <h1 className="text-3xl font-bold text-white mb-2">Vendor Check-In</h1>
-          <p className="text-[#727CFF]">{tonightEvent.title}</p>
+          <div className="flex items-center gap-4 mb-2">
+            <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+              <Package className="w-7 h-7 text-[#727CFF]" />
+            </div>
+            <div>
+              <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">STAFF PORTAL</p>
+              <h1 className="d216-heading text-3xl font-bold text-white mb-2">Vendor Check-In</h1>
+              <p className="text-white/40 text-[15px]">{tonightEvent.title}</p>
+            </div>
+          </div>
         </div>
 
         {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4 text-center">
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4 text-center">
             <div className="text-2xl font-bold text-white">{vendorCheckIns.length}</div>
             <div className="text-sm text-[#727CFF]">Total</div>
           </Card>
@@ -218,7 +229,7 @@ export default function StaffVendors() {
               placeholder="Search vendors..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              className="pl-10 bg-white/[0.05] border-white/[0.08] text-white"
             />
           </div>
           <Button
@@ -237,9 +248,11 @@ export default function StaffVendors() {
         {/* Vendor List */}
         <div className="space-y-3">
           {filteredCheckIns.length === 0 ? (
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
-              <Package className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
-              <p className="text-[#FEFEFE]">No vendors checked in yet</p>
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
+              <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+                <Package className="w-8 h-8 text-[#727CFF] opacity-50" />
+              </div>
+              <p className="text-white/40 text-[15px]">No vendors checked in yet</p>
             </Card>
           ) : (
             filteredCheckIns.map((vendor, index) => (
@@ -249,16 +262,16 @@ export default function StaffVendors() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.02 }}
               >
-                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6 hover:border-[#3210FC] transition-all">
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-6 hover:border-[#3210FC] transition-all">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-start gap-4 flex-1">
-                      <div className="p-3 bg-[#3210FC]/20 rounded-lg">
+                      <div className="p-3 bg-white/[0.05] rounded-lg">
                         <Package className="w-6 h-6 text-[#3210FC]" />
                       </div>
                       <div className="flex-1">
                         <h3 className="text-xl font-bold text-white mb-2">{vendor.vendor_name}</h3>
                         <div className="space-y-1 text-sm">
-                          <p className="text-[#FEFEFE]">
+                          <p className="text-white/80">
                             Contact: {vendor.contact_person}
                           </p>
                           {vendor.setup_location && (
@@ -294,7 +307,7 @@ export default function StaffVendors() {
                           value={vendor.status}
                           onValueChange={(status) => updateStatusMutation.mutate({ id: vendor.id, status })}
                         >
-                          <SelectTrigger className="w-36 bg-[#3210FC]/20 border-[#3210FC]/50 text-white text-sm">
+                          <SelectTrigger className="w-36 bg-white/[0.05] border-white/[0.08] text-white text-sm">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -313,7 +326,7 @@ export default function StaffVendors() {
                             setSelectedVendorId(vendor.vendor_id); // Set for the dialog's Select
                             setShowCheckIn(true);
                           }}
-                          className="border-[#3210FC]/50 text-[#727CFF] p-2 h-auto"
+                          className="border-white/[0.08] text-[#727CFF] p-2 h-auto"
                         >
                           <Edit className="w-4 h-4" />
                         </Button>
@@ -347,7 +360,7 @@ export default function StaffVendors() {
             setSelectedVendorId("");
           }
         }}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08]">
             <DialogHeader>
               <DialogTitle className="text-white">
                 {editingCheckIn ? 'Edit Vendor Check-In' : 'Check In Vendor'}
@@ -362,7 +375,7 @@ export default function StaffVendors() {
                   required
                   disabled={!!editingCheckIn} // Disable vendor selection when editing
                 >
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue placeholder="Select vendor..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -381,7 +394,7 @@ export default function StaffVendors() {
                   name="contact_person"
                   defaultValue={editingCheckIn?.contact_person || ""}
                   placeholder="Name of person checking in"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -392,7 +405,7 @@ export default function StaffVendors() {
                   name="setup_location"
                   defaultValue={editingCheckIn?.setup_location || ""}
                   placeholder="e.g., Booth 12, Main Hall"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -403,7 +416,7 @@ export default function StaffVendors() {
                   name="equipment_notes"
                   defaultValue={editingCheckIn?.equipment_notes || ""}
                   placeholder="Special equipment or requirements"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
 

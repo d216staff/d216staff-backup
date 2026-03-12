@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { hasRole } from "@/lib/roles";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { 
@@ -63,10 +64,10 @@ export default function MediaLibrary() {
     },
   });
 
-  if (user?.role !== 'admin') {
+  if (!hasRole(user, 'admin')) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-8 text-center max-w-md w-full">
+        <Card className="d216-glass rounded-2xl p-8 text-center max-w-md w-full">
           <Shield className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-white mb-2">Access Denied</h1>
           <p className="text-[#727CFF]">Only admins can access the media library.</p>
@@ -161,19 +162,22 @@ export default function MediaLibrary() {
   return (
     <div className="min-h-screen pb-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] px-4 py-8">
+      <div className="px-4 pt-8 pb-6">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold text-white mb-2 flex items-center gap-3">
-                <Image className="w-8 h-8" />
-                Media Library
-              </h1>
-              <p className="text-white/90">Manage all media files for District 216</p>
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+                <Image className="w-7 h-7 text-[#727CFF]" />
+              </div>
+              <div>
+                <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">ADMIN</p>
+                <h1 className="d216-heading text-3xl font-bold text-white mb-2">Media Library</h1>
+                <p className="text-white/40 text-[15px]">Manage all media files for District 216</p>
+              </div>
             </div>
             <Button
               onClick={() => setShowUploadDialog(true)}
-              className="bg-white text-[#3210FC] hover:bg-white/90 font-semibold w-full sm:w-auto"
+              className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white font-semibold w-full sm:w-auto"
             >
               <Plus className="w-4 h-4 mr-2" />
               Upload Media
@@ -192,45 +196,45 @@ export default function MediaLibrary() {
                 placeholder="Search media..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+                className="pl-10 bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25"
               />
             </div>
           </div>
 
           {/* Tabs */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-6">
-            <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 w-full flex-wrap h-auto p-1">
+            <TabsList className="bg-white/[0.04] border border-white/[0.06] rounded-xl w-full flex-wrap h-auto p-1">
               <TabsTrigger 
                 value="all" 
-                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF] flex-1 min-w-[80px]"
+                className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 flex-1 min-w-[80px]"
               >
                 <File className="w-4 h-4 mr-1" />
                 All ({getMediaCount('all')})
               </TabsTrigger>
               <TabsTrigger 
                 value="image" 
-                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF] flex-1 min-w-[80px]"
+                className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 flex-1 min-w-[80px]"
               >
                 <Image className="w-4 h-4 mr-1" />
                 Images ({getMediaCount('image')})
               </TabsTrigger>
               <TabsTrigger 
                 value="video" 
-                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF] flex-1 min-w-[80px]"
+                className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 flex-1 min-w-[80px]"
               >
                 <Video className="w-4 h-4 mr-1" />
                 Videos ({getMediaCount('video')})
               </TabsTrigger>
               <TabsTrigger 
                 value="audio" 
-                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF] flex-1 min-w-[80px]"
+                className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 flex-1 min-w-[80px]"
               >
                 <Music className="w-4 h-4 mr-1" />
                 Audio ({getMediaCount('audio')})
               </TabsTrigger>
               <TabsTrigger 
                 value="document" 
-                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF] flex-1 min-w-[80px]"
+                className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 flex-1 min-w-[80px]"
               >
                 <FileText className="w-4 h-4 mr-1" />
                 Docs ({getMediaCount('document')})
@@ -252,7 +256,7 @@ export default function MediaLibrary() {
                     transition={{ delay: index * 0.02 }}
                     layout
                   >
-                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden group hover:border-[#3210FC] transition-all">
+                    <Card className="d216-glass rounded-2xl overflow-hidden group hover:border-[#3210FC] transition-all">
                       <div className="relative aspect-square">
                         {media.file_type === 'image' ? (
                           <img src={media.file_url} alt={media.title} className="w-full h-full object-cover" />
@@ -311,7 +315,7 @@ export default function MediaLibrary() {
           {filteredMedia.length === 0 && !isLoading && (
             <div className="text-center py-20">
               <Image className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-              <p className="text-[#FEFEFE] text-lg mb-2">No media files found</p>
+              <p className="text-white/80 text-lg mb-2">No media files found</p>
               <p className="text-[#727CFF] text-sm">Upload your first media file to get started</p>
             </div>
           )}
@@ -328,14 +332,14 @@ export default function MediaLibrary() {
           }
         }
       }}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-white text-2xl">Upload Media</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-4">
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Select Files</label>
-              <div className="border-2 border-dashed border-[#3210FC]/50 rounded-lg p-8 text-center hover:border-[#3210FC] transition-all">
+              <div className="border-2 border-dashed border-white/[0.08] rounded-lg p-8 text-center hover:border-[#3210FC] transition-all">
                 <input
                   type="file"
                   onChange={handleFileSelect}
@@ -359,7 +363,7 @@ export default function MediaLibrary() {
                       <p className="text-white mb-2">{selectedFiles.length} file(s) selected</p>
                       <div className="max-h-32 overflow-y-auto space-y-1">
                         {selectedFiles.map((file, idx) => (
-                          <div key={idx} className="text-sm text-[#727CFF] flex items-center justify-between bg-[#3210FC]/10 px-3 py-2 rounded">
+                          <div key={idx} className="text-sm text-[#727CFF] flex items-center justify-between bg-white/[0.04] px-3 py-2 rounded">
                             <span className="truncate">{file.name}</span>
                             <span className="text-xs ml-2">{formatFileSize(file.size)}</span>
                           </div>
@@ -392,7 +396,7 @@ export default function MediaLibrary() {
                   setUploadProgress(0);
                 }}
                 disabled={uploading}
-                className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                className="flex-1 border-white/[0.08] text-[#727CFF]"
               >
                 Cancel
               </Button>
@@ -411,7 +415,7 @@ export default function MediaLibrary() {
       {/* Edit Dialog */}
       {editingMedia && (
         <Dialog open={!!editingMedia} onOpenChange={() => setEditingMedia(null)}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl">
             <DialogHeader>
               <DialogTitle className="text-white text-2xl">Edit Media</DialogTitle>
             </DialogHeader>
@@ -421,7 +425,7 @@ export default function MediaLibrary() {
                 <Input
                   value={editingMedia.title}
                   onChange={(e) => setEditingMedia({...editingMedia, title: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
               <div>
@@ -429,7 +433,7 @@ export default function MediaLibrary() {
                 <Textarea
                   value={editingMedia.description || ''}
                   onChange={(e) => setEditingMedia({...editingMedia, description: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-24"
+                  className="bg-white/[0.05] border-white/[0.08] text-white h-24"
                 />
               </div>
               <div>
@@ -438,7 +442,7 @@ export default function MediaLibrary() {
                   value={editingMedia.category} 
                   onValueChange={(value) => setEditingMedia({...editingMedia, category: value})}
                 >
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -454,7 +458,7 @@ export default function MediaLibrary() {
                 <Button
                   variant="outline"
                   onClick={() => setEditingMedia(null)}
-                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                  className="flex-1 border-white/[0.08] text-[#727CFF]"
                 >
                   Cancel
                 </Button>

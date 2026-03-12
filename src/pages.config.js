@@ -1,37 +1,42 @@
+import { lazy } from 'react';
 import About from './pages/About';
-import Admin from './pages/Admin';
-import AdminPlans from './pages/AdminPlans';
-import AdminSubscriptions from './pages/AdminSubscriptions';
-import ArticleView from './pages/ArticleView';
-import Checkout from './pages/Checkout';
-import Community from './pages/Community';
-import Concierge from './pages/Concierge';
-import EventCheckInAdmin from './pages/EventCheckInAdmin';
-import EventCheckInKiosk from './pages/EventCheckInKiosk';
-import EventScanner from './pages/EventScanner';
 import Events from './pages/Events';
 import Home from './pages/Home';
-import Journal from './pages/Journal';
-import Marketplace from './pages/Marketplace';
-import MarqueeEvents from './pages/MarqueeEvents';
-import MediaLibrary from './pages/MediaLibrary';
-import Memberships from './pages/Memberships';
-import Profile from './pages/Profile';
-import Roadmap from './pages/Roadmap';
-import Shop from './pages/Shop';
-import StaffCheckIn from './pages/StaffCheckIn';
-import StaffChecklist from './pages/StaffChecklist';
-import StaffDashboard from './pages/StaffDashboard';
-import StaffDoorSales from './pages/StaffDoorSales';
-import StaffEvents from './pages/StaffEvents';
-import StaffMembers from './pages/StaffMembers';
-import StaffSync from './pages/StaffSync';
-import StaffTonightList from './pages/StaffTonightList';
-import StaffVendors from './pages/StaffVendors';
-import StaffVenues from './pages/StaffVenues';
-import StaffVolunteerManagement from './pages/StaffVolunteerManagement';
-import StaffVolunteers from './pages/StaffVolunteers';
-import Videos from './pages/Videos';
+import Login from './pages/Login';
+
+// Lazy-loaded pages (code-split for smaller initial bundle)
+const Admin = lazy(() => import('./pages/Admin'));
+const AdminPlans = lazy(() => import('./pages/AdminPlans'));
+const AdminSubscriptions = lazy(() => import('./pages/AdminSubscriptions'));
+const ArticleView = lazy(() => import('./pages/ArticleView'));
+const Checkout = lazy(() => import('./pages/Checkout'));
+const Community = lazy(() => import('./pages/Community'));
+const Concierge = lazy(() => import('./pages/Concierge'));
+const EventCheckInAdmin = lazy(() => import('./pages/EventCheckInAdmin'));
+const EventCheckInKiosk = lazy(() => import('./pages/EventCheckInKiosk'));
+const EventScanner = lazy(() => import('./pages/EventScanner'));
+const GoogleCalendar = lazy(() => import('./pages/GoogleCalendar'));
+const Journal = lazy(() => import('./pages/Journal'));
+const Marketplace = lazy(() => import('./pages/Marketplace'));
+const MarqueeEvents = lazy(() => import('./pages/MarqueeEvents'));
+const MediaLibrary = lazy(() => import('./pages/MediaLibrary'));
+const Memberships = lazy(() => import('./pages/Memberships'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Roadmap = lazy(() => import('./pages/Roadmap'));
+const Shop = lazy(() => import('./pages/Shop'));
+const StaffCheckIn = lazy(() => import('./pages/StaffCheckIn'));
+const StaffChecklist = lazy(() => import('./pages/StaffChecklist'));
+const StaffDashboard = lazy(() => import('./pages/StaffDashboard'));
+const StaffDoorSales = lazy(() => import('./pages/StaffDoorSales'));
+const StaffEvents = lazy(() => import('./pages/StaffEvents'));
+const StaffMembers = lazy(() => import('./pages/StaffMembers'));
+const StaffSync = lazy(() => import('./pages/StaffSync'));
+const StaffTonightList = lazy(() => import('./pages/StaffTonightList'));
+const StaffVendors = lazy(() => import('./pages/StaffVendors'));
+const StaffVenues = lazy(() => import('./pages/StaffVenues'));
+const StaffVolunteerManagement = lazy(() => import('./pages/StaffVolunteerManagement'));
+const StaffVolunteers = lazy(() => import('./pages/StaffVolunteers'));
+const Videos = lazy(() => import('./pages/Videos'));
 import __Layout from './Layout.jsx';
 
 
@@ -48,8 +53,10 @@ export const PAGES = {
     "EventCheckInKiosk": EventCheckInKiosk,
     "EventScanner": EventScanner,
     "Events": Events,
+    "GoogleCalendar": GoogleCalendar,
     "Home": Home,
     "Journal": Journal,
+    "Login": Login,
     "Marketplace": Marketplace,
     "MarqueeEvents": MarqueeEvents,
     "MediaLibrary": MediaLibrary,

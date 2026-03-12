@@ -14,6 +14,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 import ImageUpload from "../components/shared/ImageUpload";
 
 export default function AdminPlans() {
@@ -33,7 +34,7 @@ export default function AdminPlans() {
     initialData: [],
   });
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = hasRole(user, 'admin');
 
   const createPlanMutation = useMutation({
     mutationFn: (data) => base44.entities.SubscriptionPlan.create(data),
@@ -67,7 +68,7 @@ export default function AdminPlans() {
     mutationFn: async () => {
       const defaultPlans = [
         {
-          name: "Online Member",
+          name: "Online Members",
           tier_id: "online",
           description: "Online Community & Curriculum with the added benefit of discount codes to all District216 Events.",
           monthly_price: 19.99,
@@ -77,15 +78,16 @@ export default function AdminPlans() {
             "District House Events (25% Off)",
             "Marquee Events (50% Off)",
             "Guest Tickets for Marquee Events (50% Off)",
-            "Access to Online Curriculum"
+            "Access to Online Curriculum",
+            "Concierge Service Discount"
           ],
-          image_url: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/c34167748_District216_Header_OnlineMember-1-1536x864.jpg",
+          image_url: "https://app.district216.com/wp-content/uploads/2025/01/District216_Header_OnlineMember-1.jpg",
           is_active: true,
           is_popular: false,
           sort_order: 1
         },
         {
-          name: "TDH Member",
+          name: "TDH Members",
           tier_id: "tdh",
           description: "Select evenings at The District House, 50% off Marquee Events, and access the online community & curriculum.",
           monthly_price: 64.99,
@@ -95,47 +97,52 @@ export default function AdminPlans() {
             "Guest Tickets to The District House (6 / Year)",
             "Marquee Events (50% Off)",
             "Guest Tickets for Marquee Events (50% Off)",
-            "Access to Online Curriculum"
+            "Access to Online Curriculum",
+            "Concierge Service Discount"
           ],
-          image_url: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/e22c00135_District216_Header_TDHMember-1-300x300.jpg",
+          image_url: "https://app.district216.com/wp-content/uploads/2025/01/District216_Header_TDHMember-1.jpg",
           is_active: true,
           is_popular: true,
           sort_order: 2
         },
         {
-          name: "Marquee Member",
+          name: "Marquee Members",
           tier_id: "marquee",
-          description: "All Marquee Events, all evenings The District House, co-create an evening, and access the online curriculum.",
+          description: "All Marquee Events, all evenings at The District House, co-create an evening, and access the online curriculum.",
           monthly_price: 140,
           yearly_price: 1499,
           features: [
             "Priority Attendance of Marquee Events",
-            "Guest Tickets to Marquee Events (4 guests / Year)",
+            "Guest Tickets to Marquee Events (4 / Year)",
             "Unlimited Access to The District House",
-            "Discount on Sponsorships (10%)",
-            "Access to Online Curriculum"
+            "Guest Tickets to The District House (8 / Year)",
+            "Sponsorship Discount (10%)",
+            "Access to Online Curriculum",
+            "Concierge Service Discount"
           ],
-          image_url: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/dacd0a8ec_District216_Header_MarqueeMember-1-300x300.jpg",
+          image_url: "https://app.district216.com/wp-content/uploads/2025/01/District216_Header_MarqueeMember-1.jpg",
           is_active: true,
           is_popular: false,
           sort_order: 3
         },
         {
-          name: "Business Member",
+          name: "Business Members",
           tier_id: "business",
           description: "Access to all Marquee Events, evenings at The District House, co-create an evening, bring guests and be promoted!",
           monthly_price: 299,
           yearly_price: 2999,
           features: [
-            "Priority Attendance of Marquee Events (+2 Representatives)",
+            "Priority Attendance of Marquee Events (+3 Representatives)",
             "Guest Tickets to Marquee Events (4 / Year)",
-            "Unlimited Access to The District House (+2 Representatives)",
-            "Guest Tickets to The District House (12 Guests / Year)",
+            "Unlimited Access to The District House (+3 Representatives)",
+            "Guest Tickets to The District House (12 / Year)",
             "Co-Created Evening (1 / Year)",
             "Featured Journal, Newsletter & Social Media Posts",
-            "Sponsorship Discount (30%)"
+            "Sponsorship Discount (30%)",
+            "Access to Online Curriculum",
+            "Concierge Service Discount"
           ],
-          image_url: "https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/03d647ed1_District216_Header_BusinessMember-1-300x300.jpg",
+          image_url: "https://app.district216.com/wp-content/uploads/2025/01/District216_Header_BusinessMember-1.jpg",
           is_active: true,
           is_popular: false,
           sort_order: 4
@@ -155,7 +162,7 @@ export default function AdminPlans() {
   if (!isAdmin) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-8 text-center">
+        <Card className="d216-glass rounded-2xl p-8 text-center">
           <Shield className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-white mb-2">Access Denied</h1>
           <p className="text-[#727CFF] mb-6">Only admins can manage subscription plans.</p>
@@ -203,7 +210,7 @@ export default function AdminPlans() {
         setShowForm(open);
         if (!open) setEditingPlan(null);
       }}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-white text-2xl">
               {editingPlan ? 'Edit Plan' : 'Create Plan'}
@@ -216,7 +223,7 @@ export default function AdminPlans() {
               <Input
                 value={formData.name}
                 onChange={(e) => setFormData({...formData, name: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                className="bg-white/[0.05] border-white/[0.08] text-white"
                 placeholder="Online Member"
                 required
               />
@@ -225,7 +232,7 @@ export default function AdminPlans() {
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Tier ID *</label>
               <Select value={formData.tier_id} onValueChange={(val) => setFormData({...formData, tier_id: val})}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -242,7 +249,7 @@ export default function AdminPlans() {
               <Textarea
                 value={formData.description}
                 onChange={(e) => setFormData({...formData, description: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-20"
+                className="bg-white/[0.05] border-white/[0.08] text-white h-20"
               />
             </div>
 
@@ -254,7 +261,7 @@ export default function AdminPlans() {
                   step="0.01"
                   value={formData.monthly_price}
                   onChange={(e) => setFormData({...formData, monthly_price: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -265,7 +272,7 @@ export default function AdminPlans() {
                   step="0.01"
                   value={formData.yearly_price}
                   onChange={(e) => setFormData({...formData, yearly_price: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -276,7 +283,7 @@ export default function AdminPlans() {
               <Textarea
                 value={formData.features}
                 onChange={(e) => setFormData({...formData, features: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-32 font-mono text-sm"
+                className="bg-white/[0.05] border-white/[0.08] text-white h-32 font-mono text-sm"
                 placeholder="Access to online community&#10;Priority event access&#10;Exclusive content"
               />
             </div>
@@ -293,7 +300,7 @@ export default function AdminPlans() {
                 type="number"
                 value={formData.sort_order}
                 onChange={(e) => setFormData({...formData, sort_order: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                className="bg-white/[0.05] border-white/[0.08] text-white"
               />
             </div>
 
@@ -306,7 +313,7 @@ export default function AdminPlans() {
                   onChange={(e) => setFormData({...formData, is_active: e.target.checked})}
                   className="w-4 h-4"
                 />
-                <label htmlFor="is_active" className="text-sm text-[#FEFEFE]">Plan is active</label>
+                <label htmlFor="is_active" className="text-sm text-white/80">Plan is active</label>
               </div>
               <div className="flex items-center gap-2">
                 <input
@@ -316,7 +323,7 @@ export default function AdminPlans() {
                   onChange={(e) => setFormData({...formData, is_popular: e.target.checked})}
                   className="w-4 h-4"
                 />
-                <label htmlFor="is_popular" className="text-sm text-[#FEFEFE]">Mark as popular</label>
+                <label htmlFor="is_popular" className="text-sm text-white/80">Mark as popular</label>
               </div>
             </div>
 
@@ -328,7 +335,7 @@ export default function AdminPlans() {
                   setShowForm(false);
                   setEditingPlan(null);
                 }}
-                className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                className="flex-1 border-white/[0.08] text-[#727CFF]"
               >
                 Cancel
               </Button>
@@ -364,7 +371,7 @@ export default function AdminPlans() {
                 onClick={() => createDefaultPlansMutation.mutate()}
                 disabled={createDefaultPlansMutation.isPending}
                 variant="outline"
-                className="border-[#3210FC]/50 text-[#727CFF]"
+                className="border-white/[0.08] text-[#727CFF]"
               >
                 <Sparkles className="w-4 h-4 mr-2" />
                 Create Default Plans
@@ -392,7 +399,7 @@ export default function AdminPlans() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}
             >
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden relative">
+              <Card className="d216-glass rounded-2xl overflow-hidden relative">
                 {plan.is_popular && (
                   <div className="absolute top-3 right-3 z-10">
                     <Badge className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white border-0">
@@ -405,7 +412,7 @@ export default function AdminPlans() {
                 {plan.image_url && (
                   <div className="relative h-32 overflow-hidden">
                     <img src={plan.image_url} alt={plan.name} className="w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0f0a2e] to-transparent" />
                   </div>
                 )}
 
@@ -420,7 +427,7 @@ export default function AdminPlans() {
                   </div>
 
                   {plan.description && (
-                    <p className="text-[#FEFEFE] text-sm mb-4">{plan.description}</p>
+                    <p className="text-white/80 text-sm mb-4">{plan.description}</p>
                   )}
 
                   <div className="space-y-2 mb-4">
@@ -439,7 +446,7 @@ export default function AdminPlans() {
                       <p className="text-xs text-[#727CFF] mb-2">Features:</p>
                       <ul className="space-y-1">
                         {plan.features.map((feature, i) => (
-                          <li key={i} className="flex items-start gap-2 text-xs text-[#FEFEFE]">
+                          <li key={i} className="flex items-start gap-2 text-xs text-white/80">
                             <Check className="w-3 h-3 text-green-400 flex-shrink-0 mt-0.5" />
                             <span>{feature}</span>
                           </li>
@@ -463,7 +470,7 @@ export default function AdminPlans() {
                         setEditingPlan(plan);
                         setShowForm(true);
                       }}
-                      className="flex-1 border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+                      className="flex-1 border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04]"
                     >
                       <Edit className="w-4 h-4 mr-1" />
                       Edit
@@ -490,7 +497,7 @@ export default function AdminPlans() {
         {plans.length === 0 && !isLoading && (
           <div className="text-center py-20">
             <Crown className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-            <p className="text-[#FEFEFE] text-xl mb-4">No subscription plans yet</p>
+            <p className="text-white/80 text-xl mb-4">No subscription plans yet</p>
             <Button
               onClick={() => createDefaultPlansMutation.mutate()}
               disabled={createDefaultPlansMutation.isPending}

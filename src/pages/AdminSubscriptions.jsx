@@ -13,6 +13,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 
 export default function AdminSubscriptions() {
   const [showForm, setShowForm] = useState(false);
@@ -60,10 +61,10 @@ export default function AdminSubscriptions() {
     },
   });
 
-  if (user?.role !== 'admin') {
+  if (!hasRole(user, 'admin')) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-8 text-center">
+        <Card className="d216-glass rounded-2xl p-8 text-center">
           <Shield className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-white mb-2">Access Denied</h1>
           <p className="text-[#727CFF] mb-6">Only admins can manage subscriptions.</p>
@@ -110,7 +111,7 @@ export default function AdminSubscriptions() {
         setShowForm(open);
         if (!open) setEditingSubscription(null);
       }}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-white text-2xl">
               {editingSubscription ? 'Edit Subscription' : 'Create Subscription'}
@@ -124,7 +125,7 @@ export default function AdminSubscriptions() {
                 type="email"
                 value={formData.user_email}
                 onChange={(e) => setFormData({...formData, user_email: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                className="bg-white/[0.05] border-white/[0.08] text-white"
                 required
                 disabled={!!editingSubscription}
               />
@@ -134,7 +135,7 @@ export default function AdminSubscriptions() {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Membership Tier *</label>
                 <Select value={formData.membership_tier} onValueChange={(val) => setFormData({...formData, membership_tier: val})}>
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -149,7 +150,7 @@ export default function AdminSubscriptions() {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Status *</label>
                 <Select value={formData.status} onValueChange={(val) => setFormData({...formData, status: val})}>
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -166,7 +167,7 @@ export default function AdminSubscriptions() {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Billing Cycle *</label>
                 <Select value={formData.billing_cycle} onValueChange={(val) => setFormData({...formData, billing_cycle: val})}>
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -183,7 +184,7 @@ export default function AdminSubscriptions() {
                   step="0.01"
                   value={formData.amount}
                   onChange={(e) => setFormData({...formData, amount: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -196,7 +197,7 @@ export default function AdminSubscriptions() {
                   type="date"
                   value={formData.start_date}
                   onChange={(e) => setFormData({...formData, start_date: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -207,7 +208,7 @@ export default function AdminSubscriptions() {
                   type="date"
                   value={formData.end_date}
                   onChange={(e) => setFormData({...formData, end_date: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
             </div>
@@ -220,7 +221,7 @@ export default function AdminSubscriptions() {
                 onChange={(e) => setFormData({...formData, auto_renew: e.target.checked})}
                 className="w-4 h-4"
               />
-              <label htmlFor="auto_renew" className="text-sm text-[#FEFEFE]">Auto-renew subscription</label>
+              <label htmlFor="auto_renew" className="text-sm text-white/80">Auto-renew subscription</label>
             </div>
 
             <div className="flex gap-3 pt-4">
@@ -231,7 +232,7 @@ export default function AdminSubscriptions() {
                   setShowForm(false);
                   setEditingSubscription(null);
                 }}
-                className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                className="flex-1 border-white/[0.08] text-[#727CFF]"
               >
                 Cancel
               </Button>
@@ -281,7 +282,7 @@ export default function AdminSubscriptions() {
               placeholder="Search by email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+              className="pl-10 bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25"
             />
           </div>
         </div>
@@ -295,7 +296,7 @@ export default function AdminSubscriptions() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}
             >
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+              <Card className="d216-glass rounded-2xl p-4">
                 <div className="flex justify-between items-start mb-3">
                   <div>
                     <h3 className="text-white font-semibold text-lg mb-1">{subscription.user_email}</h3>
@@ -337,7 +338,7 @@ export default function AdminSubscriptions() {
                       setEditingSubscription(subscription);
                       setShowForm(true);
                     }}
-                    className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+                    className="border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04]"
                   >
                     <Edit className="w-4 h-4 mr-1" />
                     Edit
@@ -364,7 +365,7 @@ export default function AdminSubscriptions() {
         {filteredSubscriptions.length === 0 && !isLoading && (
           <div className="text-center py-20">
             <Crown className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-            <p className="text-[#FEFEFE] text-xl">No subscriptions found</p>
+            <p className="text-white/80 text-xl">No subscriptions found</p>
           </div>
         )}
 

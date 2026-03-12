@@ -1,4 +1,44 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
+import { createClientFromRequest } from './_shared/base44-compat.ts';
+
+// Circle API v2 (cursor-based pagination, Bearer auth)
+async function fetchCircleV2(token: string, communityId: string): Promise<any[]> {
+  let allMembers: any[] = [];
+  let cursor: string | null = null;
+  while (true) {
+    const params = new URLSearchParams({ limit: '100' });
+    if (communityId) params.set('community_id', communityId);
+    if (cursor) params.set('after', cursor);
+    const resp = await fetch(`https://api.circle.so/api/v2/community_members?${params}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!resp.ok) throw new Error(`Circle v2 ${resp.status}: ${resp.statusText}`);
+    const body = await resp.json();
+    const records = body.records || body.data || body.members || body.community_members || [];
+    if (!Array.isArray(records) || records.length === 0) break;
+    allMembers = allMembers.concat(records);
+    if (body.has_next_page && body.next_cursor) { cursor = body.next_cursor; }
+    else if (body.meta?.next_cursor) { cursor = body.meta.next_cursor; }
+    else break;
+  }
+  return allMembers;
+}
+
+// Circle API v1 fallback (page-based pagination, Token auth)
+async function fetchCircleV1(token: string, communityId: string): Promise<any[]> {
+  let page = 1;
+  let allMembers: any[] = [];
+  while (true) {
+    const url = `https://app.circle.so/api/v1/community_members?community_id=${communityId}&per_page=100&page=${page}`;
+    const resp = await fetch(url, { headers: { Authorization: `Token ${token}` } });
+    if (!resp.ok) break;
+    const data = await resp.json();
+    const members = data.community_members || data;
+    if (!Array.isArray(members) || members.length === 0) break;
+    allMembers = allMembers.concat(members);
+    page++;
+  }
+  return allMembers;
+}
 
 Deno.serve(async (req) => {
   try {
@@ -10,69 +50,59 @@ Deno.serve(async (req) => {
     }
 
     const apiKey = Deno.env.get('CIRCLE_API_KEY');
-    const communityId = Deno.env.get('CIRCLE_COMMUNITY_ID');
+    const communityId = Deno.env.get('CIRCLE_COMMUNITY_ID') || '';
 
-    if (!apiKey || !communityId) {
+    if (!apiKey) {
       return Response.json({ 
         error: 'Circle.so credentials not configured',
         message: 'Please set CIRCLE_API_KEY and CIRCLE_COMMUNITY_ID in settings'
       }, { status: 400 });
     }
 
-    // Fetch members from Circle.so
+    // Try v2 first, fall back to v1
+    let circleMembers: any[] = [];
+    let apiVersion = 'v2';
     console.log(`Fetching from Circle.so community: ${communityId}`);
-    const response = await fetch(`https://app.circle.so/api/v1/community_members?community_id=${communityId}&per_page=100`, {
-      headers: {
-        'Authorization': `Token ${apiKey}`,
-        'Content-Type': 'application/json'
-      }
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Circle.so API Error Response:', errorText);
-      throw new Error(`Circle.so API error (${response.status}): ${response.statusText} - ${errorText}`);
+    try {
+      circleMembers = await fetchCircleV2(apiKey, communityId);
+    } catch (v2Error) {
+      console.log(`Circle v2 failed (${v2Error.message}), falling back to v1`);
+      apiVersion = 'v1';
+      circleMembers = await fetchCircleV1(apiKey, communityId);
     }
-
-    const data = await response.json();
-    console.log('Circle.so API Response:', JSON.stringify(data, null, 2));
-    const circleMembers = data.community_members || [];
-    console.log(`Found ${circleMembers.length} members in Circle.so`);
+    console.log(`Found ${circleMembers.length} members via Circle ${apiVersion}`);
     
     let synced = 0;
     let created = 0;
     let updated = 0;
 
-    for (const circleMember of circleMembers) {
+    for (const cm of circleMembers) {
       try {
-        const memberEmail = circleMember.email;
+        const memberEmail = (cm.email || cm.user_email || '')?.toLowerCase();
+        if (!memberEmail) continue;
         console.log(`Processing Circle.so member: ${memberEmail}`);
         
-        // Check if user exists by circle_so_id or email
         const existingUsers = await base44.asServiceRole.entities.User.filter({ 
           email: memberEmail 
         });
 
+        const fullName = cm.name || cm.display_name ||
+          `${cm.first_name || ''} ${cm.last_name || ''}`.trim() || memberEmail;
+
         const memberData = {
-          circle_so_id: circleMember.id.toString(),
+          circle_so_id: String(cm.id),
           last_sync_date: new Date().toISOString(),
-          bio: circleMember.bio || null,
-          profile_photo_url: circleMember.avatar_url || null
+          bio: cm.bio || cm.headline || cm.about || null,
+          profile_photo_url: cm.avatar_url || cm.profile_image_url || cm.image_url || null,
+          interests: cm.tag_list || cm.tags || [],
         };
 
-        // Map Circle.so profile data
-        if (circleMember.name) {
-          memberData.bio = circleMember.bio || '';
-        }
-
         if (existingUsers && existingUsers.length > 0) {
-          // Update existing user's circle_so_id
           const existingUser = existingUsers[0];
           await base44.asServiceRole.entities.User.update(existingUser.id, {
-            circle_so_id: circleMember.id.toString()
+            circle_so_id: String(cm.id)
           });
 
-          // Update or create Member record
           const existingMembers = await base44.asServiceRole.entities.Member.filter({ 
             created_by: existingUser.email 
           });
@@ -96,10 +126,11 @@ Deno.serve(async (req) => {
 
     return Response.json({ 
       success: true,
+      api_version: apiVersion,
       synced,
       created,
       updated,
-      message: `Synced ${synced} members from Circle.so (${created} created, ${updated} updated)`
+      message: `Synced ${synced} members from Circle.so ${apiVersion} (${created} created, ${updated} updated)`
     });
 
   } catch (error) {

@@ -12,10 +12,13 @@ export default function EventCheckInKiosk() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
   const [lastCheckedIn, setLastCheckedIn] = useState(null);
+  const [kioskUnlocked, setKioskUnlocked] = useState(false);
+  const [kioskPin, setKioskPin] = useState("");
   const queryClient = useQueryClient();
 
   const urlParams = new URLSearchParams(window.location.search);
   const eventId = urlParams.get('eventId');
+  const urlPin = urlParams.get('pin');
 
   const { data: event } = useQuery({
     queryKey: ['event', eventId],
@@ -49,6 +52,20 @@ export default function EventCheckInKiosk() {
       setSearchQuery("");
       toast.success('Checked in successfully!');
       setTimeout(() => setShowSuccess(false), 3000);
+
+      // Send check-in confirmation email (non-blocking)
+      if (data.user_email) {
+        base44.functions.invoke('sendEmail', {
+          type: 'check_in_confirmation',
+          data: {
+            recipient_email: data.user_email,
+            user_name: data.user_name || data.user_email,
+            event_title: event?.title,
+            check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+            app_url: window.location.origin
+          }
+        }).catch(err => console.error('Failed to send check-in email:', err));
+      }
     },
   });
 
@@ -72,6 +89,47 @@ export default function EventCheckInKiosk() {
     });
   };
 
+  // Kiosk PIN protection — require a 4-digit PIN to unlock
+  const KIOSK_PIN = '2160'; // Default kiosk PIN
+  
+  useEffect(() => {
+    if (urlPin === KIOSK_PIN) {
+      setKioskUnlocked(true);
+    }
+  }, [urlPin]);
+
+  if (!kioskUnlocked) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-[#0f0a2e] to-[#3210FC]/20 flex items-center justify-center p-4">
+        <Card className="d216-glass rounded-2xl p-8 max-w-sm w-full text-center">
+          <UserCheck className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+          <h2 className="text-2xl font-bold text-white mb-2">Kiosk Mode</h2>
+          <p className="text-[#727CFF] text-sm mb-6">Enter the kiosk PIN to unlock check-in</p>
+          <Input
+            type="password"
+            inputMode="numeric"
+            maxLength={4}
+            value={kioskPin}
+            onChange={(e) => setKioskPin(e.target.value.replace(/\D/g, ''))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && kioskPin === KIOSK_PIN) setKioskUnlocked(true);
+              else if (e.key === 'Enter') toast.error('Incorrect PIN');
+            }}
+            className="bg-white/[0.05] border-white/[0.08] text-white text-center text-2xl tracking-[0.5em] mb-4"
+            placeholder="••••"
+            autoFocus
+          />
+          <Button
+            onClick={() => kioskPin === KIOSK_PIN ? setKioskUnlocked(true) : toast.error('Incorrect PIN')}
+            className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+          >
+            Unlock Kiosk
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
   if (!event) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -81,7 +139,7 @@ export default function EventCheckInKiosk() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#20124D] to-[#3210FC]/20 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#0f0a2e] to-[#3210FC]/20 flex items-center justify-center p-4">
       <AnimatePresence mode="wait">
         {showSuccess ? (
           <motion.div
@@ -108,7 +166,7 @@ export default function EventCheckInKiosk() {
             exit={{ opacity: 0, y: -20 }}
             className="w-full max-w-2xl"
           >
-            <Card className="bg-[#20124D]/90 backdrop-blur-sm border-[#3210FC]/50 p-8">
+            <Card className="bg-[#0f0a2e]/90 backdrop-blur-sm border-white/[0.08] p-8">
               <div className="text-center mb-8">
                 <UserCheck className="w-16 h-16 text-[#3210FC] mx-auto mb-4" />
                 <h1 className="text-3xl font-bold text-white mb-2">{event.title}</h1>
@@ -122,7 +180,7 @@ export default function EventCheckInKiosk() {
                     placeholder="Enter your email to check in..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-14 h-16 text-lg bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+                    className="pl-14 h-16 text-lg bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25"
                     autoFocus
                   />
                 </div>

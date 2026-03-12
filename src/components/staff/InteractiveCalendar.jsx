@@ -91,7 +91,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
 
   return (
     <div className="space-y-4 relative z-10">
-      <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-3 md:p-6 relative z-10">
+      <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-3 md:p-6 relative z-10">
         {/* Calendar Header */}
         <div className="flex items-center justify-between mb-4 md:mb-6">
           <div className="flex items-center gap-2 md:gap-4">
@@ -99,7 +99,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
               onClick={handlePrevMonth}
               variant="ghost"
               size="sm"
-              className="text-[#727CFF] hover:bg-[#3210FC]/10 p-1 md:p-2"
+              className="text-[#727CFF] hover:bg-white/[0.04] p-1 md:p-2"
             >
               <ChevronLeft className="w-5 h-5" />
             </Button>
@@ -110,7 +110,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
               onClick={handleNextMonth}
               variant="ghost"
               size="sm"
-              className="text-[#727CFF] hover:bg-[#3210FC]/10 p-1 md:p-2"
+              className="text-[#727CFF] hover:bg-white/[0.04] p-1 md:p-2"
             >
               <ChevronRight className="w-5 h-5" />
             </Button>
@@ -119,7 +119,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
             onClick={handleToday}
             variant="outline"
             size="sm"
-            className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10 text-xs md:text-sm px-2 md:px-3"
+            className="border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04] text-xs md:text-sm px-2 md:px-3"
           >
             Today
           </Button>
@@ -150,9 +150,9 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                 className={`
                   relative aspect-square md:aspect-auto md:min-h-[80px] p-1 md:p-2 rounded-lg border transition-all cursor-pointer flex flex-col
                   ${isCurrentMonth ? 'text-white' : 'text-[#727CFF]/40'}
-                  ${isToday ? 'border-yellow-500 bg-yellow-500/10 border-2' : 'border-[#3210FC]/30'}
-                  ${isSelected ? 'border-[#3210FC] bg-[#3210FC]/20 border-2' : ''}
-                  ${!isToday && !isSelected ? 'active:bg-[#3210FC]/20' : ''}
+                  ${isToday ? 'border-yellow-500 bg-yellow-500/10 border-2' : 'border-white/[0.08]'}
+                  ${isSelected ? 'border-[#3210FC] bg-white/[0.05] border-2' : ''}
+                  ${!isToday && !isSelected ? 'active:bg-white/[0.05]' : ''}
                 `}
                 onClick={() => setSelectedDate(day)}
               >
@@ -199,7 +199,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap justify-center md:justify-start gap-3 md:gap-4 mt-4 md:mt-6 pt-3 md:pt-4 border-t border-[#3210FC]/30">
+        <div className="flex flex-wrap justify-center md:justify-start gap-3 md:gap-4 mt-4 md:mt-6 pt-3 md:pt-4 border-t border-white/[0.08]">
           <div className="flex items-center gap-1.5 md:gap-2">
             <div className="w-2 h-2 md:w-3 md:h-3 rounded-full md:rounded bg-blue-500" />
             <span className="text-[10px] md:text-xs text-[#727CFF]">District House</span>
@@ -219,7 +219,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
 
       {/* Quick Create Dialog */}
       <Dialog open={showQuickCreate} onOpenChange={setShowQuickCreate}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-md">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-md">
           <DialogHeader>
             <DialogTitle className="text-white text-xl flex items-center gap-2">
               <Plus className="w-5 h-5 text-[#3210FC]" />
@@ -238,7 +238,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                 <Input
                   value={quickEventData.title}
                   onChange={(e) => setQuickEventData({ ...quickEventData, title: e.target.value })}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="Enter event title..."
                   autoFocus
                 />
@@ -250,7 +250,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                   value={quickEventData.event_type} 
                   onValueChange={(val) => setQuickEventData({ ...quickEventData, event_type: val })}
                 >
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -286,7 +286,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                       className={`px-2 py-2 rounded-lg text-xs font-medium transition-all ${
                         quickEventData.time === preset.value
                           ? "bg-[#3210FC] text-white"
-                          : "bg-[#3210FC]/20 text-[#727CFF] hover:bg-[#3210FC]/40"
+                          : "bg-white/[0.05] text-[#727CFF] hover:bg-[#3210FC]/40"
                       }`}
                     >
                       {preset.label}
@@ -297,7 +297,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                 {/* Custom Time Input */}
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-[#727CFF]">Or custom:</span>
-                  <div className="flex items-center gap-1 bg-[#3210FC]/20 rounded-lg p-1">
+                  <div className="flex items-center gap-1 bg-white/[0.05] rounded-lg p-1">
                     <select
                       value={quickEventData.time.split(':')[0]}
                       onChange={(e) => {
@@ -307,7 +307,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                       className="bg-transparent text-white text-center appearance-none px-2 py-1 focus:outline-none cursor-pointer"
                     >
                       {Array.from({ length: 24 }, (_, i) => i).map((h) => (
-                        <option key={h} value={h.toString().padStart(2, '0')} className="bg-[#20124D]">
+                        <option key={h} value={h.toString().padStart(2, '0')} className="bg-[#0f0a2e]">
                           {h === 0 ? '12' : h > 12 ? h - 12 : h}
                         </option>
                       ))}
@@ -322,7 +322,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                       className="bg-transparent text-white text-center appearance-none px-2 py-1 focus:outline-none cursor-pointer"
                     >
                       {['00', '15', '30', '45'].map((m) => (
-                        <option key={m} value={m} className="bg-[#20124D]">{m}</option>
+                        <option key={m} value={m} className="bg-[#0f0a2e]">{m}</option>
                       ))}
                     </select>
                     <span className="text-[#727CFF] text-sm px-2">
@@ -347,7 +347,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                 <Button
                   variant="outline"
                   onClick={() => setShowQuickCreate(false)}
-                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                  className="flex-1 border-white/[0.08] text-[#727CFF]"
                 >
                   Cancel
                 </Button>
@@ -372,7 +372,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
           >
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6">
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-xl font-bold text-white">
                   Events on {format(selectedDate, "MMMM d, yyyy")}
@@ -391,7 +391,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                 {selectedDayEvents.map((event) => (
                   <Card
                     key={event.id}
-                    className="bg-gradient-to-br from-[#3210FC]/30 to-transparent border-[#3210FC]/50 p-4 hover:border-[#3210FC] transition-all cursor-pointer"
+                    className="bg-gradient-to-br from-[#3210FC]/30 to-transparent border-white/[0.08] p-4 hover:border-[#3210FC] transition-all cursor-pointer"
                     onClick={() => onEventClick(event)}
                   >
                     <div className="flex items-start justify-between gap-4">
@@ -429,7 +429,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                             {event.event_type?.replace('_', ' ')}
                           </Badge>
                           {event.category && (
-                            <Badge variant="outline" className="border-[#3210FC]/50 text-[#727CFF] capitalize">
+                            <Badge variant="outline" className="border-white/[0.08] text-[#727CFF] capitalize">
                               {event.category}
                             </Badge>
                           )}
@@ -444,7 +444,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                           }}
                           size="sm"
                           variant="outline"
-                          className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+                          className="border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04]"
                         >
                           <Edit className="w-4 h-4" />
                         </Button>
@@ -465,7 +465,7 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
                     </div>
 
                     {event.description && (
-                      <p className="text-sm text-[#FEFEFE] mt-3 line-clamp-2">
+                      <p className="text-sm text-white/80 mt-3 line-clamp-2">
                         {event.description}
                       </p>
                     )}

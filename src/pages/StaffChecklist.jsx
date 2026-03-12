@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 import { 
   ArrowLeft, Plus, CheckSquare, Square, Trash2, 
   AlertCircle, User, Clock, CheckCircle2, Edit
@@ -27,7 +28,7 @@ export default function StaffChecklist() {
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'volunteer')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -203,8 +204,10 @@ export default function StaffChecklist() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
-            <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+              <AlertCircle className="w-8 h-8 text-[#727CFF]" />
+            </div>
             <h2 className="text-2xl font-bold text-white mb-3">No Event Selected</h2>
             <p className="text-[#727CFF] mb-6">
               Please select an event as "Tonight's List" to manage the checklist
@@ -243,12 +246,20 @@ export default function StaffChecklist() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <h1 className="text-3xl font-bold text-white mb-2">Event Checklist</h1>
-          <p className="text-[#727CFF]">{tonightEvent.title}</p>
+          <div className="flex items-center gap-4 mb-2">
+            <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+              <CheckSquare className="w-7 h-7 text-[#727CFF]" />
+            </div>
+            <div>
+              <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">STAFF PORTAL</p>
+              <h1 className="d216-heading text-3xl font-bold text-white mb-2">Event Checklist</h1>
+              <p className="text-white/40 text-[15px]">{tonightEvent.title}</p>
+            </div>
+          </div>
         </div>
 
         {/* Progress Card */}
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6 mb-6">
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-6 mb-6">
           <div className="flex justify-between items-center mb-4">
             <div>
               <h3 className="text-xl font-bold text-white">Progress</h3>
@@ -261,7 +272,7 @@ export default function StaffChecklist() {
               <CheckCircle2 className="w-6 h-6 text-green-400 mx-auto mt-1" />
             </div>
           </div>
-          <div className="w-full bg-[#3210FC]/20 rounded-full h-3">
+          <div className="w-full bg-white/[0.05] rounded-full h-3">
             <motion.div 
               className="bg-gradient-to-r from-[#3210FC] to-green-500 h-3 rounded-full"
               initial={{ width: 0 }}
@@ -288,7 +299,7 @@ export default function StaffChecklist() {
               onClick={() => addDefaultTasksMutation.mutate()}
               disabled={addDefaultTasksMutation.isPending}
               variant="outline"
-              className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+              className="flex-1 border-white/[0.08] text-[#727CFF]"
             >
               <CheckSquare className="w-5 h-5 mr-2" />
               {addDefaultTasksMutation.isPending ? 'Adding...' : 'Add Default Tasks'}
@@ -316,7 +327,7 @@ export default function StaffChecklist() {
                     <Card className={`p-4 border-2 transition-all ${
                       task.is_completed 
                         ? 'bg-green-900/20 border-green-700/50 opacity-75' 
-                        : 'bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 hover:border-[#3210FC]'
+                        : 'bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] hover:border-[#3210FC]'
                     }`}>
                       <div className="flex items-start gap-3">
                         <button
@@ -356,7 +367,7 @@ export default function StaffChecklist() {
                                   setEditingTask(task);
                                   setShowAddTask(true);
                                 }}
-                                className="border-[#3210FC]/50 text-[#727CFF]"
+                                className="border-white/[0.08] text-[#727CFF]"
                               >
                                 <Edit className="w-4 h-4" />
                               </Button>
@@ -376,7 +387,7 @@ export default function StaffChecklist() {
                           </div>
                           
                           {task.assigned_volunteer_name && (
-                            <div className="flex items-center gap-2 text-sm text-[#FEFEFE] bg-[#3210FC]/10 rounded px-3 py-1 w-fit">
+                            <div className="flex items-center gap-2 text-sm text-white/80 bg-white/[0.04] rounded px-3 py-1 w-fit">
                               <User className="w-4 h-4 text-[#727CFF]" />
                               {task.assigned_volunteer_name}
                             </div>
@@ -399,9 +410,9 @@ export default function StaffChecklist() {
         })}
 
         {tasks.length === 0 && (
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
             <CheckSquare className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
-            <p className="text-[#FEFEFE]">No tasks yet</p>
+            <p className="text-white/80">No tasks yet</p>
             <p className="text-[#727CFF] text-sm">Add tasks to start your event checklist</p>
           </Card>
         )}
@@ -411,7 +422,7 @@ export default function StaffChecklist() {
           setShowAddTask(open);
           if (!open) setEditingTask(null); // Clear editingTask when dialog closes
         }}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08]">
             <DialogHeader>
               <DialogTitle className="text-white">
                 {editingTask ? 'Edit Task' : 'Add Checklist Task'}
@@ -424,7 +435,7 @@ export default function StaffChecklist() {
                   name="task_name"
                   defaultValue={editingTask?.task_name || ''}
                   placeholder="e.g., Set up chairs"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -432,7 +443,7 @@ export default function StaffChecklist() {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Category *</label>
                 <Select name="task_category" defaultValue={editingTask?.task_category || "setup"} required>
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -448,7 +459,7 @@ export default function StaffChecklist() {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Priority *</label>
                 <Select name="priority" defaultValue={editingTask?.priority || "medium"} required>
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -462,7 +473,7 @@ export default function StaffChecklist() {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Assign to Volunteer</label>
                 <Select name="assigned_volunteer" defaultValue={editingTask?.assigned_volunteer_email || ""}>
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue placeholder="Select volunteer..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -482,7 +493,7 @@ export default function StaffChecklist() {
                   name="notes"
                   defaultValue={editingTask?.notes || ''}
                   placeholder="Additional details..."
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   rows={3}
                 />
               </div>

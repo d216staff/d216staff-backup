@@ -75,7 +75,7 @@ export default function BulkMessageDialog({ isOpen, onClose, events, roles, assi
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-white text-xl">Send Bulk Message to Volunteers</DialogTitle>
         </DialogHeader>
@@ -101,7 +101,7 @@ export default function BulkMessageDialog({ isOpen, onClose, events, roles, assi
               setFilterType(value);
               setFilterValue("");
             }}>
-              <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+              <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -118,7 +118,7 @@ export default function BulkMessageDialog({ isOpen, onClose, events, roles, assi
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Select Event</label>
               <Select value={filterValue} onValueChange={setFilterValue}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue placeholder="Choose event..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -136,7 +136,7 @@ export default function BulkMessageDialog({ isOpen, onClose, events, roles, assi
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Select Role</label>
               <Select value={filterValue} onValueChange={setFilterValue}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue placeholder="Choose role..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -154,7 +154,7 @@ export default function BulkMessageDialog({ isOpen, onClose, events, roles, assi
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Select Status</label>
               <Select value={filterValue} onValueChange={setFilterValue}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue placeholder="Choose status..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -168,7 +168,7 @@ export default function BulkMessageDialog({ isOpen, onClose, events, roles, assi
             </div>
           )}
 
-          <div className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 rounded-lg p-4">
+          <div className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] rounded-lg p-4">
             <div className="flex items-center gap-2 text-white">
               <Users className="w-5 h-5 text-[#727CFF]" />
               <span className="font-semibold">Recipients:</span>
@@ -184,7 +184,7 @@ export default function BulkMessageDialog({ isOpen, onClose, events, roles, assi
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Important update about your volunteer shift"
-              className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              className="bg-white/[0.05] border-white/[0.08] text-white"
             />
           </div>
 
@@ -194,7 +194,7 @@ export default function BulkMessageDialog({ isOpen, onClose, events, roles, assi
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={`Hi \${name},\n\nThank you for volunteering with District 216! This is an update about your upcoming shift...\n\nBest regards,\nDistrict 216 Team`}
-              className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              className="bg-white/[0.05] border-white/[0.08] text-white"
               rows={10}
             />
           </div>
@@ -204,7 +204,7 @@ export default function BulkMessageDialog({ isOpen, onClose, events, roles, assi
               type="button"
               variant="outline"
               onClick={onClose}
-              className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+              className="flex-1 border-white/[0.08] text-[#727CFF]"
               disabled={isSending}
             >
               Cancel

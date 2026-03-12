@@ -142,15 +142,18 @@ export default function Marketplace() {
   return (
     <div className="pb-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] px-4 py-8">
+      <div className="px-4 pt-8 pb-6">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold text-white mb-2 flex items-center gap-3">
-                <Store className="w-8 h-8" />
-                Marketplace
-              </h1>
-              <p className="text-white/90">Discover local vendors and their offerings</p>
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+                <Store className="w-7 h-7 text-[#727CFF]" />
+              </div>
+              <div>
+                <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">DISTRICT 216</p>
+                <h1 className="d216-heading text-3xl font-bold text-white mb-2">Marketplace</h1>
+                <p className="text-white/40 text-[15px]">Discover local vendors and their offerings</p>
+              </div>
             </div>
             {isAdmin && (
               <Button
@@ -159,7 +162,7 @@ export default function Marketplace() {
                   setEditingVendor(null);
                   setShowVendorForm(true);
                 }}
-                className="bg-white text-[#3210FC] hover:bg-white/90 font-semibold"
+                className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white font-semibold"
               >
                 <Plus className="w-4 h-4 mr-2" />
                 Add Vendor
@@ -178,21 +181,21 @@ export default function Marketplace() {
               placeholder="Search vendors..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+              className="pl-10 bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25"
             />
           </div>
         </div>
 
         {/* Category Tabs */}
         <Tabs value={activeCategory} onValueChange={setActiveCategory} className="mb-8">
-          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 w-full flex-wrap h-auto p-1">
+          <TabsList className="bg-white/[0.04] border border-white/[0.06] rounded-xl w-full flex-wrap h-auto p-1">
             {categories.map((cat) => {
               const Icon = cat.icon;
               return (
                 <TabsTrigger 
                   key={cat.value}
                   value={cat.value} 
-                  className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF] flex-1 min-w-[80px]"
+                  className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 flex-1 min-w-[80px]"
                 >
                   <Icon className="w-4 h-4 mr-1" />
                   {cat.label}
@@ -249,7 +252,7 @@ export default function Marketplace() {
         {filteredVendors.length === 0 && !isLoading && (
           <div className="text-center py-20">
             <Store className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-            <p className="text-[#FEFEFE] text-lg mb-2">No vendors found</p>
+            <p className="text-white/80 text-lg mb-2">No vendors found</p>
             <p className="text-[#727CFF] text-sm">
               {searchQuery ? 'Try adjusting your search' : 'Check back soon for new vendors'}
             </p>
@@ -260,7 +263,7 @@ export default function Marketplace() {
       {/* Vendor Form Dialog */}
       {showVendorForm && (
         <Dialog open={showVendorForm} onOpenChange={setShowVendorForm}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-white text-2xl">
                 {editingVendor ? 'Edit Vendor' : 'Add New Vendor'}
@@ -272,7 +275,7 @@ export default function Marketplace() {
                 <Input
                   value={formData.name}
                   onChange={(e) => setFormData({...formData, name: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="Enter vendor name"
                 />
               </div>
@@ -282,7 +285,7 @@ export default function Marketplace() {
                 <Textarea
                   value={formData.description}
                   onChange={(e) => setFormData({...formData, description: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-24"
+                  className="bg-white/[0.05] border-white/[0.08] text-white h-24"
                   placeholder="Describe the vendor..."
                 />
               </div>
@@ -293,7 +296,7 @@ export default function Marketplace() {
                   value={formData.category} 
                   onValueChange={(value) => setFormData({...formData, category: value})}
                 >
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -312,7 +315,7 @@ export default function Marketplace() {
                 <Input
                   value={formData.menu_url}
                   onChange={(e) => setFormData({...formData, menu_url: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="https://example.com/menu"
                 />
               </div>
@@ -323,7 +326,7 @@ export default function Marketplace() {
                   <Input
                     value={formData.contact_email}
                     onChange={(e) => setFormData({...formData, contact_email: e.target.value})}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                     placeholder="email@example.com"
                   />
                 </div>
@@ -332,7 +335,7 @@ export default function Marketplace() {
                   <Input
                     value={formData.contact_phone}
                     onChange={(e) => setFormData({...formData, contact_phone: e.target.value})}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                     placeholder="(555) 123-4567"
                   />
                 </div>
@@ -355,7 +358,7 @@ export default function Marketplace() {
                 <Input
                   value={formData.tags?.join(', ') || ''}
                   onChange={(e) => setFormData({...formData, tags: e.target.value.split(',').map(t => t.trim()).filter(Boolean)})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="organic, local, vegan"
                 />
               </div>
@@ -381,7 +384,7 @@ export default function Marketplace() {
                     setEditingVendor(null);
                     resetForm();
                   }}
-                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                  className="flex-1 border-white/[0.08] text-[#727CFF]"
                 >
                   Cancel
                 </Button>
@@ -410,12 +413,12 @@ function VendorCard({ vendor, isAdmin, onEdit, onDelete, index, featured }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.05 }}
     >
-      <Card className={`overflow-hidden border-[#3210FC]/50 bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm hover:border-[#3210FC] transition-all group ${featured ? 'ring-2 ring-[#3210FC]' : ''}`}>
+      <Card className={`overflow-hidden border-white/[0.08] d216-glass hover:border-[#3210FC] transition-all group ${featured ? 'ring-2 ring-[#3210FC]' : ''}`}>
         {/* Banner */}
         {vendor.banner_url && (
           <div className="relative h-32 overflow-hidden">
             <img src={vendor.banner_url} alt={vendor.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0f0a2e] to-transparent" />
             {featured && (
               <Badge className="absolute top-2 right-2 bg-gradient-to-r from-yellow-500 to-orange-500 text-white border-0">
                 <Sparkles className="w-3 h-3 mr-1" />
@@ -445,7 +448,7 @@ function VendorCard({ vendor, isAdmin, onEdit, onDelete, index, featured }) {
 
           {/* Description */}
           {vendor.description && (
-            <p className="text-[#FEFEFE] text-sm mb-3 line-clamp-2">
+            <p className="text-white/80 text-sm mb-3 line-clamp-2">
               {vendor.description}
             </p>
           )}
@@ -454,7 +457,7 @@ function VendorCard({ vendor, isAdmin, onEdit, onDelete, index, featured }) {
           {vendor.tags && vendor.tags.length > 0 && (
             <div className="flex flex-wrap gap-1 mb-3">
               {vendor.tags.slice(0, 3).map((tag, i) => (
-                <Badge key={i} variant="outline" className="border-[#3210FC]/50 text-[#727CFF] text-xs">
+                <Badge key={i} variant="outline" className="border-white/[0.08] text-[#727CFF] text-xs">
                   {tag}
                 </Badge>
               ))}
@@ -480,7 +483,7 @@ function VendorCard({ vendor, isAdmin, onEdit, onDelete, index, featured }) {
                   size="icon"
                   variant="outline"
                   onClick={() => onEdit(vendor)}
-                  className="border-[#3210FC]/50 text-[#727CFF]"
+                  className="border-white/[0.08] text-[#727CFF]"
                 >
                   <Edit className="w-4 h-4" />
                 </Button>

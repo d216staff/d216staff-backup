@@ -18,6 +18,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { getRoleLabel, getRoleBadgeColor } from "@/lib/roles";
 import ImageUpload from "../components/shared/ImageUpload";
 
 
@@ -132,6 +133,27 @@ export default function Profile() {
     },
     enabled: !!user,
     initialData: [],
+  });
+
+  const { data: videoCount } = useQuery({
+    queryKey: ['video-count'],
+    queryFn: async () => {
+      const videos = await base44.entities.Video.list();
+      return videos.length;
+    },
+    enabled: !!user,
+    initialData: 0,
+  });
+
+  const { data: messageCount } = useQuery({
+    queryKey: ['message-count', user?.email],
+    queryFn: async () => {
+      if (!user) return 0;
+      const messages = await base44.entities.ChatMessage.filter({ user_email: user.email });
+      return messages.length;
+    },
+    enabled: !!user,
+    initialData: 0,
   });
 
   const myEvents = events.filter(e => rsvps.some(r => r.event_id === e.id));
@@ -328,168 +350,175 @@ export default function Profile() {
   return (
     <div className="pb-6">
       {/* Profile Header */}
-      <div className="px-4 pt-6 pb-6">
+      <div className="px-4 pt-8 pb-6 max-w-4xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className="text-center"
         >
-          <div className="relative inline-block mb-4">
+          <div className="relative inline-block mb-5">
             {memberData?.profile_photo_url ? (
               <img 
                 src={memberData.profile_photo_url} 
                 alt={user?.full_name || 'User'}
-                className="w-20 h-20 rounded-full object-cover border-4 border-[#3210FC]"
+                className="w-24 h-24 rounded-2xl object-cover border-2 border-white/[0.08]"
               />
             ) : (
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
-                <span className="text-white text-3xl font-bold">
+              <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
+                <span className="text-white text-4xl font-bold">
                   {user?.full_name?.charAt(0).toUpperCase()}
                 </span>
               </div>
             )}
             <button
               onClick={() => setEditingProfilePhoto(true)}
-              className="absolute bottom-0 right-0 w-7 h-7 bg-[#3210FC] rounded-full flex items-center justify-center hover:bg-[#3210FC]/90 transition-all border-2 border-[#20124D]"
+              className="absolute -bottom-1 -right-1 w-8 h-8 bg-[#3210FC] rounded-xl flex items-center justify-center hover:bg-[#3210FC]/80 transition-all border-2 border-[#0f0a2e]"
               aria-label="Edit profile photo"
             >
               <Camera className="w-4 h-4 text-white" />
             </button>
           </div>
-          <h1 className="text-2xl font-bold text-white mb-1">{user?.full_name}</h1>
-          <div className="flex items-center justify-center gap-2 text-[#FEFEFE] text-sm mb-4">
-            <Mail className="w-4 h-4" />
+          <h1 className="d216-heading text-2xl font-bold text-white mb-1">{user?.full_name}</h1>
+          <div className="flex items-center justify-center gap-2 text-white/40 text-sm mb-4">
+            <Mail className="w-3.5 h-3.5" />
             {user?.email}
           </div>
           
-          {user?.role === 'admin' && (
-            <Badge className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white border-0 mb-4">
-              <Shield className="w-3 h-3 mr-1" />
-              Admin
-            </Badge>
-          )}
-          
-          {tier && (
-            <Badge className={`bg-gradient-to-r ${tier.color} text-white border-0`}>
-              <tier.icon className="w-3 h-3 mr-1" />
-              {tier.name} Member
-            </Badge>
-          )}
+          <div className="flex items-center justify-center gap-2">
+            {user?.role && user.role !== 'member' && (
+              <span className={`inline-flex items-center bg-gradient-to-r ${getRoleBadgeColor(user.role)} text-white text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg`}>
+                <Shield className="w-3 h-3 mr-1" />
+                {getRoleLabel(user.role)}
+              </span>
+            )}
+            
+            {tier && (
+              <span className={`inline-flex items-center bg-gradient-to-r ${tier.color} text-white text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg`}>
+                <tier.icon className="w-3 h-3 mr-1" />
+                {tier.name} Member
+              </span>
+            )}
+          </div>
         </motion.div>
       </div>
 
       {/* Tab Navigation */}
-      <div className="px-4 mb-6">
-        <div className="flex overflow-x-auto gap-2 pb-2">
+      <div className="px-4 mb-6 max-w-4xl mx-auto">
+        <div className="flex overflow-x-auto gap-1.5 pb-2">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg whitespace-nowrap transition-all ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl whitespace-nowrap transition-all text-sm font-medium ${
                 activeTab === tab.id
-                  ? 'bg-[#3210FC] text-white'
-                  : 'bg-[#3210FC]/20 text-[#727CFF] hover:bg-[#3210FC]/30'
+                  ? 'bg-[#3210FC] text-white shadow-lg shadow-[#3210FC]/20'
+                  : 'bg-white/[0.04] text-white/40 hover:bg-white/[0.06] hover:text-white/60'
               }`}
             >
               <tab.icon className="w-4 h-4" />
-              <span className="text-sm font-medium">{tab.label}</span>
+              <span>{tab.label}</span>
             </button>
           ))}
         </div>
       </div>
 
       {/* Tab Content */}
-      <div className="px-4">
+      <div className="px-4 max-w-4xl mx-auto">
         {/* Dashboard Tab */}
         {activeTab === "dashboard" && (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {/* Stats */}
             <div className="grid grid-cols-3 gap-3">
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4 text-center">
-                <Calendar className="w-5 h-5 text-[#3210FC] mx-auto mb-2" />
-                <div className="text-xl font-bold text-white">{myEvents.length}</div>
-                <div className="text-xs text-[#727CFF]">Events</div>
-              </Card>
-              <Card className="bg-gradient-to-br from-blue-900/40 to-transparent backdrop-blur-sm border-blue-700/50 p-4 text-center">
-                <Video className="w-5 h-5 text-blue-400 mx-auto mb-2" />
-                <div className="text-xl font-bold text-white">24</div>
-                <div className="text-xs text-blue-300">Watched</div>
-              </Card>
-              <Card className="bg-gradient-to-br from-pink-900/40 to-transparent backdrop-blur-sm border-pink-700/50 p-4 text-center">
-                <MessageCircle className="w-5 h-5 text-pink-400 mx-auto mb-2" />
-                <div className="text-xl font-bold text-white">12</div>
-                <div className="text-xs text-pink-300">Messages</div>
-              </Card>
+              <div className="d216-glass rounded-2xl p-4 text-center">
+                <div className="w-10 h-10 rounded-xl bg-[#3210FC]/15 flex items-center justify-center mx-auto mb-2">
+                  <Calendar className="w-5 h-5 text-[#3210FC]" />
+                </div>
+                <div className="d216-heading text-2xl font-bold text-white">{myEvents.length}</div>
+                <div className="text-xs text-white/30">Events</div>
+              </div>
+              <div className="d216-glass rounded-2xl p-4 text-center">
+                <div className="w-10 h-10 rounded-xl bg-blue-500/15 flex items-center justify-center mx-auto mb-2">
+                  <Video className="w-5 h-5 text-blue-400" />
+                </div>
+                <div className="d216-heading text-2xl font-bold text-white">{videoCount}</div>
+                <div className="text-xs text-white/30">Videos</div>
+              </div>
+              <div className="d216-glass rounded-2xl p-4 text-center">
+                <div className="w-10 h-10 rounded-xl bg-pink-500/15 flex items-center justify-center mx-auto mb-2">
+                  <MessageCircle className="w-5 h-5 text-pink-400" />
+                </div>
+                <div className="d216-heading text-2xl font-bold text-white">{messageCount}</div>
+                <div className="text-xs text-white/30">Messages</div>
+              </div>
             </div>
 
             {/* My Events */}
             {myEvents.length > 0 && (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
-                <h2 className="text-lg font-bold text-white mb-3">My Upcoming Events</h2>
+              <div className="d216-glass rounded-2xl p-5">
+                <h2 className="d216-heading text-lg font-bold text-white mb-3">My Upcoming Events</h2>
                 <div className="space-y-2">
                   {myEvents.slice(0, 3).map((event) => (
-                    <div key={event.id} className="text-sm p-2 bg-[#3210FC]/10 rounded">
+                    <div key={event.id} className="text-sm p-3 bg-white/[0.04] rounded-xl">
                       <p className="text-white font-medium">{event.title}</p>
-                      <p className="text-[#727CFF]">{format(new Date(event.date), "MMM d, yyyy • h:mm a")}</p>
+                      <p className="text-white/30 text-xs mt-1">{format(new Date(event.date), "MMM d, yyyy • h:mm a")}</p>
                     </div>
                   ))}
                 </div>
-              </Card>
+              </div>
             )}
 
             {/* Account Details */}
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
-              <h2 className="text-lg font-bold text-white mb-3">Account Details</h2>
-              <div className="space-y-2 text-sm">
+            <div className="d216-glass rounded-2xl p-5">
+              <h2 className="d216-heading text-lg font-bold text-white mb-4">Account Details</h2>
+              <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-[#727CFF]">Email:</span>
+                  <span className="text-white/30">Email</span>
                   <span className="text-white font-medium">{user.email}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#727CFF]">Member Since:</span>
-                  <span className="text-white">{format(new Date(user.created_date), "MMM yyyy")}</span>
+                  <span className="text-white/30">Member Since</span>
+                  <span className="text-white/60">{format(new Date(user.created_date), "MMM yyyy")}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#727CFF]">Account Type:</span>
-                  <span className="text-white capitalize">{user.role}</span>
+                  <span className="text-white/30">Account Type</span>
+                  <span className="text-white/60 capitalize">{user.role}</span>
                 </div>
                 {tier && (
                   <div className="flex justify-between">
-                    <span className="text-[#727CFF]">Membership Tier:</span>
+                    <span className="text-white/30">Membership Tier</span>
                     <span className="text-white font-medium">{tier.name} Member</span>
                   </div>
                 )}
               </div>
-              <Button 
-                variant="outline" 
-                className="w-full mt-4 border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10"
+              <button 
+                className="w-full mt-5 rounded-xl py-2.5 text-sm font-medium border border-white/[0.08] text-white/50 hover:text-white hover:bg-white/[0.04] transition-all flex items-center justify-center gap-2"
                 onClick={handleEditProfile}
               >
-                <Edit className="w-4 h-4 mr-2" />
+                <Edit className="w-4 h-4" />
                 Edit Profile
-              </Button>
-            </Card>
+              </button>
+            </div>
 
             {/* Bio */}
             {memberData?.bio && (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
-                <h2 className="text-lg font-bold text-white mb-2">About</h2>
-                <p className="text-sm text-[#FEFEFE]">{memberData.bio}</p>
-              </Card>
+              <div className="d216-glass rounded-2xl p-5">
+                <h2 className="d216-heading text-lg font-bold text-white mb-2">About</h2>
+                <p className="text-sm text-white/50 leading-relaxed">{memberData.bio}</p>
+              </div>
             )}
 
             {/* Interests */}
             {memberData?.interests && memberData.interests.length > 0 && (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
-                <h2 className="text-lg font-bold text-white mb-3">Interests</h2>
+              <div className="d216-glass rounded-2xl p-5">
+                <h2 className="d216-heading text-lg font-bold text-white mb-3">Interests</h2>
                 <div className="flex flex-wrap gap-2">
                   {memberData.interests.map((interest) => (
-                    <Badge key={interest} variant="outline" className="border-[#3210FC] text-[#727CFF]">
+                    <span key={interest} className="text-xs text-[#727CFF] border border-white/[0.08] rounded-lg px-3 py-1.5">
                       {interest}
-                    </Badge>
+                    </span>
                   ))}
                 </div>
-              </Card>
+              </div>
             )}
           </div>
         )}
@@ -507,7 +536,7 @@ export default function Profile() {
             
             {profileUpdates.length > 0 ? (
               profileUpdates.map((update) => (
-                <Card key={update.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+                <Card key={update.id} className="d216-glass rounded-2xl p-4">
                   <div className="flex gap-3">
                     {memberData?.profile_photo_url ? (
                       <img 
@@ -540,7 +569,7 @@ export default function Profile() {
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
-                      <p className="text-[#FEFEFE] text-sm mb-3">{update.content}</p>
+                      <p className="text-white/80 text-sm mb-3">{update.content}</p>
                       {update.image_url && (
                         <img 
                           src={update.image_url} 
@@ -563,9 +592,9 @@ export default function Profile() {
                 </Card>
               ))
             ) : (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+              <Card className="d216-glass rounded-2xl p-6 text-center">
                 <MessageCircle className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
-                <p className="text-[#FEFEFE]">No updates yet</p>
+                <p className="text-white/80">No updates yet</p>
                 <p className="text-[#727CFF] text-sm">Share what's on your mind!</p>
               </Card>
             )}
@@ -584,9 +613,9 @@ export default function Profile() {
             </Button>
             
             {galleryPhotos.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                 {galleryPhotos.map((photo) => (
-                  <Card key={photo.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 overflow-hidden group relative">
+                  <Card key={photo.id} className="d216-glass rounded-2xl overflow-hidden group relative">
                     <img 
                       src={photo.photo_url} 
                       alt={photo.caption || 'Gallery photo'}
@@ -594,7 +623,7 @@ export default function Profile() {
                     />
                     <div className="p-3">
                       {photo.caption && (
-                        <p className="text-[#FEFEFE] text-sm mb-2">{photo.caption}</p>
+                        <p className="text-white/80 text-sm mb-2">{photo.caption}</p>
                       )}
                       <div className="flex items-center justify-between">
                         <p className="text-[#727CFF] text-xs">
@@ -615,9 +644,9 @@ export default function Profile() {
                 ))}
               </div>
             ) : (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+              <Card className="d216-glass rounded-2xl p-6 text-center">
                 <ImageIcon className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
-                <p className="text-[#FEFEFE]">No photos yet</p>
+                <p className="text-white/80">No photos yet</p>
                 <p className="text-[#727CFF] text-sm">Start building your gallery!</p>
               </Card>
             )}
@@ -628,7 +657,7 @@ export default function Profile() {
         {activeTab === "subscriptions" && (
           <div className="space-y-4">
             {subscription ? (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+              <Card className="d216-glass rounded-2xl p-4">
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <h3 className="text-xl font-bold text-white capitalize">{subscription.membership_tier} Membership</h3>
@@ -660,12 +689,12 @@ export default function Profile() {
                     <span className="text-white">{subscription.auto_renew ? 'Enabled' : 'Disabled'}</span>
                   </div>
                 </div>
-                <Button variant="outline" className="w-full border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10">
+                <Button variant="outline" className="w-full border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04]">
                   Manage Subscription
                 </Button>
               </Card>
             ) : (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+              <Card className="d216-glass rounded-2xl p-6 text-center">
                 <Crown className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
                 <h3 className="text-lg font-bold text-white mb-2">No Active Subscription</h3>
                 <p className="text-[#727CFF] mb-4">Join District 216 to access exclusive content and events</p>
@@ -685,7 +714,7 @@ export default function Profile() {
           <div className="space-y-3">
             {orders.length > 0 ? (
               orders.map((order) => (
-                <Card key={order.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+                <Card key={order.id} className="d216-glass rounded-2xl p-4">
                   <div className="flex justify-between items-start mb-2">
                     <div>
                       <h3 className="text-white font-medium">Order #{order.order_number}</h3>
@@ -702,9 +731,9 @@ export default function Profile() {
                 </Card>
               ))
             ) : (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+              <Card className="d216-glass rounded-2xl p-6 text-center">
                 <ShoppingBag className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
-                <p className="text-[#FEFEFE]">No orders yet</p>
+                <p className="text-white/80">No orders yet</p>
               </Card>
             )}
           </div>
@@ -712,9 +741,9 @@ export default function Profile() {
 
         {/* Downloads Tab */}
         {activeTab === "downloads" && (
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+          <Card className="d216-glass rounded-2xl p-6 text-center">
             <Download className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
-            <p className="text-[#FEFEFE]">No downloads available</p>
+            <p className="text-white/80">No downloads available</p>
           </Card>
         )}
 
@@ -731,7 +760,7 @@ export default function Profile() {
             
             {addresses.length > 0 ? (
               addresses.map((addr) => (
-                <Card key={addr.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+                <Card key={addr.id} className="d216-glass rounded-2xl p-4">
                   <div className="flex justify-between items-start mb-2">
                     <div>
                       <p className="text-white font-medium capitalize">{addr.type} Address</p>
@@ -752,9 +781,9 @@ export default function Profile() {
                 </Card>
               ))
             ) : (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+              <Card className="d216-glass rounded-2xl p-6 text-center">
                 <MapPin className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
-                <p className="text-[#FEFEFE]">No addresses saved</p>
+                <p className="text-white/80">No addresses saved</p>
               </Card>
             )}
           </div>
@@ -773,7 +802,7 @@ export default function Profile() {
             
             {paymentMethods.length > 0 ? (
               paymentMethods.map((pm) => (
-                <Card key={pm.id} className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+                <Card key={pm.id} className="d216-glass rounded-2xl p-4">
                   <div className="flex justify-between items-start mb-2">
                     <div>
                       <p className="text-white font-medium capitalize">{pm.brand} {pm.type}</p>
@@ -796,9 +825,9 @@ export default function Profile() {
                 </Card>
               ))
             ) : (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-6 text-center">
+              <Card className="d216-glass rounded-2xl p-6 text-center">
                 <CreditCard className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
-                <p className="text-[#FEFEFE]">No payment methods saved</p>
+                <p className="text-white/80">No payment methods saved</p>
               </Card>
             )}
           </div>
@@ -807,11 +836,11 @@ export default function Profile() {
         {/* Settings Tab */}
         {activeTab === "settings" && (
           <div className="space-y-4">
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+            <Card className="d216-glass rounded-2xl p-4">
               <h3 className="text-lg font-bold text-white mb-4">Account Settings</h3>
               <Button 
                 variant="outline" 
-                className="w-full border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10 mb-3"
+                className="w-full border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04] mb-3"
                 onClick={handleEditProfile}
               >
                 <Edit className="w-4 h-4 mr-2" />
@@ -833,7 +862,7 @@ export default function Profile() {
       {/* Edit Profile Dialog */}
       {editingProfile && profileData && (
         <Dialog open={editingProfile} onOpenChange={setEditingProfile}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08]">
             <DialogHeader>
               <DialogTitle className="text-white">Edit Profile</DialogTitle>
             </DialogHeader>
@@ -843,7 +872,7 @@ export default function Profile() {
                 <Input
                   value={profileData.full_name}
                   onChange={(e) => setProfileData({...profileData, full_name: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
               <div>
@@ -851,7 +880,7 @@ export default function Profile() {
                 <Textarea
                   value={profileData.bio}
                   onChange={(e) => setProfileData({...profileData, bio: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   rows={4}
                 />
               </div>
@@ -860,7 +889,7 @@ export default function Profile() {
                 <Input
                   value={profileData.interests.join(', ')}
                   onChange={(e) => setProfileData({...profileData, interests: e.target.value.split(',').map(i => i.trim()).filter(i => i)})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="psychedelics, meditation, art"
                 />
               </div>
@@ -879,7 +908,7 @@ export default function Profile() {
       {/* Edit Profile Photo Dialog */}
       {editingProfilePhoto && (
         <Dialog open={editingProfilePhoto} onOpenChange={setEditingProfilePhoto}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08]">
             <DialogHeader>
               <DialogTitle className="text-white">Update Profile Photo</DialogTitle>
             </DialogHeader>
@@ -892,7 +921,7 @@ export default function Profile() {
               <Button
                 onClick={() => setEditingProfilePhoto(false)}
                 variant="outline"
-                className="w-full border-[#3210FC]/50 text-[#727CFF]"
+                className="w-full border-white/[0.08] text-[#727CFF]"
               >
                 Done
               </Button>
@@ -904,7 +933,7 @@ export default function Profile() {
       {/* Add Gallery Photo Dialog */}
       {addingGalleryPhoto && (
         <Dialog open={addingGalleryPhoto} onOpenChange={setAddingGalleryPhoto}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08]">
             <DialogHeader>
               <DialogTitle className="text-white">Add Photo to Gallery</DialogTitle>
             </DialogHeader>
@@ -929,7 +958,7 @@ export default function Profile() {
                 <Textarea
                   name="caption"
                   placeholder="Add a caption..."
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
               <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white" disabled={createGalleryPhotoMutation.isPending}>
@@ -943,7 +972,7 @@ export default function Profile() {
       {/* Add Update Dialog */}
       {addingUpdate && (
         <Dialog open={addingUpdate} onOpenChange={setAddingUpdate}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08]">
             <DialogHeader>
               <DialogTitle className="text-white">Share an Update</DialogTitle>
             </DialogHeader>
@@ -960,7 +989,7 @@ export default function Profile() {
                 <Textarea
                   name="content"
                   placeholder="Share your thoughts..."
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-24"
+                  className="bg-white/[0.05] border-white/[0.08] text-white h-24"
                   required
                 />
               </div>
@@ -977,7 +1006,7 @@ export default function Profile() {
                   type="button"
                   variant="outline"
                   onClick={() => setAddingUpdate(false)}
-                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                  className="flex-1 border-white/[0.08] text-[#727CFF]"
                 >
                   Cancel
                 </Button>
@@ -993,7 +1022,7 @@ export default function Profile() {
       {/* Add Address Dialog */}
       {addingAddress && (
         <Dialog open={addingAddress} onOpenChange={setAddingAddress}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08]">
             <DialogHeader>
               <DialogTitle className="text-white">Add Address</DialogTitle>
             </DialogHeader>
@@ -1011,7 +1040,7 @@ export default function Profile() {
               });
             }} className="space-y-4">
               <Select name="type" required>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue placeholder="Address Type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1019,11 +1048,11 @@ export default function Profile() {
                   <SelectItem value="shipping">Shipping</SelectItem>
                 </SelectContent>
               </Select>
-              <Input name="street_address" placeholder="Street Address" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
-              <Input name="city" placeholder="City" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+              <Input name="street_address" placeholder="Street Address" className="bg-white/[0.05] border-white/[0.08] text-white" required />
+              <Input name="city" placeholder="City" className="bg-white/[0.05] border-white/[0.08] text-white" required />
               <div className="grid grid-cols-2 gap-4">
-                <Input name="state" placeholder="State" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
-                <Input name="zip_code" placeholder="ZIP" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+                <Input name="state" placeholder="State" className="bg-white/[0.05] border-white/[0.08] text-white" required />
+                <Input name="zip_code" placeholder="ZIP" className="bg-white/[0.05] border-white/[0.08] text-white" required />
               </div>
               <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white" disabled={createAddressMutation.isPending}>
                 Add Address
@@ -1036,7 +1065,7 @@ export default function Profile() {
       {/* Add Payment Dialog */}
       {addingPayment && (
         <Dialog open={addingPayment} onOpenChange={setAddingPayment}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08]">
             <DialogHeader>
               <DialogTitle className="text-white">Add Payment Method</DialogTitle>
             </DialogHeader>
@@ -1053,7 +1082,7 @@ export default function Profile() {
               });
             }} className="space-y-4">
               <Select name="type" required>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue placeholder="Payment Type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1062,11 +1091,11 @@ export default function Profile() {
                   <SelectItem value="paypal">PayPal</SelectItem>
                 </SelectContent>
               </Select>
-              <Input name="brand" placeholder="Brand (e.g., Visa, Mastercard)" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
-              <Input name="last_four" placeholder="Last 4 Digits" maxLength={4} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+              <Input name="brand" placeholder="Brand (e.g., Visa, Mastercard)" className="bg-white/[0.05] border-white/[0.08] text-white" required />
+              <Input name="last_four" placeholder="Last 4 Digits" maxLength={4} className="bg-white/[0.05] border-white/[0.08] text-white" required />
               <div className="grid grid-cols-2 gap-4">
-                <Input name="expiry_month" placeholder="MM" maxLength={2} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
-                <Input name="expiry_year" placeholder="YYYY" maxLength={4} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
+                <Input name="expiry_month" placeholder="MM" maxLength={2} className="bg-white/[0.05] border-white/[0.08] text-white" />
+                <Input name="expiry_year" placeholder="YYYY" maxLength={4} className="bg-white/[0.05] border-white/[0.08] text-white" />
               </div>
               <Button type="submit" className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white" disabled={createPaymentMutation.isPending}>
                 Add Payment Method

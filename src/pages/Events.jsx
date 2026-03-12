@@ -124,82 +124,96 @@ export default function Events() {
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-6 pt-6">
+    <div className="min-h-screen p-4 md:p-8 pt-8">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-10">
           <div>
-            <h1 className="text-3xl font-bold text-white mb-2">Events</h1>
-            <p className="text-[#727CFF]">Discover and join our community gatherings</p>
+            <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Discover</p>
+            <h1 className="d216-heading text-4xl font-bold text-white">Events</h1>
+            <p className="text-white/40 mt-1.5 text-[15px]">Discover and join our community gatherings</p>
           </div>
           {isAdmin && (
-            <Button 
+            <button 
               onClick={() => setShowCreateForm(true)}
-              className="bg-[#3210FC] hover:bg-[#3210FC]/90"
+              className="d216-btn-primary text-white px-5 py-2.5 rounded-xl text-sm font-medium inline-flex items-center gap-2"
             >
-              <Plus className="w-5 h-5 mr-2" />
+              <Plus className="w-4 h-4" />
               Create Event
-            </Button>
+            </button>
           )}
         </div>
 
-        <div className="space-y-4 mb-6">
+        {/* Search & Filters */}
+        <div className="space-y-4 mb-8">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#727CFF]" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-white/30" />
             <Input
               placeholder="Search events by title, description, or location..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+              className="pl-11 h-12 bg-white/[0.04] border-white/[0.08] text-white placeholder:text-white/25 rounded-xl focus:border-white/[0.08] focus:bg-white/[0.06] transition-all"
             />
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button
+            <button
               onClick={() => setCategoryFilter("all")}
-              variant={categoryFilter === "all" ? "default" : "outline"}
-              size="sm"
-              className={categoryFilter === "all" ? "bg-[#3210FC]" : "border-[#3210FC]/50 text-[#727CFF]"}
+              className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
+                categoryFilter === "all" 
+                  ? "bg-[#3210FC] text-white shadow-lg shadow-[#3210FC]/20" 
+                  : "bg-white/[0.04] text-white/50 hover:text-white/80 hover:bg-white/[0.08] border border-white/[0.06]"
+              }`}
             >
               All
-            </Button>
+            </button>
             {["interview", "roundtable", "screening", "workshop", "panel", "experience"].map(cat => (
-              <Button
+              <button
                 key={cat}
                 onClick={() => setCategoryFilter(cat)}
-                variant={categoryFilter === cat ? "default" : "outline"}
-                size="sm"
-                className={categoryFilter === cat ? "bg-[#3210FC]" : "border-[#3210FC]/50 text-[#727CFF] capitalize"}
+                className={`px-4 py-2 rounded-xl text-sm font-medium capitalize transition-all duration-200 ${
+                  categoryFilter === cat 
+                    ? "bg-[#3210FC] text-white shadow-lg shadow-[#3210FC]/20" 
+                    : "bg-white/[0.04] text-white/50 hover:text-white/80 hover:bg-white/[0.08] border border-white/[0.06]"
+                }`}
               >
                 {cat}
-              </Button>
+              </button>
             ))}
           </div>
         </div>
 
-        <Tabs defaultValue="upcoming" className="space-y-6">
-          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50">
-            <TabsTrigger value="upcoming">Upcoming ({upcomingEvents.length})</TabsTrigger>
-            {user && <TabsTrigger value="my-events">My Events ({myEvents.length})</TabsTrigger>}
-            <TabsTrigger value="past">Past ({pastEvents.length})</TabsTrigger>
+        {/* Tabs */}
+        <Tabs defaultValue="upcoming" className="space-y-8">
+          <TabsList className="bg-white/[0.04] border border-white/[0.06] rounded-xl p-1">
+            <TabsTrigger value="upcoming" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/50">
+              Upcoming ({upcomingEvents.length})
+            </TabsTrigger>
+            {user && (
+              <TabsTrigger value="my-events" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/50">
+                My Events ({myEvents.length})
+              </TabsTrigger>
+            )}
+            <TabsTrigger value="past" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/50">
+              Past ({pastEvents.length})
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="upcoming" className="space-y-6">
             {upcomingEvents.length === 0 ? (
-              <div className="text-center py-12">
-                <Calendar className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
-                <p className="text-[#727CFF]">No upcoming events {searchTerm || categoryFilter !== "all" ? 'matching your filters' : ''}</p>
+              <div className="text-center py-20">
+                <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-4">
+                  <Calendar className="w-7 h-7 text-white/20" />
+                </div>
+                <p className="text-white/30 text-[15px]">No upcoming events {searchTerm || categoryFilter !== "all" ? 'matching your filters' : ''}</p>
               </div>
             ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {upcomingEvents.map(event => (
-                  <EventCard
-                    key={event.id}
-                    event={event}
-                    user={user}
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {upcomingEvents.map((event, i) => (
+                  <EventCard key={event.id} event={event} index={i} user={user}
                     userRsvp={allRsvps.find(r => r.event_id === event.id)}
                     onRsvp={(status) => rsvpMutation.mutate({ eventId: event.id, status })}
-                    onClick={() => setSelectedEvent(event)}
-                  />
+                    onClick={() => setSelectedEvent(event)} />
                 ))}
               </div>
             )}
@@ -207,21 +221,19 @@ export default function Events() {
 
           <TabsContent value="my-events" className="space-y-6">
             {myEvents.length === 0 ? (
-              <div className="text-center py-12">
-                <Users className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
-                <p className="text-[#727CFF]">You haven't RSVP'd to any events yet</p>
+              <div className="text-center py-20">
+                <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-4">
+                  <Users className="w-7 h-7 text-white/20" />
+                </div>
+                <p className="text-white/30 text-[15px]">You haven't RSVP'd to any events yet</p>
               </div>
             ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {myEvents.map(event => (
-                  <EventCard
-                    key={event.id}
-                    event={event}
-                    user={user}
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {myEvents.map((event, i) => (
+                  <EventCard key={event.id} event={event} index={i} user={user}
                     userRsvp={allRsvps.find(r => r.event_id === event.id)}
                     onRsvp={(status) => rsvpMutation.mutate({ eventId: event.id, status })}
-                    onClick={() => setSelectedEvent(event)}
-                  />
+                    onClick={() => setSelectedEvent(event)} />
                 ))}
               </div>
             )}
@@ -229,16 +241,16 @@ export default function Events() {
 
           <TabsContent value="past" className="space-y-6">
             {pastEvents.length === 0 ? (
-              <div className="text-center py-12">
-                <Calendar className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
-                <p className="text-[#727CFF]">No past events</p>
+              <div className="text-center py-20">
+                <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-4">
+                  <Calendar className="w-7 h-7 text-white/20" />
+                </div>
+                <p className="text-white/30 text-[15px]">No past events</p>
               </div>
             ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {pastEvents.map(event => (
-                  <EventCard
-                    key={event.id}
-                    event={event}
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {pastEvents.map((event, i) => (
+                  <EventCard key={event.id} event={event}
                     user={user}
                     userRsvp={allRsvps.find(r => r.event_id === event.id)}
                     onClick={() => setSelectedEvent(event)}

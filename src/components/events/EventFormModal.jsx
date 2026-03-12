@@ -240,7 +240,7 @@ export default function EventFormModal({ event, onClose }) {
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-white text-2xl">
             {event ? 'Edit Event' : 'Create Event'}
@@ -253,7 +253,7 @@ export default function EventFormModal({ event, onClose }) {
             <Input
               value={formData.title}
               onChange={(e) => setFormData({...formData, title: e.target.value})}
-              className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              className="bg-white/[0.05] border-white/[0.08] text-white"
               required
             />
           </div>
@@ -263,7 +263,7 @@ export default function EventFormModal({ event, onClose }) {
             <Textarea
               value={formData.description}
               onChange={(e) => setFormData({...formData, description: e.target.value})}
-              className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-24"
+              className="bg-white/[0.05] border-white/[0.08] text-white h-24"
             />
           </div>
 
@@ -271,7 +271,7 @@ export default function EventFormModal({ event, onClose }) {
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Event Type *</label>
               <Select value={formData.event_type} onValueChange={(val) => setFormData({...formData, event_type: val})}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -285,7 +285,7 @@ export default function EventFormModal({ event, onClose }) {
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Category</label>
               <Select value={formData.category} onValueChange={(val) => setFormData({...formData, category: val})}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -306,13 +306,13 @@ export default function EventFormModal({ event, onClose }) {
               type="datetime-local"
               value={formData.date}
               onChange={(e) => setFormData({...formData, date: e.target.value})}
-              className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              className="bg-white/[0.05] border-white/[0.08] text-white"
               required
             />
           </div>
 
           {/* Recurring Event Section */}
-          <div className="pt-4 border-t border-[#3210FC]/30">
+          <div className="pt-4 border-t border-white/[0.08]">
             <div className="flex items-center gap-3 mb-4">
               <Checkbox
                 id="is_recurring"
@@ -326,11 +326,11 @@ export default function EventFormModal({ event, onClose }) {
             </div>
 
             {formData.is_recurring && (
-              <div className="space-y-4 pl-6 border-l-2 border-[#3210FC]/30">
+              <div className="space-y-4 pl-6 border-l-2 border-white/[0.08]">
                 <div>
                   <label className="block text-sm text-[#727CFF] mb-2">Recurrence Pattern</label>
                   <Select value={formData.recurrence_pattern} onValueChange={(val) => setFormData({...formData, recurrence_pattern: val})}>
-                    <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                    <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -354,7 +354,7 @@ export default function EventFormModal({ event, onClose }) {
                           className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${
                             formData.recurrence_days.includes(day.value)
                               ? "bg-[#3210FC] text-white"
-                              : "bg-[#3210FC]/20 text-[#727CFF] hover:bg-[#3210FC]/40"
+                              : "bg-white/[0.05] text-[#727CFF] hover:bg-[#3210FC]/40"
                           }`}
                         >
                           {day.label}
@@ -370,7 +370,7 @@ export default function EventFormModal({ event, onClose }) {
                     type="date"
                     value={formData.recurrence_end_date}
                     onChange={(e) => setFormData({...formData, recurrence_end_date: e.target.value})}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                   />
                 </div>
 
@@ -379,7 +379,7 @@ export default function EventFormModal({ event, onClose }) {
                     type="button"
                     onClick={generateRecurringDates}
                     variant="outline"
-                    className="border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/20"
+                    className="border-white/[0.08] text-[#727CFF] hover:bg-white/[0.05]"
                   >
                     <Calendar className="w-4 h-4 mr-2" />
                     Preview Schedule
@@ -396,7 +396,7 @@ export default function EventFormModal({ event, onClose }) {
                 </div>
 
                 {showPreview && generatedDates.length > 0 && (
-                  <div className="bg-[#3210FC]/10 rounded-lg p-4 max-h-40 overflow-y-auto">
+                  <div className="bg-white/[0.04] rounded-lg p-4 max-h-40 overflow-y-auto">
                     <p className="text-white font-semibold mb-2">{generatedDates.length} events will be created:</p>
                     <div className="space-y-1">
                       {generatedDates.map((date, idx) => (
@@ -414,7 +414,7 @@ export default function EventFormModal({ event, onClose }) {
           <div>
             <label className="block text-sm text-[#727CFF] mb-2">Venue</label>
             <Select value={formData.venue_id} onValueChange={(val) => setFormData({...formData, venue_id: val})}>
-              <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+              <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                 <SelectValue placeholder="Select a venue..." />
               </SelectTrigger>
               <SelectContent>
@@ -433,7 +433,7 @@ export default function EventFormModal({ event, onClose }) {
             <Input
               value={formData.location}
               onChange={(e) => setFormData({...formData, location: e.target.value})}
-              className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              className="bg-white/[0.05] border-white/[0.08] text-white"
               placeholder="Use if no venue selected"
             />
           </div>
@@ -449,7 +449,7 @@ export default function EventFormModal({ event, onClose }) {
             <Input
               value={formData.speaker_names}
               onChange={(e) => setFormData({...formData, speaker_names: e.target.value})}
-              className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+              className="bg-white/[0.05] border-white/[0.08] text-white"
               placeholder="Dr. Sarah Chen, Rick Doblin"
             />
           </div>
@@ -461,7 +461,7 @@ export default function EventFormModal({ event, onClose }) {
                 type="number"
                 value={formData.max_attendees}
                 onChange={(e) => setFormData({...formData, max_attendees: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                className="bg-white/[0.05] border-white/[0.08] text-white"
                 placeholder="50"
               />
             </div>
@@ -469,7 +469,7 @@ export default function EventFormModal({ event, onClose }) {
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Required Tier</label>
               <Select value={formData.required_tier} onValueChange={(val) => setFormData({...formData, required_tier: val})}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -483,7 +483,7 @@ export default function EventFormModal({ event, onClose }) {
           </div>
 
           {/* Eventbrite Integration Section */}
-          <div className="pt-4 border-t border-[#3210FC]/30">
+          <div className="pt-4 border-t border-white/[0.08]">
             <div className="flex items-center gap-2 mb-3">
               <ExternalLink className="w-4 h-4 text-[#3210FC]" />
               <h3 className="text-white font-semibold">Eventbrite Integration</h3>
@@ -498,7 +498,7 @@ export default function EventFormModal({ event, onClose }) {
                 <Input
                   value={formData.eventbrite_id}
                   onChange={(e) => setFormData({...formData, eventbrite_id: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="123456789"
                 />
               </div>
@@ -508,7 +508,7 @@ export default function EventFormModal({ event, onClose }) {
                 <Input
                   value={formData.eventbrite_url}
                   onChange={(e) => setFormData({...formData, eventbrite_url: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="https://www.eventbrite.com/e/..."
                 />
               </div>
@@ -518,7 +518,7 @@ export default function EventFormModal({ event, onClose }) {
                 <Input
                   value={formData.eventbrite_discount_url}
                   onChange={(e) => setFormData({...formData, eventbrite_discount_url: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="https://www.eventbrite.com/e/...?discount=..."
                 />
               </div>
@@ -526,7 +526,7 @@ export default function EventFormModal({ event, onClose }) {
           </div>
 
           {/* Humanitix Integration Section */}
-          <div className="pt-4 border-t border-[#3210FC]/30">
+          <div className="pt-4 border-t border-white/[0.08]">
             <div className="flex items-center gap-2 mb-3">
               <ExternalLink className="w-4 h-4 text-purple-500" />
               <h3 className="text-white font-semibold">Humanitix Integration (Marquee)</h3>
@@ -538,7 +538,7 @@ export default function EventFormModal({ event, onClose }) {
                 <Input
                   value={formData.humanitix_id}
                   onChange={(e) => setFormData({...formData, humanitix_id: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="abc123"
                 />
               </div>
@@ -548,7 +548,7 @@ export default function EventFormModal({ event, onClose }) {
                 <Input
                   value={formData.humanitix_url}
                   onChange={(e) => setFormData({...formData, humanitix_url: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="https://humanitix.com/..."
                 />
               </div>
@@ -560,7 +560,7 @@ export default function EventFormModal({ event, onClose }) {
               type="button"
               variant="outline"
               onClick={onClose}
-              className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+              className="flex-1 border-white/[0.08] text-[#727CFF]"
             >
               Cancel
             </Button>

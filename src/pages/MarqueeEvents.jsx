@@ -81,7 +81,7 @@ export default function MarqueeEvents() {
 
     return (
       <Dialog open={!!editingEvent} onOpenChange={() => setEditingEvent(null)}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-white">Edit Event Image</DialogTitle>
           </DialogHeader>
@@ -113,7 +113,7 @@ export default function MarqueeEvents() {
               <Button
                 variant="outline"
                 onClick={() => setEditingEvent(null)}
-                className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                className="flex-1 border-white/[0.08] text-[#727CFF]"
               >
                 Cancel
               </Button>
@@ -145,7 +145,7 @@ export default function MarqueeEvents() {
       {/* Hero Section */}
       <div className="relative h-[70vh] overflow-hidden">
         <img 
-          src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/8684a1058_District216_Header_MailChimp.png"
+          src="/images/header-banner.png"
           alt="Marquee Events"
           className="absolute inset-0 w-full h-full object-cover"
         />

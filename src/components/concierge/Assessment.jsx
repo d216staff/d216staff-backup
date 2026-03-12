@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, ChevronRight, CheckCircle, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, CheckCircle, Loader2, Mail, MessageSquare, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Assessment({ isOpen, onClose }) {
@@ -59,18 +59,31 @@ export default function Assessment({ isOpen, onClose }) {
 
   const submitAssessment = useMutation({
     mutationFn: async (data) => {
-      // Store assessment results
-      const assessment = await base44.entities.Member.create({
-        bio: `JourneyŌM Assessment Completed`,
-        interests: data.substances_tried,
-        assessment_data: JSON.stringify(data),
-        assessment_completed: true
-      });
+      // Check if member already exists for this user
+      const existing = await base44.entities.Member.filter({ email: data.email });
+      let assessment;
+      if (existing.length > 0) {
+        assessment = await base44.entities.Member.update(existing[0].id, {
+          bio: `JourneyŌM Assessment Completed`,
+          interests: data.substances_tried,
+          assessment_data: JSON.stringify(data),
+          assessment_completed: true
+        });
+      } else {
+        assessment = await base44.entities.Member.create({
+          email: data.email,
+          full_name: data.full_name,
+          bio: `JourneyŌM Assessment Completed`,
+          interests: data.substances_tried,
+          assessment_data: JSON.stringify(data),
+          assessment_completed: true
+        });
+      }
 
       // Send notification to admin
       await base44.entities.Notification.create({
         user_email: 'admin@district216.com', // Replace with actual admin email
-        title: '🎯 New JourneyŌM Assessment',
+        title: 'New JourneyŌM Assessment',
         message: `${data.full_name} (${data.email}) completed the wellness assessment. Goal: ${data.primary_goal}`,
         type: 'system'
       });
@@ -78,7 +91,7 @@ export default function Assessment({ isOpen, onClose }) {
       // Send confirmation to user
       await base44.entities.Notification.create({
         user_email: data.email,
-        title: 'Assessment Received! 🙏',
+        title: 'Assessment Received!',
         message: 'Thank you for completing the JourneyŌM assessment. Our concierge team will review your responses and reach out within 24-48 hours to schedule your consultation.',
         type: 'system'
       });
@@ -129,7 +142,7 @@ export default function Assessment({ isOpen, onClose }) {
   if (complete) {
     return (
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-lg">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-lg">
           <div className="text-center py-8">
             <motion.div
               initial={{ scale: 0 }}
@@ -142,12 +155,19 @@ export default function Assessment({ isOpen, onClose }) {
             <p className="text-[#727CFF] mb-6">
               Thank you for sharing your journey with us. Our concierge team will review your responses and reach out within 24-48 hours to schedule your personalized consultation.
             </p>
-            <div className="bg-[#3210FC]/20 rounded-lg p-4 mb-6">
-              <p className="text-[#FEFEFE] text-sm">
-                📧 Check your email for confirmation<br/>
-                💬 We'll contact you soon to schedule<br/>
-                🌟 Your healing journey starts here
-              </p>
+            <div className="bg-white/[0.05] rounded-xl p-5 mb-6 space-y-3">
+              <div className="flex items-center gap-3 text-white/60 text-sm">
+                <Mail className="w-4 h-4 text-[#727CFF] flex-shrink-0" />
+                <span>Check your email for confirmation</span>
+              </div>
+              <div className="flex items-center gap-3 text-white/60 text-sm">
+                <MessageSquare className="w-4 h-4 text-[#727CFF] flex-shrink-0" />
+                <span>We'll contact you soon to schedule</span>
+              </div>
+              <div className="flex items-center gap-3 text-white/60 text-sm">
+                <Sparkles className="w-4 h-4 text-[#727CFF] flex-shrink-0" />
+                <span>Your healing journey starts here</span>
+              </div>
             </div>
             <Button
               onClick={onClose}
@@ -163,7 +183,7 @@ export default function Assessment({ isOpen, onClose }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-white text-xl">JourneyŌM Wellness Assessment</DialogTitle>
           <p className="text-[#727CFF] text-sm">Step {currentStep} of {totalSteps}</p>
@@ -190,7 +210,7 @@ export default function Assessment({ isOpen, onClose }) {
                   <Input
                     value={formData.full_name}
                     onChange={(e) => updateFormData('full_name', e.target.value)}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                     placeholder="Your full name"
                   />
                 </div>
@@ -200,7 +220,7 @@ export default function Assessment({ isOpen, onClose }) {
                     type="email"
                     value={formData.email}
                     onChange={(e) => updateFormData('email', e.target.value)}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                     placeholder="your@email.com"
                   />
                 </div>
@@ -210,7 +230,7 @@ export default function Assessment({ isOpen, onClose }) {
                     type="tel"
                     value={formData.phone}
                     onChange={(e) => updateFormData('phone', e.target.value)}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                     placeholder="(555) 123-4567"
                   />
                 </div>
@@ -234,9 +254,9 @@ export default function Assessment({ isOpen, onClose }) {
                         'Enhancing creativity and consciousness',
                         'Other'
                       ].map(option => (
-                        <div key={option} className="flex items-center space-x-3 bg-[#3210FC]/10 p-3 rounded-lg">
+                        <div key={option} className="flex items-center space-x-3 bg-white/[0.04] p-3 rounded-lg">
                           <RadioGroupItem value={option} id={option} />
-                          <Label htmlFor={option} className="text-[#FEFEFE] cursor-pointer flex-1">{option}</Label>
+                          <Label htmlFor={option} className="text-white/80 cursor-pointer flex-1">{option}</Label>
                         </div>
                       ))}
                     </div>
@@ -247,7 +267,7 @@ export default function Assessment({ isOpen, onClose }) {
                   <Textarea
                     value={formData.specific_intentions}
                     onChange={(e) => updateFormData('specific_intentions', e.target.value)}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-24"
+                    className="bg-white/[0.05] border-white/[0.08] text-white h-24"
                     placeholder="What are you hoping to explore or heal through this journey?"
                   />
                 </div>
@@ -269,9 +289,9 @@ export default function Assessment({ isOpen, onClose }) {
                         'Experienced - 10+ experiences',
                         'Regular practitioner'
                       ].map(option => (
-                        <div key={option} className="flex items-center space-x-3 bg-[#3210FC]/10 p-3 rounded-lg">
+                        <div key={option} className="flex items-center space-x-3 bg-white/[0.04] p-3 rounded-lg">
                           <RadioGroupItem value={option} id={option} />
-                          <Label htmlFor={option} className="text-[#FEFEFE] cursor-pointer flex-1">{option}</Label>
+                          <Label htmlFor={option} className="text-white/80 cursor-pointer flex-1">{option}</Label>
                         </div>
                       ))}
                     </div>
@@ -291,13 +311,13 @@ export default function Assessment({ isOpen, onClose }) {
                       'Cannabis',
                       'None yet'
                     ].map(substance => (
-                      <div key={substance} className="flex items-center space-x-3 bg-[#3210FC]/10 p-3 rounded-lg">
+                      <div key={substance} className="flex items-center space-x-3 bg-white/[0.04] p-3 rounded-lg">
                         <Checkbox
                           id={substance}
                           checked={formData.substances_tried.includes(substance)}
                           onCheckedChange={() => toggleArrayValue('substances_tried', substance)}
                         />
-                        <Label htmlFor={substance} className="text-[#FEFEFE] cursor-pointer flex-1">{substance}</Label>
+                        <Label htmlFor={substance} className="text-white/80 cursor-pointer flex-1">{substance}</Label>
                       </div>
                     ))}
                   </div>
@@ -324,13 +344,13 @@ export default function Assessment({ isOpen, onClose }) {
                       'Creative blocks',
                       'None in particular'
                     ].map(challenge => (
-                      <div key={challenge} className="flex items-center space-x-3 bg-[#3210FC]/10 p-3 rounded-lg">
+                      <div key={challenge} className="flex items-center space-x-3 bg-white/[0.04] p-3 rounded-lg">
                         <Checkbox
                           id={challenge}
                           checked={formData.current_challenges.includes(challenge)}
                           onCheckedChange={() => toggleArrayValue('current_challenges', challenge)}
                         />
-                        <Label htmlFor={challenge} className="text-[#FEFEFE] cursor-pointer flex-1">{challenge}</Label>
+                        <Label htmlFor={challenge} className="text-white/80 cursor-pointer flex-1">{challenge}</Label>
                       </div>
                     ))}
                   </div>
@@ -340,7 +360,7 @@ export default function Assessment({ isOpen, onClose }) {
                   <Textarea
                     value={formData.mental_health_considerations}
                     onChange={(e) => updateFormData('mental_health_considerations', e.target.value)}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-20"
+                    className="bg-white/[0.05] border-white/[0.08] text-white h-20"
                     placeholder="Any diagnoses, therapy history, or mental health information relevant to your journey"
                   />
                 </div>
@@ -349,7 +369,7 @@ export default function Assessment({ isOpen, onClose }) {
                   <Input
                     value={formData.medications}
                     onChange={(e) => updateFormData('medications', e.target.value)}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                     placeholder="List any medications you're currently taking"
                   />
                 </div>
@@ -371,9 +391,9 @@ export default function Assessment({ isOpen, onClose }) {
                         'Nature-based outdoor',
                         'Open to recommendations'
                       ].map(option => (
-                        <div key={option} className="flex items-center space-x-3 bg-[#3210FC]/10 p-3 rounded-lg">
+                        <div key={option} className="flex items-center space-x-3 bg-white/[0.04] p-3 rounded-lg">
                           <RadioGroupItem value={option} id={option} />
-                          <Label htmlFor={option} className="text-[#FEFEFE] cursor-pointer flex-1">{option}</Label>
+                          <Label htmlFor={option} className="text-white/80 cursor-pointer flex-1">{option}</Label>
                         </div>
                       ))}
                     </div>
@@ -390,9 +410,9 @@ export default function Assessment({ isOpen, onClose }) {
                         'Open to either',
                         'Not sure yet'
                       ].map(option => (
-                        <div key={option} className="flex items-center space-x-3 bg-[#3210FC]/10 p-3 rounded-lg">
+                        <div key={option} className="flex items-center space-x-3 bg-white/[0.04] p-3 rounded-lg">
                           <RadioGroupItem value={option} id={option} />
-                          <Label htmlFor={option} className="text-[#FEFEFE] cursor-pointer flex-1">{option}</Label>
+                          <Label htmlFor={option} className="text-white/80 cursor-pointer flex-1">{option}</Label>
                         </div>
                       ))}
                     </div>
@@ -408,9 +428,9 @@ export default function Assessment({ isOpen, onClose }) {
                         'National (anywhere in the country)',
                         'International (open to travel abroad)'
                       ].map(option => (
-                        <div key={option} className="flex items-center space-x-3 bg-[#3210FC]/10 p-3 rounded-lg">
+                        <div key={option} className="flex items-center space-x-3 bg-white/[0.04] p-3 rounded-lg">
                           <RadioGroupItem value={option} id={option} />
-                          <Label htmlFor={option} className="text-[#FEFEFE] cursor-pointer flex-1">{option}</Label>
+                          <Label htmlFor={option} className="text-white/80 cursor-pointer flex-1">{option}</Label>
                         </div>
                       ))}
                     </div>
@@ -434,9 +454,9 @@ export default function Assessment({ isOpen, onClose }) {
                         '6+ months',
                         'Just exploring options'
                       ].map(option => (
-                        <div key={option} className="flex items-center space-x-3 bg-[#3210FC]/10 p-3 rounded-lg">
+                        <div key={option} className="flex items-center space-x-3 bg-white/[0.04] p-3 rounded-lg">
                           <RadioGroupItem value={option} id={option} />
-                          <Label htmlFor={option} className="text-[#FEFEFE] cursor-pointer flex-1">{option}</Label>
+                          <Label htmlFor={option} className="text-white/80 cursor-pointer flex-1">{option}</Label>
                         </div>
                       ))}
                     </div>
@@ -454,9 +474,9 @@ export default function Assessment({ isOpen, onClose }) {
                         '$10,000+',
                         'Unsure/Flexible'
                       ].map(option => (
-                        <div key={option} className="flex items-center space-x-3 bg-[#3210FC]/10 p-3 rounded-lg">
+                        <div key={option} className="flex items-center space-x-3 bg-white/[0.04] p-3 rounded-lg">
                           <RadioGroupItem value={option} id={option} />
-                          <Label htmlFor={option} className="text-[#FEFEFE] cursor-pointer flex-1">{option}</Label>
+                          <Label htmlFor={option} className="text-white/80 cursor-pointer flex-1">{option}</Label>
                         </div>
                       ))}
                     </div>
@@ -467,7 +487,7 @@ export default function Assessment({ isOpen, onClose }) {
                   <Textarea
                     value={formData.additional_notes}
                     onChange={(e) => updateFormData('additional_notes', e.target.value)}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-24"
+                    className="bg-white/[0.05] border-white/[0.08] text-white h-24"
                     placeholder="Questions, concerns, or additional context about your journey..."
                   />
                 </div>
@@ -477,12 +497,12 @@ export default function Assessment({ isOpen, onClose }) {
         </AnimatePresence>
 
         {/* Navigation Buttons */}
-        <div className="flex gap-3 mt-8 pt-6 border-t border-[#3210FC]/30">
+        <div className="flex gap-3 mt-8 pt-6 border-t border-white/[0.08]">
           {currentStep > 1 && (
             <Button
               onClick={handleBack}
               variant="outline"
-              className="border-[#3210FC]/50 text-[#727CFF]"
+              className="border-white/[0.08] text-[#727CFF]"
               disabled={submitting}
             >
               <ChevronLeft className="w-4 h-4 mr-2" />

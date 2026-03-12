@@ -52,7 +52,7 @@ export default function SearchFilterBar({ onSearch, onFilterChange, activeFilter
   return (
     <div className="space-y-3">
       {/* Search Bar */}
-      <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+      <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4">
         <div className="flex gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#727CFF]" />
@@ -60,15 +60,15 @@ export default function SearchFilterBar({ onSearch, onFilterChange, activeFilter
               value={searchTerm}
               onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search events by name, description, speaker..."
-              className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]/50"
+              className="pl-10 bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25/50"
             />
           </div>
           <Button
             onClick={() => setShowFilters(!showFilters)}
             variant="outline"
             className={`
-              border-[#3210FC]/50 text-[#727CFF] hover:bg-[#3210FC]/10
-              ${showFilters ? 'bg-[#3210FC]/20' : ''}
+              border-white/[0.08] text-[#727CFF] hover:bg-white/[0.04]
+              ${showFilters ? 'bg-white/[0.05]' : ''}
             `}
           >
             <Filter className="w-4 h-4 mr-2" />
@@ -83,7 +83,7 @@ export default function SearchFilterBar({ onSearch, onFilterChange, activeFilter
 
         {/* Active Filters Display */}
         {activeFilterCount > 0 && (
-          <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-[#3210FC]/30">
+          <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-white/[0.08]">
             {searchTerm && (
               <Badge variant="outline" className="border-[#3210FC] text-[#727CFF]">
                 Search: "{searchTerm}"
@@ -140,7 +140,7 @@ export default function SearchFilterBar({ onSearch, onFilterChange, activeFilter
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
           >
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-sm text-[#727CFF] mb-2 flex items-center gap-2">
@@ -148,7 +148,7 @@ export default function SearchFilterBar({ onSearch, onFilterChange, activeFilter
                     Event Type
                   </label>
                   <Select value={filters.eventType} onValueChange={(val) => handleFilterChange("eventType", val)}>
-                    <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                    <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -166,7 +166,7 @@ export default function SearchFilterBar({ onSearch, onFilterChange, activeFilter
                     Category
                   </label>
                   <Select value={filters.category} onValueChange={(val) => handleFilterChange("category", val)}>
-                    <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                    <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -187,7 +187,7 @@ export default function SearchFilterBar({ onSearch, onFilterChange, activeFilter
                     Date Range
                   </label>
                   <Select value={filters.dateRange} onValueChange={(val) => handleFilterChange("dateRange", val)}>
-                    <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                    <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -208,7 +208,7 @@ export default function SearchFilterBar({ onSearch, onFilterChange, activeFilter
                     Location
                   </label>
                   <Select value={filters.location} onValueChange={(val) => handleFilterChange("location", val)}>
-                    <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                    <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

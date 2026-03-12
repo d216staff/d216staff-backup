@@ -214,28 +214,31 @@ export default function Shop() {
   return (
     <div className="pb-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#3210FC] to-[#727CFF] px-4 py-8">
+      <div className="px-4 pt-8 pb-6">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-bold text-white mb-2 flex items-center gap-3">
-                <ShoppingBag className="w-8 h-8" />
-                Shop
+              <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center mb-4">
+                <ShoppingBag className="w-7 h-7 text-[#3210FC]" />
+              </div>
+              <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Shop</p>
+              <h1 className="d216-heading text-3xl font-bold text-white mb-2">
+                Official Merch
               </h1>
-              <p className="text-white/90">District 216 Official Merchandise</p>
+              <p className="text-white/40 text-[15px]">District 216 Official Merchandise</p>
             </div>
             {isAdmin && (
-              <Button
+              <button
                 onClick={() => {
                   resetForm();
                   setEditingProduct(null);
                   setShowProductForm(true);
                 }}
-                className="bg-white text-[#3210FC] hover:bg-white/90 font-semibold"
+                className="d216-btn-primary rounded-xl px-5 py-3 text-sm font-semibold flex items-center gap-2"
               >
-                <Plus className="w-4 h-4 mr-2" />
+                <Plus className="w-4 h-4" />
                 Add Product
-              </Button>
+              </button>
             )}
           </div>
         </div>
@@ -245,26 +248,26 @@ export default function Shop() {
         {/* Search */}
         <div className="mb-6">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#727CFF]" />
+            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-4 h-4 text-white/25" />
             <Input
               placeholder="Search products..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+              className="pl-11 h-12 bg-white/[0.04] border-white/[0.06] text-white placeholder:text-white/25 rounded-xl"
             />
           </div>
         </div>
 
         {/* Category Tabs */}
         <Tabs value={activeCategory} onValueChange={setActiveCategory} className="mb-8">
-          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 w-full flex-wrap h-auto p-1">
+          <TabsList className="bg-white/[0.04] border border-white/[0.06] w-full flex-wrap h-auto p-1 rounded-xl">
             {categories.map((cat) => {
               const Icon = cat.icon;
               return (
                 <TabsTrigger 
                   key={cat.value}
                   value={cat.value} 
-                  className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF] flex-1 min-w-[80px]"
+                  className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 flex-1 min-w-[80px] rounded-lg"
                 >
                   <Icon className="w-4 h-4 mr-1" />
                   {cat.label}
@@ -277,8 +280,8 @@ export default function Shop() {
         {/* Featured Products */}
         {featuredProducts.length > 0 && (
           <div className="mb-8">
-            <h2 className="text-2xl font-bold text-white mb-4 flex items-center gap-2">
-              <Sparkles className="w-6 h-6 text-[#3210FC]" />
+            <h2 className="d216-heading text-2xl font-bold text-white mb-4 flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-[#3210FC]" />
               Featured
             </h2>
             <div className="grid md:grid-cols-2 gap-6">
@@ -302,7 +305,7 @@ export default function Shop() {
         {regularProducts.length > 0 && (
           <div>
             {featuredProducts.length > 0 && (
-              <h2 className="text-2xl font-bold text-white mb-4">All Products</h2>
+              <h2 className="d216-heading text-2xl font-bold text-white mb-4">All Products</h2>
             )}
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {regularProducts.map((product, index) => (
@@ -321,10 +324,12 @@ export default function Shop() {
         )}
 
         {filteredProducts.length === 0 && !isLoading && (
-          <div className="text-center py-20">
-            <Package className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-            <p className="text-[#FEFEFE] text-lg mb-2">No products found</p>
-            <p className="text-[#727CFF] text-sm">
+          <div className="text-center py-24">
+            <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+              <Package className="w-8 h-8 text-[#727CFF]" />
+            </div>
+            <p className="text-white/60 text-lg font-medium mb-1">No products found</p>
+            <p className="text-white/30 text-sm">
               {searchQuery ? 'Try adjusting your search' : 'Check back soon for new items'}
             </p>
           </div>
@@ -334,7 +339,7 @@ export default function Shop() {
       {/* Product Form Dialog */}
       {showProductForm && (
         <Dialog open={showProductForm} onOpenChange={setShowProductForm}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-white text-2xl">
                 {editingProduct ? 'Edit Product' : 'Add New Product'}
@@ -346,7 +351,7 @@ export default function Shop() {
                 <Input
                   value={formData.name}
                   onChange={(e) => setFormData({...formData, name: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="Enter product name"
                 />
               </div>
@@ -356,7 +361,7 @@ export default function Shop() {
                 <Textarea
                   value={formData.description}
                   onChange={(e) => setFormData({...formData, description: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-24"
+                  className="bg-white/[0.05] border-white/[0.08] text-white h-24"
                   placeholder="Describe the product..."
                 />
               </div>
@@ -369,7 +374,7 @@ export default function Shop() {
                     step="0.01"
                     value={formData.price}
                     onChange={(e) => setFormData({...formData, price: e.target.value})}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                     placeholder="29.99"
                   />
                 </div>
@@ -379,7 +384,7 @@ export default function Shop() {
                     type="number"
                     value={formData.stock}
                     onChange={(e) => setFormData({...formData, stock: e.target.value})}
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                     placeholder="10"
                   />
                 </div>
@@ -391,7 +396,7 @@ export default function Shop() {
                   value={formData.category} 
                   onValueChange={(value) => setFormData({...formData, category: value})}
                 >
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -415,7 +420,7 @@ export default function Shop() {
                 <Input
                   value={formData.sizes?.join(', ') || ''}
                   onChange={(e) => setFormData({...formData, sizes: e.target.value.split(',').map(s => s.trim()).filter(Boolean)})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="S, M, L, XL"
                 />
               </div>
@@ -425,7 +430,7 @@ export default function Shop() {
                 <Input
                   value={formData.colors?.join(', ') || ''}
                   onChange={(e) => setFormData({...formData, colors: e.target.value.split(',').map(c => c.trim()).filter(Boolean)})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   placeholder="Black, White, Blue"
                 />
               </div>
@@ -451,7 +456,7 @@ export default function Shop() {
                     setEditingProduct(null);
                     resetForm();
                   }}
-                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                  className="flex-1 border-white/[0.08] text-[#727CFF]"
                 >
                   Cancel
                 </Button>
@@ -471,10 +476,10 @@ export default function Shop() {
       {/* Product Details Dialog */}
       {selectedProduct && (
         <Dialog open={!!selectedProduct} onOpenChange={() => setSelectedProduct(null)}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-3xl">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-3xl">
             <div className="grid md:grid-cols-2 gap-6">
               {/* Product Image */}
-              <div className="relative aspect-square rounded-lg overflow-hidden bg-[#3210FC]/10">
+              <div className="relative aspect-square rounded-lg overflow-hidden bg-white/[0.04]">
                 {selectedProduct.image_url ? (
                   <img 
                     src={selectedProduct.image_url} 
@@ -502,7 +507,7 @@ export default function Shop() {
                 </div>
 
                 {selectedProduct.description && (
-                  <p className="text-[#FEFEFE]">{selectedProduct.description}</p>
+                  <p className="text-white/80">{selectedProduct.description}</p>
                 )}
 
                 <div className="flex items-center gap-2">
@@ -531,7 +536,7 @@ export default function Shop() {
                           variant={selectedSize === size ? "default" : "outline"}
                           size="sm"
                           onClick={() => setSelectedSize(size)}
-                          className={selectedSize === size ? "bg-[#3210FC]" : "border-[#3210FC]/50 text-[#727CFF]"}
+                          className={selectedSize === size ? "bg-[#3210FC]" : "border-white/[0.08] text-[#727CFF]"}
                         >
                           {size}
                         </Button>
@@ -551,7 +556,7 @@ export default function Shop() {
                           variant={selectedColor === color ? "default" : "outline"}
                           size="sm"
                           onClick={() => setSelectedColor(color)}
-                          className={selectedColor === color ? "bg-[#3210FC]" : "border-[#3210FC]/50 text-[#727CFF]"}
+                          className={selectedColor === color ? "bg-[#3210FC]" : "border-white/[0.08] text-[#727CFF]"}
                         >
                           {color}
                         </Button>
@@ -568,7 +573,7 @@ export default function Shop() {
                       size="sm"
                       variant="outline"
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                      className="border-[#3210FC]/50 text-[#727CFF]"
+                      className="border-white/[0.08] text-[#727CFF]"
                     >
                       -
                     </Button>
@@ -577,7 +582,7 @@ export default function Shop() {
                       size="sm"
                       variant="outline"
                       onClick={() => setQuantity(Math.min(selectedProduct.stock, quantity + 1))}
-                      className="border-[#3210FC]/50 text-[#727CFF]"
+                      className="border-white/[0.08] text-[#727CFF]"
                     >
                       +
                     </Button>
@@ -609,9 +614,9 @@ function ProductCard({ product, isAdmin, onEdit, onDelete, onClick, index, featu
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.05 }}
     >
-      <Card className={`overflow-hidden border-[#3210FC]/50 bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm hover:border-[#3210FC] transition-all group ${featured ? 'ring-2 ring-[#3210FC]' : ''}`}>
+      <Card className={`overflow-hidden border-white/[0.08] d216-glass hover:border-[#3210FC] transition-all group ${featured ? 'ring-2 ring-[#3210FC]' : ''}`}>
         {/* Product Image */}
-        <div className="relative aspect-square overflow-hidden bg-[#3210FC]/10 cursor-pointer" onClick={onClick}>
+        <div className="relative aspect-square overflow-hidden bg-white/[0.04] cursor-pointer" onClick={onClick}>
           {product.image_url ? (
             <img src={product.image_url} alt={product.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300" />
           ) : (
@@ -648,14 +653,14 @@ function ProductCard({ product, isAdmin, onEdit, onDelete, onClick, index, featu
 
           {/* Description */}
           {product.description && (
-            <p className="text-[#FEFEFE] text-sm mb-3 line-clamp-2">
+            <p className="text-white/80 text-sm mb-3 line-clamp-2">
               {product.description}
             </p>
           )}
 
           {/* Stock */}
           <div className="mb-3">
-            <Badge variant="outline" className={`border-[#3210FC]/50 text-xs ${product.stock > 0 ? 'text-green-400' : 'text-red-400'}`}>
+            <Badge variant="outline" className={`border-white/[0.08] text-xs ${product.stock > 0 ? 'text-green-400' : 'text-red-400'}`}>
               {product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}
             </Badge>
           </div>
@@ -676,7 +681,7 @@ function ProductCard({ product, isAdmin, onEdit, onDelete, onClick, index, featu
                   size="icon"
                   variant="outline"
                   onClick={() => onEdit(product)}
-                  className="border-[#3210FC]/50 text-[#727CFF]"
+                  className="border-white/[0.08] text-[#727CFF]"
                 >
                   <Edit className="w-4 h-4" />
                 </Button>

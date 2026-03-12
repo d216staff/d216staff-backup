@@ -14,6 +14,7 @@ import {
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { startOfDay, endOfDay, addDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
+import { hasRole } from "@/lib/roles";
 import InteractiveCalendar from "../components/staff/InteractiveCalendar";
 import QuickCreateMenu from "../components/staff/QuickCreateMenu";
 import EventFormModal from "../components/events/EventFormModal";
@@ -46,7 +47,7 @@ export default function StaffDashboard() {
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'manager')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -386,8 +387,9 @@ export default function StaffDashboard() {
             className="flex flex-col sm:flex-row items-start justify-between gap-4"
           >
             <div>
-              <h1 className="text-3xl font-bold text-white mb-2">D216 Staff Dashboard</h1>
-              <p className="text-[#727CFF]">Event management and operations control center</p>
+              <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Staff</p>
+              <h1 className="d216-heading text-3xl font-bold text-white mb-2">D216 Dashboard</h1>
+              <p className="text-white/40 text-[15px]">Event management and operations control center</p>
             </div>
             <QuickCreateMenu
               onCreateEvent={handleCreateEvent}
@@ -399,7 +401,7 @@ export default function StaffDashboard() {
           </motion.div>
         </div>
 
-        <div className="sticky top-16 z-40 bg-[#20124D]/95 backdrop-blur-sm py-4 -mx-4 md:-mx-6 px-4 md:px-6 mb-4">
+        <div className="sticky top-16 z-40 bg-[#0f0a2e]/95 backdrop-blur-md py-4 -mx-4 md:-mx-6 px-4 md:px-6 mb-4">
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 md:gap-4">
             <StatsWidget
               icon={CalendarCheck}
@@ -468,24 +470,24 @@ export default function StaffDashboard() {
 
         <div className="mb-8">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 p-1 w-full grid grid-cols-3">
+            <TabsList className="bg-white/[0.04] border border-white/[0.06] p-1 w-full grid grid-cols-3 rounded-xl">
               <TabsTrigger 
                 value="tonight" 
-                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 rounded-lg"
               >
                 <Star className="w-4 h-4 mr-2" />
                 Today
               </TabsTrigger>
               <TabsTrigger 
                 value="upcoming" 
-                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 rounded-lg"
               >
                 <CalendarDays className="w-4 h-4 mr-2" />
                 Upcoming ({upcomingEvents.length})
               </TabsTrigger>
               <TabsTrigger 
                 value="past" 
-                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]"
+                className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 rounded-lg"
               >
                 <Calendar className="w-4 h-4 mr-2" />
                 Past
@@ -543,14 +545,14 @@ export default function StaffDashboard() {
                   </div>
                 </Card>
               ) : (
-                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
                   <Star className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
                   <h3 className="text-xl font-semibold text-white mb-2">No Event Selected</h3>
                   <p className="text-[#727CFF] mb-6">Select an upcoming event to set as tonight's event</p>
                   <Button
                     onClick={() => setActiveTab("upcoming")}
                     variant="outline"
-                    className="border-[#3210FC]/50 text-[#727CFF]"
+                    className="border-white/[0.08] text-[#727CFF]"
                   >
                     View Upcoming Events
                   </Button>
@@ -564,7 +566,7 @@ export default function StaffDashboard() {
                   upcomingEvents.map((event) => (
                     <Card
                       key={event.id}
-                      className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4 hover:border-[#3210FC] transition-all cursor-pointer"
+                      className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4 hover:border-[#3210FC] transition-all cursor-pointer"
                       onClick={() => handleEventClick(event)}
                     >
                       <div className="flex items-start justify-between gap-4">
@@ -597,7 +599,7 @@ export default function StaffDashboard() {
                               {event.event_type?.replace('_', ' ')}
                             </Badge>
                             {event.category && (
-                              <Badge variant="outline" className="border-[#3210FC]/50 text-[#727CFF] capitalize">
+                              <Badge variant="outline" className="border-white/[0.08] text-[#727CFF] capitalize">
                                 {event.category}
                               </Badge>
                             )}
@@ -611,7 +613,7 @@ export default function StaffDashboard() {
                           }}
                           size="sm"
                           variant="outline"
-                          className="border-[#3210FC]/50 text-[#727CFF]"
+                          className="border-white/[0.08] text-[#727CFF]"
                         >
                           Edit
                         </Button>
@@ -619,7 +621,7 @@ export default function StaffDashboard() {
                     </Card>
                   ))
                 ) : (
-                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
                     <CalendarDays className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
                     <h3 className="text-xl font-semibold text-white mb-2">No Upcoming Events</h3>
                     <p className="text-[#727CFF]">Create a new event to get started</p>
@@ -681,7 +683,7 @@ export default function StaffDashboard() {
                     </Card>
                   ))
                 ) : (
-                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
                     <Calendar className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
                     <h3 className="text-xl font-semibold text-white mb-2">No Past Events</h3>
                     <p className="text-[#727CFF]">Past events will appear here</p>
@@ -707,7 +709,7 @@ export default function StaffDashboard() {
                 transition={{ delay: index * 0.03 }}
               >
                 <Card 
-                  className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-3 md:p-4 hover:border-[#3210FC] transition-all cursor-pointer group h-full"
+                  className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-3 md:p-4 hover:border-[#3210FC] transition-all cursor-pointer group h-full"
                   onClick={() => navigate(section.url)}
                 >
                   <div className="flex flex-col items-center text-center gap-2">

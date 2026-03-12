@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 import {
   ArrowLeft, Plus, UserCheck, Gift, Trash2,
   Search, AlertCircle, Mail, Phone, Edit
@@ -41,7 +42,7 @@ export default function StaffVolunteers() {
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'volunteer')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -214,8 +215,10 @@ export default function StaffVolunteers() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
-            <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+              <AlertCircle className="w-8 h-8 text-[#727CFF]" />
+            </div>
             <h2 className="text-2xl font-bold text-white mb-3">No Event Selected</h2>
             <p className="text-[#727CFF] mb-6">
               Please select an event as "Tonight's List" from Event Management
@@ -258,13 +261,21 @@ export default function StaffVolunteers() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <h1 className="text-3xl font-bold text-white mb-2">Volunteers & Comps</h1>
-          <p className="text-[#727CFF]">{tonightEvent.title}</p>
+          <div className="flex items-center gap-4 mb-2">
+            <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+              <UserCheck className="w-7 h-7 text-[#727CFF]" />
+            </div>
+            <div>
+              <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">STAFF PORTAL</p>
+              <h1 className="d216-heading text-3xl font-bold text-white mb-2">Volunteers & Comps</h1>
+              <p className="text-white/40 text-[15px]">{tonightEvent.title}</p>
+            </div>
+          </div>
         </div>
 
         {/* Stats */}
         <div className="grid grid-cols-2 gap-4 mb-6">
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6 text-center">
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-6 text-center">
             <UserCheck className="w-8 h-8 text-[#3210FC] mx-auto mb-2" />
             <div className="text-3xl font-bold text-white">{volunteers.length}</div>
             <div className="text-sm text-[#727CFF]">Volunteers</div>
@@ -283,15 +294,15 @@ export default function StaffVolunteers() {
             placeholder="Search by name or email..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+            className="pl-10 bg-white/[0.05] border-white/[0.08] text-white"
           />
         </div>
 
         {/* Tabs */}
         <Tabs defaultValue="volunteers" className="space-y-6">
-          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 grid grid-cols-2 w-full">
-            <TabsTrigger value="volunteers">Volunteers ({volunteers.length})</TabsTrigger>
-            <TabsTrigger value="comps">Comps ({comps.length})</TabsTrigger>
+          <TabsList className="bg-white/[0.04] border border-white/[0.06] rounded-xl p-1 grid grid-cols-2 w-full">
+            <TabsTrigger value="volunteers" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40">Volunteers ({volunteers.length})</TabsTrigger>
+            <TabsTrigger value="comps" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40">Comps ({comps.length})</TabsTrigger>
           </TabsList>
 
           {/* Volunteers Tab */}
@@ -309,9 +320,11 @@ export default function StaffVolunteers() {
             </Button>
 
             {filteredVolunteers.length === 0 ? (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
-                <UserCheck className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
-                <p className="text-[#FEFEFE]">No volunteers yet</p>
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+                  <UserCheck className="w-8 h-8 text-[#727CFF] opacity-50" />
+                </div>
+                <p className="text-white/40 text-[15px]">No volunteers yet</p>
               </Card>
             ) : (
               <div className="space-y-3">
@@ -322,7 +335,7 @@ export default function StaffVolunteers() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.02 }}
                   >
-                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4">
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
                           <h3 className="text-white font-semibold text-lg mb-1">{v.name}</h3>
@@ -357,7 +370,7 @@ export default function StaffVolunteers() {
                             size="sm"
                             variant="outline"
                             onClick={() => handleEditVolunteer(v)}
-                            className="border-[#3210FC]/50 text-[#727CFF]"
+                            className="border-white/[0.08] text-[#727CFF]"
                           >
                             <Edit className="w-4 h-4" />
                           </Button>
@@ -396,9 +409,9 @@ export default function StaffVolunteers() {
             </Button>
 
             {filteredComps.length === 0 ? (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
                 <Gift className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
-                <p className="text-[#FEFEFE]">No comps yet</p>
+                <p className="text-white/80">No comps yet</p>
               </Card>
             ) : (
               <div className="space-y-3">
@@ -409,7 +422,7 @@ export default function StaffVolunteers() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.02 }}
                   >
-                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4">
                       <div className="flex items-start justify-between">
                         <div className="flex-1">
                           <h3 className="text-white font-semibold text-lg mb-1">{c.name}</h3>
@@ -455,7 +468,7 @@ export default function StaffVolunteers() {
                               setEditingComp(c);
                               setShowAddComp(true);
                             }}
-                            className="border-[#3210FC]/50 text-[#727CFF]"
+                            className="border-white/[0.08] text-[#727CFF]"
                           >
                             <Edit className="w-4 h-4" />
                           </Button>
@@ -489,7 +502,7 @@ export default function StaffVolunteers() {
             setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" }); // Reset form
           }
         }}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl">
             <DialogHeader>
               <DialogTitle className="text-white text-xl">
                 {editingVolunteer ? 'Edit Volunteer' : 'Add New Volunteer'}
@@ -512,7 +525,7 @@ export default function StaffVolunteers() {
                   value={volunteerForm.name}
                   onChange={(e) => setVolunteerForm({...volunteerForm, name: e.target.value})}
                   placeholder="Full name"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -525,7 +538,7 @@ export default function StaffVolunteers() {
                     value={volunteerForm.email}
                     onChange={(e) => setVolunteerForm({...volunteerForm, email: e.target.value})}
                     placeholder="volunteer@example.com"
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                     required
                   />
                 </div>
@@ -537,7 +550,7 @@ export default function StaffVolunteers() {
                     value={volunteerForm.phone}
                     onChange={(e) => setVolunteerForm({...volunteerForm, phone: e.target.value})}
                     placeholder="(555) 123-4567"
-                    className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                    className="bg-white/[0.05] border-white/[0.08] text-white"
                   />
                 </div>
               </div>
@@ -548,7 +561,7 @@ export default function StaffVolunteers() {
                   value={volunteerForm.role}
                   onChange={(e) => setVolunteerForm({...volunteerForm, role: e.target.value})}
                   placeholder="Door Greeter, Setup Crew, etc."
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
 
@@ -558,7 +571,7 @@ export default function StaffVolunteers() {
                   value={volunteerForm.notes}
                   onChange={(e) => setVolunteerForm({...volunteerForm, notes: e.target.value})}
                   placeholder="Additional notes..."
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   rows={3}
                 />
               </div>
@@ -572,7 +585,7 @@ export default function StaffVolunteers() {
                     setEditingVolunteer(null);
                     setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "", profile_photo_url: "" });
                   }}
-                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                  className="flex-1 border-white/[0.08] text-[#727CFF]"
                 >
                   Cancel
                 </Button>
@@ -592,7 +605,7 @@ export default function StaffVolunteers() {
           setShowAddComp(open);
           if (!open) setEditingComp(null); // Clear editing state when dialog closes
         }}>
-          <DialogContent className="bg-[#20124D] border-[#3210FC]/50">
+          <DialogContent className="bg-[#0f0a2e] border-white/[0.08]">
             <DialogHeader>
               <DialogTitle className="text-white">
                 {editingComp ? 'Edit Comp' : 'Add Comp'}
@@ -605,7 +618,7 @@ export default function StaffVolunteers() {
                   name="name"
                   defaultValue={editingComp?.name}
                   placeholder="Full name"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -617,7 +630,7 @@ export default function StaffVolunteers() {
                   type="email"
                   defaultValue={editingComp?.email}
                   placeholder="guest@example.com"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
 
@@ -628,7 +641,7 @@ export default function StaffVolunteers() {
                   type="tel"
                   defaultValue={editingComp?.phone}
                   placeholder="(555) 123-4567"
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
 
@@ -639,7 +652,7 @@ export default function StaffVolunteers() {
                   type="number"
                   min="1"
                   defaultValue={editingComp?.num_tickets || "1"}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   required
                 />
               </div>
@@ -647,7 +660,7 @@ export default function StaffVolunteers() {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Reason *</label>
                 <Select name="reason" defaultValue={editingComp?.reason} required>
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue placeholder="Select reason..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -668,7 +681,7 @@ export default function StaffVolunteers() {
                   name="notes"
                   defaultValue={editingComp?.notes}
                   placeholder="Additional notes..."
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                   rows={3}
                 />
               </div>

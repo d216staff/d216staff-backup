@@ -12,7 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { ArrowLeft, Plus, Edit, Trash2, Users, Clock, Calendar, CheckCircle2, XCircle, Send, AlertCircle } from "lucide-react";
+import { hasRole } from "@/lib/roles";
+import { ArrowLeft, Plus, Edit, Trash2, Users, Clock, Calendar, CheckCircle2, XCircle, Send, AlertCircle, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -50,7 +51,7 @@ export default function StaffVolunteerManagement() {
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'manager')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -364,9 +365,15 @@ export default function StaffVolunteerManagement() {
           </Button>
           
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold text-white mb-2">Volunteer Management</h1>
-              <p className="text-[#727CFF]">Manage volunteer roles, shifts, and assignments</p>
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+                <Users className="w-7 h-7 text-[#727CFF]" />
+              </div>
+              <div>
+                <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">STAFF PORTAL</p>
+                <h1 className="d216-heading text-3xl font-bold text-white mb-2">Volunteer Management</h1>
+                <p className="text-white/40 text-[15px]">Manage volunteer roles, shifts, and assignments</p>
+              </div>
             </div>
             
             <div className="flex gap-2">
@@ -393,10 +400,10 @@ export default function StaffVolunteerManagement() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50">
-            <TabsTrigger value="roles">Roles ({roles.length})</TabsTrigger>
-            <TabsTrigger value="shifts">Shifts ({shifts.length})</TabsTrigger>
-            <TabsTrigger value="assignments">Assignments ({assignments.length})</TabsTrigger>
+          <TabsList className="bg-white/[0.04] border border-white/[0.06] rounded-xl p-1">
+            <TabsTrigger value="roles" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40">Roles ({roles.length})</TabsTrigger>
+            <TabsTrigger value="shifts" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40">Shifts ({shifts.length})</TabsTrigger>
+            <TabsTrigger value="assignments" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40">Assignments ({assignments.length})</TabsTrigger>
           </TabsList>
 
           {/* ROLES TAB */}
@@ -411,7 +418,7 @@ export default function StaffVolunteerManagement() {
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {roles.map((role, idx) => (
                 <motion.div key={role.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }}>
-                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-5 h-full flex flex-col">
+                  <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-5 h-full flex flex-col">
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex-1">
                         <h3 className="text-lg font-bold text-white mb-1">{role.name}</h3>
@@ -426,7 +433,7 @@ export default function StaffVolunteerManagement() {
                       )}
                     </div>
 
-                    <p className="text-sm text-[#FEFEFE] mb-3 flex-1">{role.description || "No description"}</p>
+                    <p className="text-sm text-white/80 mb-3 flex-1">{role.description || "No description"}</p>
 
                     {role.required_skills?.length > 0 && (
                       <div className="mb-3 text-xs text-[#727CFF]">
@@ -434,13 +441,13 @@ export default function StaffVolunteerManagement() {
                       </div>
                     )}
 
-                    <div className="text-sm text-[#FEFEFE] mb-3">
+                    <div className="text-sm text-white/80 mb-3">
                       <Users className="w-4 h-4 inline mr-1 text-[#727CFF]" />
                       {role.positions_needed} position(s) needed
                     </div>
 
                     <div className="flex gap-2">
-                      <Button onClick={() => handleEditRole(role)} variant="outline" size="sm" className="flex-1 border-[#3210FC]/50 text-[#727CFF]">
+                      <Button onClick={() => handleEditRole(role)} variant="outline" size="sm" className="flex-1 border-white/[0.08] text-[#727CFF]">
                         <Edit className="w-3 h-3 mr-1" />
                         Edit
                       </Button>
@@ -471,7 +478,7 @@ export default function StaffVolunteerManagement() {
 
                 return (
                   <motion.div key={shift.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }}>
-                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-5">
+                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-5">
                       <div className="flex flex-col md:flex-row gap-4">
                         <div className="flex-1">
                           <div className="flex items-start justify-between mb-2">
@@ -481,7 +488,7 @@ export default function StaffVolunteerManagement() {
                             </Badge>
                           </div>
 
-                          <div className="space-y-2 text-sm text-[#FEFEFE]">
+                          <div className="space-y-2 text-sm text-white/80">
                             <div className="flex items-center gap-2">
                               <Calendar className="w-4 h-4 text-[#727CFF]" />
                               <span>{event?.title || "Unknown Event"}</span>
@@ -499,7 +506,7 @@ export default function StaffVolunteerManagement() {
                         </div>
 
                         <div className="flex gap-2 items-start">
-                          <Button onClick={() => handleEditShift(shift)} variant="outline" size="sm" className="border-[#3210FC]/50 text-[#727CFF]">
+                          <Button onClick={() => handleEditShift(shift)} variant="outline" size="sm" className="border-white/[0.08] text-[#727CFF]">
                             <Edit className="w-3 h-3 mr-1" />
                             Edit
                           </Button>
@@ -531,7 +538,7 @@ export default function StaffVolunteerManagement() {
 
                 return (
                   <motion.div key={assignment.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }}>
-                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-5">
+                    <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-5">
                       <div className="flex flex-col md:flex-row gap-4">
                         <div className="flex-1">
                           <div className="flex items-start justify-between mb-2">
@@ -544,15 +551,16 @@ export default function StaffVolunteerManagement() {
                             </Badge>
                           </div>
 
-                          <div className="space-y-2 text-sm text-[#FEFEFE]">
+                          <div className="space-y-2 text-sm text-white/80">
                             <div><strong>Event:</strong> {event?.title}</div>
                             <div><strong>Role:</strong> {assignment.role_name}</div>
                             {shift && (
                               <div><strong>Time:</strong> {format(new Date(shift.start_time), "MMM d, h:mm a")} - {format(new Date(shift.end_time), "h:mm a")}</div>
                             )}
                             {assignment.reminder_sent && (
-                              <div className="text-xs text-green-400">
-                                ✓ Reminder sent {assignment.reminder_sent_date && format(new Date(assignment.reminder_sent_date), "MMM d, h:mm a")}
+                              <div className="flex items-center gap-1.5 text-xs text-green-400">
+                                <Check className="w-3 h-3 shrink-0" />
+                                <span>Reminder sent {assignment.reminder_sent_date && format(new Date(assignment.reminder_sent_date), "MMM d, h:mm a")}</span>
                               </div>
                             )}
                           </div>
@@ -563,7 +571,7 @@ export default function StaffVolunteerManagement() {
                             value={assignment.status}
                             onValueChange={(value) => updateAssignmentMutation.mutate({ id: assignment.id, data: { status: value, confirmed_date: value === 'confirmed' ? new Date().toISOString() : assignment.confirmed_date } })}
                           >
-                            <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white text-xs">
+                            <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white text-xs">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -611,7 +619,7 @@ export default function StaffVolunteerManagement() {
 
       {/* Role Dialog */}
       <Dialog open={showRoleDialog} onOpenChange={setShowRoleDialog}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-white text-xl">{editingRole ? 'Edit Role' : 'Add New Role'}</DialogTitle>
           </DialogHeader>
@@ -626,19 +634,19 @@ export default function StaffVolunteerManagement() {
           }} className="space-y-4">
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Role Name *</label>
-              <Input value={roleForm.name} onChange={(e) => setRoleForm({...roleForm, name: e.target.value})} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+              <Input value={roleForm.name} onChange={(e) => setRoleForm({...roleForm, name: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" required />
             </div>
 
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Description</label>
-              <Textarea value={roleForm.description} onChange={(e) => setRoleForm({...roleForm, description: e.target.value})} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" rows={3} />
+              <Textarea value={roleForm.description} onChange={(e) => setRoleForm({...roleForm, description: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" rows={3} />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Category *</label>
                 <Select value={roleForm.category} onValueChange={(value) => setRoleForm({...roleForm, category: value})}>
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -653,22 +661,22 @@ export default function StaffVolunteerManagement() {
 
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Positions Needed</label>
-                <Input type="number" value={roleForm.positions_needed} onChange={(e) => setRoleForm({...roleForm, positions_needed: e.target.value})} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
+                <Input type="number" value={roleForm.positions_needed} onChange={(e) => setRoleForm({...roleForm, positions_needed: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" />
               </div>
             </div>
 
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Required Skills (comma separated)</label>
-              <Input value={roleForm.required_skills} onChange={(e) => setRoleForm({...roleForm, required_skills: e.target.value})} placeholder="Customer service, Event experience" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
+              <Input value={roleForm.required_skills} onChange={(e) => setRoleForm({...roleForm, required_skills: e.target.value})} placeholder="Customer service, Event experience" className="bg-white/[0.05] border-white/[0.08] text-white" />
             </div>
 
             <div className="flex items-center gap-2">
               <input type="checkbox" checked={roleForm.is_active} onChange={(e) => setRoleForm({...roleForm, is_active: e.target.checked})} className="w-4 h-4" />
-              <label className="text-sm text-[#FEFEFE]">Role is active</label>
+              <label className="text-sm text-white/80">Role is active</label>
             </div>
 
             <div className="flex gap-3 pt-4">
-              <Button type="button" variant="outline" onClick={() => setShowRoleDialog(false)} className="flex-1 border-[#3210FC]/50 text-[#727CFF]">
+              <Button type="button" variant="outline" onClick={() => setShowRoleDialog(false)} className="flex-1 border-white/[0.08] text-[#727CFF]">
                 Cancel
               </Button>
               <Button type="submit" className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
@@ -681,7 +689,7 @@ export default function StaffVolunteerManagement() {
 
       {/* Shift Dialog */}
       <Dialog open={showShiftDialog} onOpenChange={setShowShiftDialog}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-white text-xl">{editingShift ? 'Edit Shift' : 'Add New Shift'}</DialogTitle>
           </DialogHeader>
@@ -697,7 +705,7 @@ export default function StaffVolunteerManagement() {
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Event *</label>
               <Select value={shiftForm.event_id} onValueChange={(value) => setShiftForm({...shiftForm, event_id: value})}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue placeholder="Select event..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -713,7 +721,7 @@ export default function StaffVolunteerManagement() {
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Role *</label>
               <Select value={shiftForm.role_id} onValueChange={(value) => setShiftForm({...shiftForm, role_id: value})}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue placeholder="Select role..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -726,38 +734,38 @@ export default function StaffVolunteerManagement() {
 
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Shift Name</label>
-              <Input value={shiftForm.shift_name} onChange={(e) => setShiftForm({...shiftForm, shift_name: e.target.value})} placeholder="Morning Setup" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
+              <Input value={shiftForm.shift_name} onChange={(e) => setShiftForm({...shiftForm, shift_name: e.target.value})} placeholder="Morning Setup" className="bg-white/[0.05] border-white/[0.08] text-white" />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Start Time *</label>
-                <Input type="datetime-local" value={shiftForm.start_time} onChange={(e) => setShiftForm({...shiftForm, start_time: e.target.value})} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+                <Input type="datetime-local" value={shiftForm.start_time} onChange={(e) => setShiftForm({...shiftForm, start_time: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" required />
               </div>
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">End Time *</label>
-                <Input type="datetime-local" value={shiftForm.end_time} onChange={(e) => setShiftForm({...shiftForm, end_time: e.target.value})} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+                <Input type="datetime-local" value={shiftForm.end_time} onChange={(e) => setShiftForm({...shiftForm, end_time: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" required />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Positions Available</label>
-                <Input type="number" value={shiftForm.positions_available} onChange={(e) => setShiftForm({...shiftForm, positions_available: e.target.value})} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
+                <Input type="number" value={shiftForm.positions_available} onChange={(e) => setShiftForm({...shiftForm, positions_available: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" />
               </div>
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Location</label>
-                <Input value={shiftForm.location} onChange={(e) => setShiftForm({...shiftForm, location: e.target.value})} placeholder="Main entrance" className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" />
+                <Input value={shiftForm.location} onChange={(e) => setShiftForm({...shiftForm, location: e.target.value})} placeholder="Main entrance" className="bg-white/[0.05] border-white/[0.08] text-white" />
               </div>
             </div>
 
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Special Instructions</label>
-              <Textarea value={shiftForm.special_instructions} onChange={(e) => setShiftForm({...shiftForm, special_instructions: e.target.value})} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" rows={3} />
+              <Textarea value={shiftForm.special_instructions} onChange={(e) => setShiftForm({...shiftForm, special_instructions: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" rows={3} />
             </div>
 
             <div className="flex gap-3 pt-4">
-              <Button type="button" variant="outline" onClick={() => setShowShiftDialog(false)} className="flex-1 border-[#3210FC]/50 text-[#727CFF]">
+              <Button type="button" variant="outline" onClick={() => setShowShiftDialog(false)} className="flex-1 border-white/[0.08] text-[#727CFF]">
                 Cancel
               </Button>
               <Button type="submit" className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
@@ -770,7 +778,7 @@ export default function StaffVolunteerManagement() {
 
       {/* Assignment Dialog */}
       <Dialog open={showAssignmentDialog} onOpenChange={setShowAssignmentDialog}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-white text-xl">Assign Volunteer</DialogTitle>
           </DialogHeader>
@@ -784,7 +792,7 @@ export default function StaffVolunteerManagement() {
               <Select value={assignmentForm.event_id} onValueChange={(value) => {
                 setAssignmentForm({...assignmentForm, event_id: value, shift_id: ""});
               }}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue placeholder="Select event..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -800,7 +808,7 @@ export default function StaffVolunteerManagement() {
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Shift *</label>
               <Select value={assignmentForm.shift_id} onValueChange={(value) => setAssignmentForm({...assignmentForm, shift_id: value})}>
-                <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                   <SelectValue placeholder="Select shift..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -818,21 +826,21 @@ export default function StaffVolunteerManagement() {
 
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Volunteer Name *</label>
-              <Input value={assignmentForm.volunteer_name} onChange={(e) => setAssignmentForm({...assignmentForm, volunteer_name: e.target.value})} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+              <Input value={assignmentForm.volunteer_name} onChange={(e) => setAssignmentForm({...assignmentForm, volunteer_name: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" required />
             </div>
 
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Volunteer Email *</label>
-              <Input type="email" value={assignmentForm.volunteer_email} onChange={(e) => setAssignmentForm({...assignmentForm, volunteer_email: e.target.value})} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" required />
+              <Input type="email" value={assignmentForm.volunteer_email} onChange={(e) => setAssignmentForm({...assignmentForm, volunteer_email: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" required />
             </div>
 
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
-              <Textarea value={assignmentForm.notes} onChange={(e) => setAssignmentForm({...assignmentForm, notes: e.target.value})} className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white" rows={2} />
+              <Textarea value={assignmentForm.notes} onChange={(e) => setAssignmentForm({...assignmentForm, notes: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" rows={2} />
             </div>
 
             <div className="flex gap-3 pt-4">
-              <Button type="button" variant="outline" onClick={() => setShowAssignmentDialog(false)} className="flex-1 border-[#3210FC]/50 text-[#727CFF]">
+              <Button type="button" variant="outline" onClick={() => setShowAssignmentDialog(false)} className="flex-1 border-white/[0.08] text-[#727CFF]">
                 Cancel
               </Button>
               <Button type="submit" className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">

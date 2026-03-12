@@ -108,7 +108,7 @@ export default function Journal() {
         setShowForm(open);
         if (!open) setEditingArticle(null);
       }}>
-        <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-white text-2xl">
               {editingArticle ? 'Edit Article' : 'Create Article'}
@@ -121,7 +121,7 @@ export default function Journal() {
               <Input
                 value={formData.title}
                 onChange={(e) => setFormData({...formData, title: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                className="bg-white/[0.05] border-white/[0.08] text-white"
                 required
               />
             </div>
@@ -131,7 +131,7 @@ export default function Journal() {
               <Textarea
                 value={formData.excerpt}
                 onChange={(e) => setFormData({...formData, excerpt: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-20"
+                className="bg-white/[0.05] border-white/[0.08] text-white h-20"
                 placeholder="Short description of the article..."
               />
             </div>
@@ -141,7 +141,7 @@ export default function Journal() {
               <Textarea
                 value={formData.content}
                 onChange={(e) => setFormData({...formData, content: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white h-64 font-mono text-sm"
+                className="bg-white/[0.05] border-white/[0.08] text-white h-64 font-mono text-sm"
                 required
               />
             </div>
@@ -156,7 +156,7 @@ export default function Journal() {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Category</label>
                 <Select value={formData.category} onValueChange={(val) => setFormData({...formData, category: val})}>
-                  <SelectTrigger className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white">
+                  <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -176,7 +176,7 @@ export default function Journal() {
                   type="date"
                   value={formData.published_date}
                   onChange={(e) => setFormData({...formData, published_date: e.target.value})}
-                  className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
                 />
               </div>
             </div>
@@ -186,7 +186,7 @@ export default function Journal() {
               <Input
                 value={formData.author_name}
                 onChange={(e) => setFormData({...formData, author_name: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                className="bg-white/[0.05] border-white/[0.08] text-white"
               />
             </div>
 
@@ -195,7 +195,7 @@ export default function Journal() {
               <Input
                 value={formData.tags}
                 onChange={(e) => setFormData({...formData, tags: e.target.value})}
-                className="bg-[#3210FC]/20 border-[#3210FC]/50 text-white"
+                className="bg-white/[0.05] border-white/[0.08] text-white"
                 placeholder="psychedelics, research, mental health"
               />
             </div>
@@ -208,7 +208,7 @@ export default function Journal() {
                   setShowForm(false);
                   setEditingArticle(null);
                 }}
-                className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                className="flex-1 border-white/[0.08] text-[#727CFF]"
               >
                 Cancel
               </Button>
@@ -229,102 +229,106 @@ export default function Journal() {
   return (
     <div className="pb-6">
       {/* Header */}
-      <div className="px-4 pt-6 pb-6">
+      <div className="px-4 pt-8 pb-6 max-w-7xl mx-auto">
         <div className="flex justify-between items-start">
           <div>
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
             >
-              <BookOpen className="w-12 h-12 text-[#3210FC] mb-4" />
-              <h1 className="text-3xl md:text-4xl font-bold text-white mb-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center mb-5">
+                <BookOpen className="w-7 h-7 text-[#3210FC]" />
+              </div>
+              <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Journal</p>
+              <h1 className="d216-heading text-3xl md:text-4xl font-bold text-white mb-3">
                 From The Journal
               </h1>
-              <p className="text-[#FEFEFE] text-lg">
+              <p className="text-white/40 text-[15px]">
                 Insights, research, and stories from the psychedelic community
               </p>
             </motion.div>
           </div>
           {isAdmin && (
-            <Button
+            <button
               onClick={() => {
                 setEditingArticle(null);
                 setShowForm(true);
               }}
-              className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
-              size="sm"
+              className="d216-btn-primary rounded-xl px-4 py-2.5 text-sm font-medium flex items-center gap-1.5"
             >
-              <Plus className="w-4 h-4 mr-1" />
+              <Plus className="w-4 h-4" />
               Create
-            </Button>
+            </button>
           )}
         </div>
       </div>
 
       {/* Category Filter */}
-      <div className="px-4 mb-8 overflow-x-auto">
+      <div className="px-4 mb-8 overflow-x-auto max-w-7xl mx-auto">
         <Tabs value={selectedCategory} onValueChange={setSelectedCategory}>
-          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 flex-wrap justify-center">
-            <TabsTrigger value="all" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">All</TabsTrigger>
-            <TabsTrigger value="research" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">Research</TabsTrigger>
-            <TabsTrigger value="community" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">Community</TabsTrigger>
-            <TabsTrigger value="healing" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">Healing</TabsTrigger>
-            <TabsTrigger value="policy" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">Policy</TabsTrigger>
-            <TabsTrigger value="culture" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">Culture</TabsTrigger>
-            <TabsTrigger value="science" className="text-xs data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-[#727CFF]">Science</TabsTrigger>
+          <TabsList className="bg-white/[0.04] border border-white/[0.06] rounded-xl p-1 flex-wrap justify-center">
+            {['all', 'research', 'community', 'healing', 'policy', 'culture', 'science'].map(cat => (
+              <TabsTrigger 
+                key={cat} 
+                value={cat} 
+                className="text-xs rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 capitalize"
+              >
+                {cat === 'all' ? 'All' : cat}
+              </TabsTrigger>
+            ))}
           </TabsList>
         </Tabs>
       </div>
 
       {/* Articles Grid */}
-      <div className="px-4 space-y-4">
+      <div className="px-4 max-w-7xl mx-auto grid md:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredArticles.map((article, index) => (
           <motion.div
             key={article.id}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
+            transition={{ delay: index * 0.08 }}
           >
-            <Card className="overflow-hidden border-[#3210FC]/50 bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm hover:border-[#3210FC] transition-all">
+            <div className="d216-card-hover overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-sm group">
               {article.cover_image_url && (
                 <div className="relative h-48 overflow-hidden">
                   <img 
                     src={article.cover_image_url}
                     alt={article.title}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#20124D] to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0f0a2e] via-[#0f0a2e]/40 to-transparent" />
                 </div>
               )}
               
-              <div className="p-4">
+              <div className="p-5">
                 <div className="flex justify-between items-start mb-3">
                   <div className="flex-1">
                     {article.category && (
-                      <Badge className={`${categoryColors[article.category]} text-white border-0 mb-3`}>
+                      <span className={`inline-block ${categoryColors[article.category]} text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md mb-3`}>
                         {article.category}
-                      </Badge>
+                      </span>
                     )}
                     
                     <Link to={createPageUrl(`ArticleView?id=${article.id}`)}>
-                      <h3 className="text-xl font-bold text-white mb-3 line-clamp-2 hover:text-[#3210FC] transition-colors">
+                      <h3 className="d216-heading text-xl font-bold text-white mb-3 line-clamp-2 hover:text-[#727CFF] transition-colors">
                         {article.title}
                       </h3>
                     </Link>
                     
-                    <p className="text-[#FEFEFE] text-sm mb-4 line-clamp-3">
+                    <p className="text-white/40 text-sm mb-4 line-clamp-3 leading-relaxed">
                       {article.excerpt}
                     </p>
                     
-                    <div className="flex items-center gap-4 text-xs text-[#727CFF]">
+                    <div className="flex items-center gap-4 text-xs text-white/30">
                       {article.author_name && (
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5">
                           <User className="w-3 h-3" />
                           {article.author_name}
                         </div>
                       )}
                       {article.published_date && (
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5">
                           <Calendar className="w-3 h-3" />
                           {format(new Date(article.published_date), "MMM d, yyyy")}
                         </div>
@@ -333,43 +337,42 @@ export default function Journal() {
                   </div>
 
                   {isAdmin && (
-                    <div className="flex gap-2 ml-4">
-                      <Button
-                        size="sm"
-                        variant="ghost"
+                    <div className="flex gap-1 ml-4">
+                      <button
                         onClick={() => {
                           setEditingArticle(article);
                           setShowForm(true);
                         }}
-                        className="text-[#3210FC] hover:bg-[#3210FC]/10"
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-white/30 hover:text-[#3210FC] hover:bg-white/[0.04] transition-all"
                       >
                         <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
+                      </button>
+                      <button
                         onClick={() => {
                           if (confirm('Delete this article?')) {
                             deleteArticleMutation.mutate(article.id);
                           }
                         }}
-                        className="text-red-400 hover:bg-red-500/10"
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-all"
                       >
                         <Trash2 className="w-4 h-4" />
-                      </Button>
+                      </button>
                     </div>
                   )}
                 </div>
               </div>
-            </Card>
+            </div>
           </motion.div>
         ))}
       </div>
 
       {filteredArticles.length === 0 && !isLoading && (
-        <div className="text-center py-20">
-          <BookOpen className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-          <p className="text-[#FEFEFE] text-xl">No articles found</p>
+        <div className="text-center py-24">
+          <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+            <BookOpen className="w-8 h-8 text-[#727CFF]" />
+          </div>
+          <p className="text-white/60 text-lg font-medium mb-1">No articles found</p>
+          <p className="text-white/30 text-sm">Try selecting a different category</p>
         </div>
       )}
 

@@ -126,7 +126,7 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-white text-2xl flex items-center gap-3">
             <Download className="w-6 h-6 text-[#3210FC]" />
@@ -136,7 +136,7 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
 
         <div className="space-y-4">
           {eventbriteEvents.length === 0 ? (
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-8 text-center">
               <Download className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
               <h3 className="text-xl font-bold text-white mb-2">
                 Fetch Your Eventbrite Events
@@ -164,7 +164,7 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
             </Card>
           ) : (
             <>
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4">
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-white font-medium">
@@ -179,7 +179,7 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
                       variant="outline"
                       size="sm"
                       onClick={() => setSelectedEvents(new Set(eventbriteEvents.map(e => e.id)))}
-                      className="border-[#3210FC]/50 text-[#727CFF]"
+                      className="border-white/[0.08] text-[#727CFF]"
                     >
                       Select All
                     </Button>
@@ -187,7 +187,7 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
                       variant="outline"
                       size="sm"
                       onClick={() => setSelectedEvents(new Set())}
-                      className="border-[#3210FC]/50 text-[#727CFF]"
+                      className="border-white/[0.08] text-[#727CFF]"
                     >
                       Clear
                     </Button>
@@ -208,7 +208,7 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
                         p-4 cursor-pointer transition-all
                         ${selectedEvents.has(event.id)
                           ? 'bg-gradient-to-br from-[#3210FC]/40 to-purple-900/40 border-[#3210FC]'
-                          : 'bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 hover:border-[#3210FC]'
+                          : 'bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] hover:border-[#3210FC]'
                         }
                       `}
                       onClick={() => toggleEventSelection(event.id)}
@@ -254,7 +254,7 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
                           </div>
 
                           {event.description?.text && (
-                            <p className="text-[#FEFEFE] text-sm mt-2 line-clamp-2">
+                            <p className="text-white/80 text-sm mt-2 line-clamp-2">
                               {event.description.text}
                             </p>
                           )}
@@ -265,14 +265,14 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
                 ))}
               </div>
 
-              <div className="flex gap-3 pt-4 border-t border-[#3210FC]/30">
+              <div className="flex gap-3 pt-4 border-t border-white/[0.08]">
                 <Button
                   variant="outline"
                   onClick={() => {
                     setEventbriteEvents([]);
                     setSelectedEvents(new Set());
                   }}
-                  className="flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                  className="flex-1 border-white/[0.08] text-[#727CFF]"
                 >
                   Back
                 </Button>

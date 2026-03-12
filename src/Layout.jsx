@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X, ShoppingCart, Grid3x3 } from "lucide-react";
+import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X, ShoppingCart, Grid3x3, Sparkles, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
@@ -10,6 +10,7 @@ import QuickAccessMenu from "./components/shared/QuickAccessMenu";
 import NotificationBell from "./components/shared/NotificationBell";
 import ShoppingCartModal from "./components/shop/ShoppingCartModal";
 import AdminQuickCreate from "./components/shared/AdminQuickCreate";
+import { isAdmin as checkIsAdmin, isManager as checkIsManager, isVolunteer as checkIsVolunteer } from "@/lib/roles";
 
 const navigationItems = [
   { title: "Home", url: createPageUrl("Home"), icon: Home },
@@ -47,127 +48,77 @@ export default function Layout({ children, currentPageName }) {
     enabled: !!user,
   });
 
-  const isAdmin = user?.role === 'admin';
-
-  // Check if current page is Home to allow full-height hero
-  const isHomePage = currentPageName === 'Home';
+  const isAdmin = checkIsAdmin(user);
+  const isManagerUp = checkIsManager(user);
+  const isVolunteerUp = checkIsVolunteer(user);
 
   return (
-    <div className="min-h-screen bg-[#20124D] pb-20">
-      <style>{`
-        @keyframes float {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-20px); }
-        }
-        @keyframes pulse-glow {
-          0%, 100% { opacity: 0.3; }
-          50% { opacity: 0.6; }
-        }
-        .cosmic-bg {
-          background: #20124D;
-          position: relative;
-          overflow: hidden;
-        }
-        .cosmic-bg::before {
-          content: '';
-          position: absolute;
-          width: 200%;
-          height: 200%;
-          background-image: 
-            radial-gradient(2px 2px at 20% 30%, white, transparent),
-            radial-gradient(2px 2px at 60% 70%, white, transparent),
-            radial-gradient(1px 1px at 50% 50%, white, transparent),
-            radial-gradient(1px 1px at 80% 10%, white, transparent),
-            radial-gradient(1px 1px at 90% 60%, #727CFF, transparent),
-            radial-gradient(2px 2px at 33% 50%, #3210FC, transparent);
-          background-size: 200% 200%;
-          animation: float 20s ease-in-out infinite;
-          opacity: 0.4;
-          pointer-events: none;
-          z-index: 0;
-        }
-        .brand-blue {
-          color: #3210FC;
-        }
-        .brand-purple {
-          color: #727CFF;
-        }
-        .app-header {
-          backdrop-filter: blur(20px);
-          background: rgba(32, 18, 77, 0.95);
-          border-bottom: 1px solid rgba(50, 16, 252, 0.2);
-        }
-        .bottom-nav {
-          backdrop-filter: blur(20px);
-          background: rgba(32, 18, 77, 0.98);
-          border-top: 1px solid rgba(50, 16, 252, 0.2);
-        }
-        .nav-item-active {
-          color: #3210FC;
-          filter: drop-shadow(0 0 8px rgba(50, 16, 252, 0.8));
-        }
-        .btn-primary {
-          background: linear-gradient(135deg, #3210FC 0%, #727CFF 100%);
-        }
-        .btn-primary:hover {
-          background: linear-gradient(135deg, #2808d4 0%, #5a6ce6 100%);
-        }
-        .card-gradient {
-          background: linear-gradient(135deg, rgba(50, 16, 252, 0.1) 0%, rgba(114, 124, 255, 0.05) 100%);
-          border: 1px solid rgba(50, 16, 252, 0.3);
-        }
-        
-        /* Fix clickability */
-        .content-wrapper {
-          position: relative;
-          z-index: 1;
-          pointer-events: auto;
-        }
-        
-        button, a, input, textarea, select {
-          pointer-events: auto !important;
-          cursor: pointer !important;
-        }
-        
-        input, textarea, select {
-          cursor: text !important;
-        }
-      `}</style>
+    <div className="min-h-screen bg-[#0f0a2e] pb-24">
+      {/* Cosmic Background */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div className="absolute inset-0 bg-[#0f0a2e]" />
+        <div className="absolute inset-0 opacity-30"
+          style={{
+            backgroundImage: `
+              radial-gradient(1.5px 1.5px at 15% 25%, rgba(255,255,255,0.6), transparent),
+              radial-gradient(1px 1px at 45% 65%, rgba(255,255,255,0.4), transparent),
+              radial-gradient(1.5px 1.5px at 75% 15%, rgba(114,124,255,0.6), transparent),
+              radial-gradient(1px 1px at 85% 55%, rgba(50,16,252,0.5), transparent),
+              radial-gradient(2px 2px at 55% 85%, rgba(255,255,255,0.3), transparent),
+              radial-gradient(1px 1px at 25% 75%, rgba(114,124,255,0.4), transparent)
+            `,
+            backgroundSize: '200px 200px, 150px 300px, 250px 250px, 300px 200px, 180px 280px, 220px 180px',
+            animation: 'cosmic-drift 30s ease-in-out infinite'
+          }}
+        />
+        <div className="absolute top-0 left-1/4 w-[600px] h-[600px] rounded-full opacity-[0.04]"
+          style={{ background: 'radial-gradient(circle, #3210FC 0%, transparent 70%)' }}
+        />
+        <div className="absolute bottom-1/4 right-1/6 w-[400px] h-[400px] rounded-full opacity-[0.03]"
+          style={{ background: 'radial-gradient(circle, #727CFF 0%, transparent 70%)' }}
+        />
+      </div>
 
       {/* Top Header */}
-      <header className="app-header sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="flex justify-between items-center h-16">
-            <Link to={createPageUrl("Home")} className="flex items-center gap-3">
+      <header className="sticky top-0 z-50 border-b border-white/[0.06]"
+        style={{
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+          background: 'rgba(15, 10, 46, 0.85)',
+        }}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-[72px]">
+            <Link to={createPageUrl("Home")} className="flex items-center gap-3 group">
               <img 
-                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae526b554_LogoKitforDistrict216_Icon_White_111323.png"
+                src="/images/logo-icon.png"
                 alt="District 216"
-                className="h-8 w-8"
+                className="h-9 w-9 group-hover:scale-110 transition-transform duration-300"
               />
               <img 
-                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/b3fe245b1_LogoKitforDistrict216_Horizontal-B_White_111323.png"
+                src="/images/logo-horizontal.png"
                 alt="District 216"
-                className="h-5 hidden sm:block"
+                className="h-5 hidden sm:block opacity-90"
               />
             </Link>
             
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               <Button 
                 size="icon" 
                 variant="ghost"
                 onClick={() => setQuickAccessOpen(true)}
-                className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200"
+                className="text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-10 w-10 transition-all duration-200"
               >
-                <Grid3x3 className="w-5 h-5" />
+                <Grid3x3 className="w-[18px] h-[18px]" />
               </Button>
 
               <Link to={createPageUrl("Events")}>
                 <Button 
                   size="icon" 
                   variant="ghost"
-                  className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200"
+                  className="text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-10 w-10 transition-all duration-200"
                 >
-                  <Calendar className="w-5 h-5" />
+                  <Calendar className="w-[18px] h-[18px]" />
                 </Button>
               </Link>
 
@@ -175,11 +126,11 @@ export default function Layout({ children, currentPageName }) {
                 size="icon" 
                 variant="ghost"
                 onClick={() => setCartOpen(true)}
-                className="text-white hover:text-white hover:bg-[#3210FC] hover:scale-110 transition-all duration-200 relative"
+                className="text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-10 w-10 transition-all duration-200 relative"
               >
-                <ShoppingCart className="w-5 h-5" />
+                <ShoppingCart className="w-[18px] h-[18px]" />
                 {cartItems.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold">
+                  <span className="absolute -top-0.5 -right-0.5 bg-gradient-to-r from-[#3210FC] to-[#727CFF] text-white text-[10px] rounded-full h-[18px] w-[18px] flex items-center justify-center font-bold ring-2 ring-[#0f0a2e]">
                     {cartItems.length}
                   </span>
                 )}
@@ -191,9 +142,9 @@ export default function Layout({ children, currentPageName }) {
 
               <button 
                 onClick={() => setMenuOpen(true)}
-                className="text-white p-2 hover:text-white hover:bg-[#3210FC] hover:scale-110 rounded-md transition-all duration-200 z-50"
+                className="text-white/70 hover:text-white p-2.5 hover:bg-white/10 rounded-xl transition-all duration-200 ml-1"
               >
-                <Menu className="w-6 h-6" />
+                <Menu className="w-5 h-5" />
               </button>
             </div>
           </div>
@@ -216,88 +167,104 @@ export default function Layout({ children, currentPageName }) {
       <AnimatePresence>
         {menuOpen && (
           <>
-            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-              className="fixed inset-0 z-[99] bg-black/60 backdrop-blur-sm"
+              transition={{ duration: 0.25 }}
+              className="fixed inset-0 z-[99] bg-black/50 backdrop-blur-md"
               onClick={() => setMenuOpen(false)}
             />
-            {/* Drawer */}
             <motion.div
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
-              transition={{ type: "tween", duration: 0.3 }}
-              className="fixed top-0 right-0 bottom-0 z-[100] w-80 max-w-[85vw] bg-[#20124D] border-l border-[#3210FC]/30 shadow-2xl"
+              transition={{ type: "spring", damping: 30, stiffness: 300 }}
+              className="fixed top-0 right-0 bottom-0 z-[100] w-[340px] max-w-[90vw]"
+              style={{
+                background: 'linear-gradient(180deg, rgba(15,10,46,0.98) 0%, rgba(20,14,60,0.98) 100%)',
+                borderLeft: '1px solid rgba(114, 124, 255, 0.12)',
+                boxShadow: '-20px 0 60px rgba(0,0,0,0.5)',
+              }}
             >
               <div className="flex flex-col h-full">
-                <div className="relative p-4 border-b border-[#3210FC]/20">
+                <div className="p-5 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <img 
-                      src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68f7fc9d2aadfb3dbee6232e/ae526b554_LogoKitforDistrict216_Icon_White_111323.png"
-                      alt="District 216"
-                      className="h-8 w-8"
-                    />
-                    <span className="text-white text-lg font-bold tracking-wider">DISTRICT216</span>
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
+                      <Sparkles className="w-4 h-4 text-white" />
+                    </div>
+                    <span className="text-white text-base font-semibold tracking-wide d216-heading">DISTRICT 216</span>
                   </div>
                   <button 
                     onClick={() => setMenuOpen(false)} 
-                    className="absolute top-4 right-4 text-white p-2 hover:bg-[#3210FC]/20 rounded-lg transition-colors"
+                    className="text-white/50 hover:text-white p-2 hover:bg-white/10 rounded-xl transition-all"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                <nav className="flex-1 overflow-y-auto py-4 px-4">
-                  <div className="space-y-1">
-                    {menuItems.map((item) => (
-                      <Link
-                        key={item.title}
-                        to={item.url}
-                        onClick={() => setMenuOpen(false)}
-                        className="block text-white text-base font-light hover:text-[#3210FC] hover:bg-[#3210FC]/10 px-4 py-3 rounded-lg transition-colors"
-                      >
-                        {item.title}
-                      </Link>
-                    ))}
+                <div className="d216-divider mx-5" />
+
+                <nav className="flex-1 overflow-y-auto py-4 px-3">
+                  <div className="space-y-0.5">
+                    {menuItems.map((item) => {
+                      const isActive = location.pathname === item.url;
+                      return (
+                        <Link
+                          key={item.title}
+                          to={item.url}
+                          onClick={() => setMenuOpen(false)}
+                          className={`flex items-center justify-between text-[15px] px-4 py-3.5 rounded-xl transition-all duration-200 group ${
+                            isActive
+                              ? 'bg-[#3210FC]/15 text-white font-medium'
+                              : 'text-white/70 hover:text-white hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <span>{item.title}</span>
+                          <ChevronRight className={`w-4 h-4 opacity-0 -translate-x-2 group-hover:opacity-50 group-hover:translate-x-0 transition-all duration-200 ${isActive ? 'opacity-50 translate-x-0' : ''}`} />
+                        </Link>
+                      );
+                    })}
                   </div>
                   
-                  {isAdmin && (
-                    <div className="mt-6 pt-6 border-t border-[#3210FC]/20 space-y-1">
-                      <p className="text-[#727CFF] text-xs uppercase tracking-wider px-4 mb-2">Admin</p>
-                      <Link
-                        to={createPageUrl("Admin")}
-                        onClick={() => setMenuOpen(false)}
-                        className="block text-[#727CFF] text-base font-light hover:text-white hover:bg-[#3210FC]/10 px-4 py-3 rounded-lg transition-colors"
-                      >
-                        Admin Dashboard
-                      </Link>
-                      <Link
-                        to={createPageUrl("StaffDashboard")}
-                        onClick={() => setMenuOpen(false)}
-                        className="block text-[#727CFF] text-base font-light hover:text-white hover:bg-[#3210FC]/10 px-4 py-3 rounded-lg transition-colors"
-                      >
-                        Staff Dashboard
-                      </Link>
-                      <Link
-                        to={createPageUrl("MediaLibrary")}
-                        onClick={() => setMenuOpen(false)}
-                        className="block text-[#727CFF] text-base font-light hover:text-white hover:bg-[#3210FC]/10 px-4 py-3 rounded-lg transition-colors"
-                      >
-                        Media Library
-                      </Link>
+                  {isVolunteerUp && (
+                    <div className="mt-6 pt-4">
+                      <div className="d216-divider mb-4" />
+                      <p className="text-[#727CFF]/70 text-[11px] uppercase tracking-[0.15em] font-medium px-4 mb-2">
+                        {isAdmin ? 'Admin' : isManagerUp ? 'Staff' : 'Volunteer'}
+                      </p>
+                      {[
+                        isAdmin && { title: "Admin Dashboard", url: createPageUrl("Admin") },
+                        isManagerUp && { title: "Staff Dashboard", url: createPageUrl("StaffDashboard") },
+                        isVolunteerUp && { title: "Tonight's List", url: createPageUrl("StaffTonightList") },
+                        isVolunteerUp && { title: "Check-In Station", url: createPageUrl("StaffCheckIn") },
+                        isVolunteerUp && { title: "Event Checklist", url: createPageUrl("StaffChecklist") },
+                        isManagerUp && { title: "Event Management", url: createPageUrl("StaffEvents") },
+                        isManagerUp && { title: "Vendor Check-In", url: createPageUrl("StaffVendors") },
+                        isAdmin && { title: "Member Management", url: createPageUrl("StaffMembers") },
+                        isAdmin && { title: "Media Library", url: createPageUrl("MediaLibrary") },
+                        isAdmin && { title: "Sync Settings", url: createPageUrl("StaffSync") },
+                        isAdmin && { title: "Roadmap", url: createPageUrl("Roadmap") },
+                      ].filter(Boolean).map((item) => (
+                        <Link
+                          key={item.title}
+                          to={item.url}
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center justify-between text-[14px] text-[#727CFF]/80 hover:text-white hover:bg-white/[0.06] px-4 py-3 rounded-xl transition-all duration-200 group"
+                        >
+                          <span>{item.title}</span>
+                          <ChevronRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-50 transition-opacity" />
+                        </Link>
+                      ))}
                     </div>
                   )}
                 </nav>
 
-                <div className="p-4 border-t border-[#3210FC]/20">
+                <div className="p-5">
                   <Link to={createPageUrl("Memberships")} onClick={() => setMenuOpen(false)}>
-                    <Button className="w-full btn-primary text-white py-4 text-base font-semibold">
+                    <button className="w-full d216-btn-primary text-white py-4 text-sm font-semibold tracking-wider rounded-xl">
                       BECOME A MEMBER
-                    </Button>
+                    </button>
                   </Link>
                 </div>
               </div>
@@ -307,38 +274,45 @@ export default function Layout({ children, currentPageName }) {
       </AnimatePresence>
 
       {/* Main Content */}
-      <main className="cosmic-bg min-h-screen">
-        <div className="content-wrapper">
-          {children}
-        </div>
+      <main className="relative z-[1] min-h-screen">
+        {children}
       </main>
 
       {/* Bottom Navigation */}
-      <nav className="bottom-nav fixed bottom-0 left-0 right-0 z-50">
-        <div className="flex justify-around items-center h-20 px-4">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/[0.06]"
+        style={{
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+          background: 'rgba(15, 10, 46, 0.92)',
+        }}
+      >
+        <div className="max-w-lg mx-auto flex justify-around items-center h-[72px] px-2">
           {navigationItems.map((item) => {
             const isActive = location.pathname === item.url;
             return (
               <Link
                 key={item.title}
                 to={item.url}
-                className="flex flex-col items-center gap-1 min-w-0 flex-1"
+                className="flex flex-col items-center gap-1.5 min-w-0 flex-1 py-2 group"
               >
-                <div className={`transition-all duration-300 ${
+                <div className={`relative p-2 rounded-xl transition-all duration-300 ${
                   isActive 
-                    ? "scale-110" 
-                    : "scale-100"
+                    ? "bg-white/[0.05]" 
+                    : "group-hover:bg-white/[0.06]"
                 }`}>
-                  <item.icon className={`w-6 h-6 ${
+                  <item.icon className={`w-5 h-5 transition-all duration-300 ${
                     isActive 
-                      ? "nav-item-active" 
-                      : "text-[#727CFF]"
+                      ? "text-[#3210FC] drop-shadow-[0_0_8px_rgba(50,16,252,0.6)]" 
+                      : "text-white/40 group-hover:text-white/70"
                   }`} />
+                  {isActive && (
+                    <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#3210FC]" />
+                  )}
                 </div>
-                <span className={`text-xs font-medium ${
+                <span className={`text-[10px] font-medium tracking-wide transition-all duration-300 ${
                   isActive 
                     ? "text-[#3210FC]" 
-                    : "text-[#727CFF]"
+                    : "text-white/35 group-hover:text-white/60"
                 }`}>
                   {item.title}
                 </span>
@@ -346,6 +320,8 @@ export default function Layout({ children, currentPageName }) {
             );
           })}
         </div>
+        {/* Safe area for iPhone */}
+        <div className="h-[env(safe-area-inset-bottom,0px)] bg-transparent" />
       </nav>
     </div>
   );

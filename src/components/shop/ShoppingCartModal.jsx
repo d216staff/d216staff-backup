@@ -47,7 +47,7 @@ export default function ShoppingCartModal({ isOpen, onClose, user }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-[#20124D] border-[#3210FC]/50 max-w-2xl max-h-[90vh] flex flex-col">
+      <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-2xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="text-white text-2xl flex items-center gap-2">
             <ShoppingCart className="w-6 h-6" />
@@ -58,7 +58,7 @@ export default function ShoppingCartModal({ isOpen, onClose, user }) {
         {cartItems.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-12">
             <ShoppingCart className="w-20 h-20 text-[#727CFF] mb-4" />
-            <p className="text-[#FEFEFE] text-lg mb-2">Your cart is empty</p>
+            <p className="text-white/80 text-lg mb-2">Your cart is empty</p>
             <p className="text-[#727CFF] text-sm mb-6">Add some products to get started</p>
             <Button onClick={onClose} className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
               Continue Shopping
@@ -75,11 +75,11 @@ export default function ShoppingCartModal({ isOpen, onClose, user }) {
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 20 }}
-                    className="bg-[#3210FC]/10 rounded-lg p-4 border border-[#3210FC]/30"
+                    className="bg-white/[0.04] rounded-lg p-4 border border-white/[0.08]"
                   >
                     <div className="flex gap-4">
                       {/* Product Image */}
-                      <div className="w-20 h-20 rounded-lg overflow-hidden bg-[#3210FC]/20 flex-shrink-0">
+                      <div className="w-20 h-20 rounded-lg overflow-hidden bg-white/[0.05] flex-shrink-0">
                         {item.product_image ? (
                           <img src={item.product_image} alt={item.product_name} className="w-full h-full object-cover" />
                         ) : (
@@ -109,7 +109,7 @@ export default function ShoppingCartModal({ isOpen, onClose, user }) {
 
                       {/* Quantity Controls */}
                       <div className="flex flex-col items-end gap-2">
-                        <div className="flex items-center gap-2 bg-[#3210FC]/20 rounded-lg p-1">
+                        <div className="flex items-center gap-2 bg-white/[0.05] rounded-lg p-1">
                           <Button
                             size="sm"
                             variant="ghost"
@@ -148,7 +148,7 @@ export default function ShoppingCartModal({ isOpen, onClose, user }) {
             </div>
 
             {/* Cart Summary */}
-            <div className="border-t border-[#3210FC]/30 pt-4 space-y-3">
+            <div className="border-t border-white/[0.08] pt-4 space-y-3">
               <div className="flex justify-between text-sm">
                 <span className="text-[#727CFF]">Subtotal</span>
                 <span className="text-white font-medium">${subtotal.toFixed(2)}</span>
@@ -157,7 +157,7 @@ export default function ShoppingCartModal({ isOpen, onClose, user }) {
                 <span className="text-[#727CFF]">Tax (8%)</span>
                 <span className="text-white font-medium">${tax.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-lg font-bold border-t border-[#3210FC]/30 pt-3">
+              <div className="flex justify-between text-lg font-bold border-t border-white/[0.08] pt-3">
                 <span className="text-white">Total</span>
                 <span className="text-[#3210FC]">${total.toFixed(2)}</span>
               </div>

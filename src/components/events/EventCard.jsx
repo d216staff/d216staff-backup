@@ -6,9 +6,9 @@ import { format } from "date-fns";
 import { motion } from "framer-motion";
 
 const typeColors = {
-  district_house: "from-blue-500 to-cyan-600",
-  marquee: "from-purple-500 to-pink-600",
-  online: "from-indigo-500 to-purple-600"
+  district_house: { badge: "bg-blue-500/90 text-white", glow: "from-blue-500/20 to-cyan-500/10" },
+  marquee: { badge: "bg-purple-500/90 text-white", glow: "from-purple-500/20 to-pink-500/10" },
+  online: { badge: "bg-indigo-500/90 text-white", glow: "from-indigo-500/20 to-purple-500/10" }
 };
 
 const typeLabels = {
@@ -18,64 +18,71 @@ const typeLabels = {
 };
 
 export default function EventCard({ event, index, onClick, compact = false }) {
+  const colors = typeColors[event.event_type] || typeColors.district_house;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.1 }}
+      transition={{ delay: (index || 0) * 0.08 }}
     >
-      <Card 
+      <div 
         onClick={onClick}
-        className={`overflow-hidden border-purple-700/50 bg-gradient-to-br from-purple-900/40 to-transparent backdrop-blur-sm cursor-pointer hover:scale-105 transition-all duration-300 ${compact ? 'h-64' : 'h-96'}`}
+        className={`group relative overflow-hidden rounded-2xl cursor-pointer d216-card-hover ${compact ? 'h-56' : 'h-[380px]'}`}
+        style={{
+          background: 'rgba(50, 16, 252, 0.08)',
+          border: '1px solid rgba(114, 124, 255, 0.12)',
+        }}
       >
-        <div className="relative h-full">
-          {/* Background Image */}
-          {event.image_url && (
-            <img 
-              src={event.image_url}
-              alt={event.title}
-              className="absolute inset-0 w-full h-full object-cover opacity-40"
-            />
-          )}
-          <div className={`absolute inset-0 bg-gradient-to-br ${typeColors[event.event_type]} opacity-30`} />
+        {/* Background Image */}
+        {event.image_url && (
+          <img 
+            src={event.image_url}
+            alt={event.title}
+            className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-40 group-hover:scale-105 transition-all duration-700"
+          />
+        )}
+        
+        {/* Gradient overlay */}
+        <div className={`absolute inset-0 bg-gradient-to-b ${colors.glow}`} />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0f0a2e]/90 via-[#0f0a2e]/40 to-transparent" />
+        
+        {/* Content */}
+        <div className="relative h-full p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <Badge className={`${colors.badge} border-0 text-[11px] font-semibold tracking-wider uppercase px-3 py-1 rounded-lg`}>
+              {typeLabels[event.event_type]}
+            </Badge>
+            <h3 className={`d216-heading font-bold text-white mt-3 line-clamp-2 ${compact ? 'text-lg' : 'text-xl'} group-hover:text-white/90 transition-colors`}>
+              {event.title}
+            </h3>
+            {!compact && event.description && (
+              <p className="text-white/50 text-sm line-clamp-2 mt-2.5 leading-relaxed">
+                {event.description}
+              </p>
+            )}
+          </div>
           
-          {/* Content */}
-          <div className="relative h-full p-6 flex flex-col justify-between">
-            <div>
-              <Badge className={`bg-gradient-to-r ${typeColors[event.event_type]} text-white border-0 mb-3`}>
-                {typeLabels[event.event_type]}
-              </Badge>
-              <h3 className={`font-bold text-white mb-2 line-clamp-2 ${compact ? 'text-lg' : 'text-xl'}`}>
-                {event.title}
-              </h3>
-              {!compact && (
-                <p className="text-purple-200 text-sm line-clamp-2 mb-4">
-                  {event.description}
-                </p>
-              )}
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5 text-white/80 text-sm">
+              <Calendar className="w-3.5 h-3.5 text-[#727CFF]" />
+              <span>{format(new Date(event.date), "MMM d, yyyy \u00B7 h:mm a")}</span>
             </div>
-            
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-white text-sm">
-                <Calendar className="w-4 h-4" />
-                {format(new Date(event.date), "MMM d, yyyy • h:mm a")}
+            {event.location && (
+              <div className="flex items-center gap-2.5 text-white/50 text-sm">
+                <MapPin className="w-3.5 h-3.5 text-[#727CFF]/70" />
+                <span className="truncate">{event.location}</span>
               </div>
-              {event.location && (
-                <div className="flex items-center gap-2 text-purple-200 text-sm">
-                  <MapPin className="w-4 h-4" />
-                  {event.location}
-                </div>
-              )}
-              {event.speaker_names && event.speaker_names.length > 0 && (
-                <div className="flex items-center gap-2 text-purple-200 text-sm">
-                  <Users className="w-4 h-4" />
-                  {event.speaker_names.join(", ")}
-                </div>
-              )}
-            </div>
+            )}
+            {event.speaker_names && event.speaker_names.length > 0 && (
+              <div className="flex items-center gap-2.5 text-white/50 text-sm">
+                <Users className="w-3.5 h-3.5 text-[#727CFF]/70" />
+                <span className="truncate">{event.speaker_names.join(", ")}</span>
+              </div>
+            )}
           </div>
         </div>
-      </Card>
+      </div>
     </motion.div>
   );
 }

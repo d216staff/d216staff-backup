@@ -8,12 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 import { Calendar, Star, ArrowLeft, RefreshCw, Download, CheckCircle2, Search, Edit, Trash2, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import BulkEventbriteImport from "../components/staff/BulkEventbriteImport";
 import HumanitixSyncCard from "../components/staff/HumanitixSyncCard";
+import EventFormModal from "../components/events/EventFormModal";
 
 export default function StaffEventsPage() {
   const navigate = useNavigate();
@@ -22,12 +24,14 @@ export default function StaffEventsPage() {
   const [syncingEventId, setSyncingEventId] = useState(null);
   const [syncingHumanitixId, setSyncingHumanitixId] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [showCreateEvent, setShowCreateEvent] = useState(false);
 
   const { data: user } = useQuery({
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'manager')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -156,18 +160,33 @@ export default function StaffEventsPage() {
           </Button>
           
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-            <div>
-              <h1 className="text-3xl font-bold text-white mb-2">Event Management</h1>
-              <p className="text-[#727CFF]">Manage events and sync with Eventbrite/Humanitix</p>
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
+                <Calendar className="w-7 h-7 text-[#727CFF]" />
+              </div>
+              <div>
+                <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">STAFF PORTAL</p>
+                <h1 className="d216-heading text-3xl font-bold text-white mb-2">Event Management</h1>
+                <p className="text-white/40 text-[15px]">Manage events and sync with Eventbrite/Humanitix</p>
+              </div>
             </div>
             
-            <Button
-              onClick={() => setShowBulkImport(true)}
-              className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
-            >
-              <Download className="w-4 h-4 mr-2" />
-              Import from Eventbrite
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => setShowCreateEvent(true)}
+                className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              >
+                <Calendar className="w-4 h-4 mr-2" />
+                Create Event
+              </Button>
+              <Button
+                onClick={() => setShowBulkImport(true)}
+                className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
+              >
+                <Download className="w-4 h-4 mr-2" />
+                Import from Eventbrite
+              </Button>
+            </div>
           </div>
 
           <div className="relative">
@@ -176,7 +195,7 @@ export default function StaffEventsPage() {
               placeholder="Search events by title, location, or description..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+              className="pl-10 bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25"
             />
           </div>
         </div>
@@ -187,9 +206,11 @@ export default function StaffEventsPage() {
           </div>
           
           {upcomingEvents.length === 0 ? (
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
-              <Calendar className="w-12 h-12 text-[#727CFF] mx-auto mb-3" />
-              <p className="text-[#FEFEFE]">No upcoming events {searchTerm && 'matching your search'}</p>
+            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-8 text-center">
+              <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
+                <Calendar className="w-8 h-8 text-[#727CFF]" />
+              </div>
+              <p className="text-white/40 text-[15px]">No upcoming events {searchTerm && 'matching your search'}</p>
             </Card>
           ) : (
             <div className="space-y-4">
@@ -204,7 +225,7 @@ export default function StaffEventsPage() {
                     className={`p-4 md:p-6 border-2 transition-all ${
                       event.is_tonight_list 
                         ? 'bg-gradient-to-br from-[#3210FC]/40 to-purple-900/40 border-[#3210FC]' 
-                        : 'bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50'
+                        : 'bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08]'
                     }`}
                   >
                     <div className="flex flex-col md:flex-row gap-4 md:gap-6">
@@ -223,7 +244,7 @@ export default function StaffEventsPage() {
                               {format(new Date(event.date), "EEEE, MMMM d, yyyy 'at' h:mm a")}
                             </p>
                             {event.location && (
-                              <p className="text-[#FEFEFE] text-sm mt-1">{event.location}</p>
+                              <p className="text-white/80 text-sm mt-1">{event.location}</p>
                             )}
                           </div>
                           <div className="flex flex-wrap gap-2">
@@ -285,7 +306,7 @@ export default function StaffEventsPage() {
                           <div className="flex flex-wrap gap-2">
                             {event.eventbrite_url && (
                               <a href={event.eventbrite_url} target="_blank" rel="noopener noreferrer">
-                                <Button variant="outline" size="sm" className="border-[#3210FC]/50 text-[#727CFF]">
+                                <Button variant="outline" size="sm" className="border-white/[0.08] text-[#727CFF]">
                                   <ExternalLink className="w-3 h-3 mr-1" />
                                   Eventbrite
                                 </Button>
@@ -293,7 +314,7 @@ export default function StaffEventsPage() {
                             )}
                             {event.humanitix_url && (
                               <a href={event.humanitix_url} target="_blank" rel="noopener noreferrer">
-                                <Button variant="outline" size="sm" className="border-[#3210FC]/50 text-[#727CFF]">
+                                <Button variant="outline" size="sm" className="border-white/[0.08] text-[#727CFF]">
                                   <ExternalLink className="w-3 h-3 mr-1" />
                                   Humanitix
                                 </Button>
@@ -327,10 +348,10 @@ export default function StaffEventsPage() {
                           </Button>
 
                           <Button
-                            onClick={() => navigate(createPageUrl("StaffDashboard"))}
+                            onClick={() => setEditingEvent(event)}
                             variant="outline"
                             size="sm"
-                            className="border-[#3210FC]/50 text-[#727CFF]"
+                            className="border-white/[0.08] text-[#727CFF]"
                           >
                             <Edit className="w-4 h-4 mr-1" />
                             Edit
@@ -382,6 +403,19 @@ export default function StaffEventsPage() {
         isOpen={showBulkImport}
         onClose={() => setShowBulkImport(false)}
       />
+
+      {showCreateEvent && (
+        <EventFormModal
+          onClose={() => setShowCreateEvent(false)}
+        />
+      )}
+
+      {editingEvent && (
+        <EventFormModal
+          event={editingEvent}
+          onClose={() => setEditingEvent(null)}
+        />
+      )}
     </div>
   );
 }

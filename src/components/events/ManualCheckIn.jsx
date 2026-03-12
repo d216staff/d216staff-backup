@@ -66,7 +66,7 @@ export default function ManualCheckIn({ event, rsvps, checkIns, onCheckIn, onClo
       className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4 overflow-y-auto"
     >
       <div className="w-full max-w-2xl">
-        <Card className="bg-[#20124D] border-[#3210FC]/50 p-6 max-h-[90vh] flex flex-col">
+        <Card className="bg-[#0f0a2e] border-white/[0.08] p-6 max-h-[90vh] flex flex-col">
           {/* Header */}
           <div className="flex justify-between items-start mb-6">
             <div>
@@ -90,7 +90,7 @@ export default function ManualCheckIn({ event, rsvps, checkIns, onCheckIn, onClo
               variant={activeTab === "search" ? "default" : "outline"}
               className={activeTab === "search" 
                 ? "flex-1 bg-[#3210FC] text-white hover:bg-[#3210FC]/90" 
-                : "flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                : "flex-1 border-white/[0.08] text-[#727CFF]"
               }
             >
               <Search className="w-4 h-4 mr-2" />
@@ -101,7 +101,7 @@ export default function ManualCheckIn({ event, rsvps, checkIns, onCheckIn, onClo
               variant={activeTab === "pin" ? "default" : "outline"}
               className={activeTab === "pin" 
                 ? "flex-1 bg-[#3210FC] text-white hover:bg-[#3210FC]/90" 
-                : "flex-1 border-[#3210FC]/50 text-[#727CFF]"
+                : "flex-1 border-white/[0.08] text-[#727CFF]"
               }
             >
               <Hash className="w-4 h-4 mr-2" />
@@ -119,7 +119,7 @@ export default function ManualCheckIn({ event, rsvps, checkIns, onCheckIn, onClo
                   placeholder="Search by name or email..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF]"
+                  className="pl-10 bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25"
                   autoFocus
                 />
               </div>
@@ -135,7 +135,7 @@ export default function ManualCheckIn({ event, rsvps, checkIns, onCheckIn, onClo
                       transition={{ delay: index * 0.05 }}
                     >
                       <Card 
-                        className="p-4 bg-[#3210FC]/10 border-[#3210FC]/30 hover:bg-[#3210FC]/20 hover:border-[#3210FC]/60 transition-all cursor-pointer"
+                        className="p-4 bg-white/[0.04] border-white/[0.08] hover:bg-white/[0.05] hover:border-[#3210FC]/60 transition-all cursor-pointer"
                         onClick={() => handleNameCheckIn(rsvp)}
                       >
                         <div className="flex items-center justify-between">
@@ -197,7 +197,7 @@ export default function ManualCheckIn({ event, rsvps, checkIns, onCheckIn, onClo
                     value={pinEntry}
                     onChange={(e) => setPinEntry(e.target.value.replace(/[^0-9]/g, ''))}
                     placeholder="● ● ● ● ●"
-                    className="text-center text-3xl font-bold tracking-widest bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF] h-16"
+                    className="text-center text-3xl font-bold tracking-widest bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25 h-16"
                     autoFocus
                   />
 
@@ -211,7 +211,7 @@ export default function ManualCheckIn({ event, rsvps, checkIns, onCheckIn, onClo
                   </Button>
                 </div>
 
-                <div className="bg-[#3210FC]/20 border border-[#3210FC]/50 rounded-lg p-4">
+                <div className="bg-white/[0.05] border border-white/[0.08] rounded-lg p-4">
                   <p className="text-[#727CFF] text-sm text-center">
                     Guests can find their PIN in their RSVP confirmation or event ticket
                   </p>

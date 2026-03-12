@@ -5,7 +5,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { ArrowLeft, RefreshCw, Database, AlertCircle } from "lucide-react";
+import { hasRole } from "@/lib/roles";
+import { ArrowLeft, RefreshCw, Database, AlertCircle, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import WordPressSyncStatus from "../components/staff/WordPressSyncStatus";
@@ -22,7 +23,7 @@ export default function StaffSync() {
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'admin')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -152,7 +153,10 @@ export default function StaffSync() {
                     Sync community member data from Circle.so
                   </p>
                   <div className="bg-purple-900/20 rounded-lg p-4 space-y-2">
-                    <p className="text-purple-200 text-sm">✓ Configured and ready</p>
+                    <div className="flex items-center gap-2 text-purple-200 text-sm">
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span>Configured and ready</span>
+                    </div>
                     <p className="text-purple-300 text-sm">
                       Syncs member profiles, bios, and profile photos
                     </p>
@@ -187,7 +191,10 @@ export default function StaffSync() {
                     Eventbrite syncing is configured and available per-event
                   </p>
                   <div className="bg-blue-900/20 rounded-lg p-4 space-y-2">
-                    <p className="text-blue-200 text-sm">✓ Configured and ready</p>
+                    <div className="flex items-center gap-2 text-blue-200 text-sm">
+                      <Check className="w-4 h-4 shrink-0" />
+                      <span>Configured and ready</span>
+                    </div>
                     <p className="text-blue-300 text-sm">
                       Sync individual events from Event Management or use bulk import
                     </p>
@@ -234,9 +241,9 @@ export default function StaffSync() {
           </motion.div>
 
           {/* Sync Best Practices */}
-          <Card className="bg-gradient-to-br from-[#3210FC]/10 to-transparent border-[#3210FC]/30 p-6">
+          <Card className="bg-gradient-to-br from-[#3210FC]/10 to-transparent border-white/[0.08] p-6">
             <h3 className="text-lg font-bold text-white mb-3">Sync Best Practices</h3>
-            <div className="space-y-2 text-[#FEFEFE] text-sm">
+            <div className="space-y-2 text-white/80 text-sm">
               <p>• <strong>WordPress Sync:</strong> Run daily or before major events to ensure member data is current</p>
               <p>• <strong>Eventbrite:</strong> Sync individual events 1-2 hours before event start time</p>
               <p>• <strong>Humanitix:</strong> Sync Marquee events the day before and again 1 hour before</p>

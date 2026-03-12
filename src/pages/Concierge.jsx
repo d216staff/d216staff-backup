@@ -32,7 +32,7 @@ export default function Concierge() {
   return (
     <div className="pb-6">
       {/* Hero */}
-      <div className="px-4 pt-6 pb-8 text-center">
+      <div className="px-4 pt-6 pb-8 text-center max-w-4xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -44,8 +44,8 @@ export default function Concierge() {
           <p className="text-[#727CFF] mb-6">
             Personal access to our wellness concierge team
           </p>
-          <div className="bg-gradient-to-r from-[#3210FC]/40 to-[#727CFF]/40 backdrop-blur-sm border border-[#3210FC]/50 rounded-2xl p-6">
-            <p className="text-[#FEFEFE] italic">
+          <div className="bg-gradient-to-r from-[#3210FC]/40 to-[#727CFF]/40 backdrop-blur-sm border border-white/[0.08] rounded-2xl p-6">
+            <p className="text-white/80 italic">
               Your healing journey starts with one decision—take the step toward the life you deserve.
             </p>
           </div>
@@ -53,7 +53,7 @@ export default function Concierge() {
       </div>
 
       {/* Steps */}
-      <div className="px-4 mb-8">
+      <div className="px-4 mb-8 max-w-4xl mx-auto">
         <h2 className="text-xl font-bold text-white mb-6 text-center">Your JourneyŌM Path</h2>
         <div className="space-y-4">
           {steps.map((step, index) => (
@@ -63,7 +63,7 @@ export default function Concierge() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: index * 0.1 }}
             >
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4">
+              <Card className="d216-glass rounded-2xl p-4">
                 <div className="flex gap-4">
                   <div className="flex-shrink-0">
                     <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#3210FC] to-[#727CFF] flex items-center justify-center">
@@ -87,9 +87,9 @@ export default function Concierge() {
       </div>
 
       {/* Features */}
-      <div className="px-4 mb-8">
+      <div className="px-4 mb-8 max-w-4xl mx-auto">
         <h2 className="text-xl font-bold text-white mb-4">What You Get</h2>
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent backdrop-blur-sm border-[#3210FC]/50 p-4 space-y-4">
+        <Card className="d216-glass rounded-2xl p-4 space-y-4">
           <div className="flex items-start gap-3">
             <div className="w-2 h-2 rounded-full bg-[#3210FC] mt-2" />
             <div>
@@ -122,7 +122,7 @@ export default function Concierge() {
       </div>
 
       {/* CTA */}
-      <div className="px-4">
+      <div className="px-4 max-w-4xl mx-auto">
         <Button 
           onClick={() => setAssessmentOpen(true)}
           className="w-full bg-gradient-to-r from-[#3210FC] to-[#727CFF] hover:from-[#2808d4] hover:to-[#5a6ce6] text-white py-6"

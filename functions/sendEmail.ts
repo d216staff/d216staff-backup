@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
+import { createClientFromRequest } from './_shared/base44-compat.ts';
 
 Deno.serve(async (req) => {
     try {
@@ -17,7 +17,7 @@ Deno.serve(async (req) => {
         switch (type) {
             case 'rsvp_confirmation':
                 emailContent = {
-                    subject: `🎉 You're confirmed for ${data.event_title}!`,
+                    subject: `You're confirmed for ${data.event_title}!`,
                     body: `
                         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                             <div style="background: linear-gradient(135deg, #3210FC 0%, #727CFF 100%); padding: 40px; text-align: center; border-radius: 10px 10px 0 0;">
@@ -25,18 +25,18 @@ Deno.serve(async (req) => {
                             </div>
                             
                             <div style="background: #f9f9f9; padding: 40px;">
-                                <h2 style="color: #3210FC; font-size: 24px;">You're Going! 🎉</h2>
+                                <h2 style="color: #3210FC; font-size: 24px;">You're Going!</h2>
                                 <p style="font-size: 16px; color: #333;">Hi ${data.user_name},</p>
                                 <p style="font-size: 16px; color: #333;">Your RSVP for <strong>${data.event_title}</strong> has been confirmed.</p>
                                 
                                 <div style="background: white; padding: 20px; border-radius: 10px; margin: 20px 0; border-left: 4px solid #3210FC;">
-                                    <h3 style="margin-top: 0; color: #3210FC;">📅 Event Details</h3>
+                                    <h3 style="margin-top: 0; color: #3210FC;">Event Details</h3>
                                     <p style="margin: 5px 0;"><strong>Date:</strong> ${data.event_date}</p>
                                     ${data.event_location ? `<p style="margin: 5px 0;"><strong>Location:</strong> ${data.event_location}</p>` : ''}
                                 </div>
 
                                 <div style="background: #fff3cd; padding: 20px; border-radius: 10px; margin: 20px 0; border-left: 4px solid #ffc107;">
-                                    <h3 style="margin-top: 0; color: #856404;">🎫 Your Check-In Information</h3>
+                                    <h3 style="margin-top: 0; color: #856404;">Your Check-In Information</h3>
                                     <p style="margin: 5px 0;"><strong>Check-In PIN:</strong> <span style="font-size: 24px; font-weight: bold; color: #3210FC; letter-spacing: 3px;">${data.pin}</span></p>
                                     <p style="font-size: 14px; color: #856404; margin-top: 10px;">✓ Present this PIN at the event entrance<br>✓ Or show your QR code from the app</p>
                                 </div>
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
 
             case 'welcome_member':
                 emailContent = {
-                    subject: `🌟 Welcome to District 216, ${data.user_name}!`,
+                    subject: `Welcome to District 216, ${data.user_name}!`,
                     body: `
                         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                             <div style="background: linear-gradient(135deg, #3210FC 0%, #727CFF 100%); padding: 40px; text-align: center; border-radius: 10px 10px 0 0;">
@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
                             </div>
                             
                             <div style="background: #f9f9f9; padding: 40px;">
-                                <h2 style="color: #3210FC; font-size: 24px;">Your Journey Begins Now 🚀</h2>
+                                <h2 style="color: #3210FC; font-size: 24px;">Your Journey Begins Now</h2>
                                 <p style="font-size: 16px; color: #333;">Hi ${data.user_name},</p>
                                 <p style="font-size: 16px; color: #333;">Welcome to the community! Your <strong>${data.membership_tier}</strong> membership is now active and ready to explore.</p>
                                 
@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
                                 </div>
 
                                 <div style="background: linear-gradient(135deg, #e8f4fd 0%, #f0e8ff 100%); padding: 25px; border-radius: 10px; margin: 20px 0;">
-                                    <h3 style="margin-top: 0; color: #3210FC;">🎯 Getting Started</h3>
+                                    <h3 style="margin-top: 0; color: #3210FC;">Getting Started</h3>
                                     <ul style="color: #333; line-height: 1.8; margin: 10px 0;">
                                         <li><strong>Browse Events</strong> — RSVP to upcoming gatherings</li>
                                         <li><strong>Watch Videos</strong> — Exclusive interviews & content</li>
@@ -112,11 +112,11 @@ Deno.serve(async (req) => {
 
             case 'event_reminder':
                 emailContent = {
-                    subject: `⏰ Reminder: ${data.event_title} is ${data.time_until}`,
+                    subject: `Reminder: ${data.event_title} is ${data.time_until}`,
                     body: `
                         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                             <div style="background: linear-gradient(135deg, #3210FC 0%, #727CFF 100%); padding: 40px; text-align: center; border-radius: 10px 10px 0 0;">
-                                <h1 style="color: white; margin: 0; font-size: 28px;">⏰ EVENT REMINDER</h1>
+                                <h1 style="color: white; margin: 0; font-size: 28px;">EVENT REMINDER</h1>
                             </div>
                             
                             <div style="background: #f9f9f9; padding: 40px;">
@@ -125,13 +125,13 @@ Deno.serve(async (req) => {
                                 <p style="font-size: 16px; color: #333;">Quick reminder that you're registered for <strong>${data.event_title}</strong> happening <strong>${data.time_until}</strong>!</p>
                                 
                                 <div style="background: white; padding: 20px; border-radius: 10px; margin: 20px 0; border-left: 4px solid #3210FC;">
-                                    <h3 style="margin-top: 0; color: #3210FC;">📅 Event Details</h3>
+                                    <h3 style="margin-top: 0; color: #3210FC;">Event Details</h3>
                                     <p style="margin: 5px 0;"><strong>Date & Time:</strong> ${data.event_date}</p>
                                     ${data.event_location ? `<p style="margin: 5px 0;"><strong>Location:</strong> ${data.event_location}</p>` : ''}
                                 </div>
 
                                 <div style="background: #fff3cd; padding: 20px; border-radius: 10px; margin: 20px 0;">
-                                    <p style="margin: 0; color: #856404;"><strong>🎫 Your Check-In PIN:</strong> <span style="font-size: 22px; font-weight: bold; color: #3210FC; letter-spacing: 3px;">${data.pin}</span></p>
+                                    <p style="margin: 0; color: #856404;"><strong>Your Check-In PIN:</strong> <span style="font-size: 22px; font-weight: bold; color: #3210FC; letter-spacing: 3px;">${data.pin}</span></p>
                                 </div>
 
                                 <div style="text-align: center; margin: 30px 0;">
@@ -152,11 +152,11 @@ Deno.serve(async (req) => {
 
             case 'check_in_confirmation':
                 emailContent = {
-                    subject: `✅ Thanks for attending ${data.event_title}!`,
+                    subject: `Thanks for attending ${data.event_title}!`,
                     body: `
                         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                             <div style="background: linear-gradient(135deg, #3210FC 0%, #727CFF 100%); padding: 40px; text-align: center; border-radius: 10px 10px 0 0;">
-                                <h1 style="color: white; margin: 0; font-size: 28px;">✅ THANKS FOR ATTENDING!</h1>
+                                <h1 style="color: white; margin: 0; font-size: 28px;">THANKS FOR ATTENDING!</h1>
                             </div>
                             
                             <div style="background: #f9f9f9; padding: 40px;">

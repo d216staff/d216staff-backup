@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
 import { 
   ArrowLeft, Search, Users, Star, Gift, UserCheck, 
   Calendar, MapPin, Clock, AlertCircle, Trash2, Edit, Plus
@@ -20,12 +22,16 @@ export default function StaffTonightList() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
+  const [showAddVolunteer, setShowAddVolunteer] = useState(false);
+  const [showAddComp, setShowAddComp] = useState(false);
+  const [volunteerForm, setVolunteerForm] = useState({ name: "", email: "", phone: "", role: "", notes: "" });
+  const [compForm, setCompForm] = useState({ name: "", email: "", phone: "", num_tickets: 1, reason: "VIP", notes: "" });
 
   const { data: user } = useQuery({
     queryKey: ['user'],
     queryFn: async () => {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      if (!user || !hasRole(user, 'volunteer')) {
         navigate(createPageUrl("Home"));
         return null;
       }
@@ -145,6 +151,36 @@ export default function StaffTonightList() {
     },
   });
 
+  const createVolunteerMutation = useMutation({
+    mutationFn: (data) => base44.entities.Volunteer.create({
+      ...data,
+      event_id: tonightEvent.id,
+      status: 'pending',
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tonight-volunteers'] });
+      setShowAddVolunteer(false);
+      setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "" });
+      toast.success('Volunteer added');
+    },
+    onError: (error) => toast.error(`Failed to add volunteer: ${error.message}`),
+  });
+
+  const createCompMutation = useMutation({
+    mutationFn: (data) => base44.entities.Comp.create({
+      ...data,
+      event_id: tonightEvent.id,
+      status: 'pending',
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tonight-comps'] });
+      setShowAddComp(false);
+      setCompForm({ name: "", email: "", phone: "", num_tickets: 1, reason: "VIP", notes: "" });
+      toast.success('Comp added');
+    },
+    onError: (error) => toast.error(`Failed to add comp: ${error.message}`),
+  });
+
   if (!user) return null;
 
   if (!tonightEvent) {
@@ -159,7 +195,7 @@ export default function StaffTonightList() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
             <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
             <h2 className="text-2xl font-bold text-white mb-3">No Event Selected</h2>
             <p className="text-[#727CFF] mb-6">
@@ -218,7 +254,7 @@ export default function StaffTonightList() {
             <Icon className="w-5 h-5" />
             {title} (0)
           </h3>
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
+          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-8 text-center">
             <p className="text-[#727CFF]">No results found for "{searchQuery}" in {title}</p>
           </Card>
         </div>
@@ -238,14 +274,14 @@ export default function StaffTonightList() {
   const renderList = (items, Icon, type, deleteMutation) => {
     if (items.length === 0 && !searchQuery) { // Only show "No X on list" if no items and no search query
       return (
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-8 text-center">
           <p className="text-[#727CFF]">No {type}s on the list</p>
         </Card>
       );
     }
     if (items.length === 0 && searchQuery) { // Show "No results" if search query is active
       return (
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-8 text-center">
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-8 text-center">
           <p className="text-[#727CFF]">No results found for "{searchQuery}"</p>
         </Card>
       );
@@ -265,10 +301,10 @@ export default function StaffTonightList() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.02 }}
             >
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-4 hover:border-[#3210FC] transition-all">
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4 hover:border-[#3210FC] transition-all">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3 flex-1">
-                    <div className="p-2 bg-[#3210FC]/20 rounded-lg">
+                    <div className="p-2 bg-white/[0.05] rounded-lg">
                       <Icon className="w-5 h-5 text-[#3210FC]" />
                     </div>
                     <div className="flex-1">
@@ -351,21 +387,21 @@ export default function StaffTonightList() {
           <h1 className="text-3xl font-bold text-white mb-2">Tonight's List</h1>
         </div>
 
-        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-6 mb-6">
+        <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-6 mb-6">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
               <h2 className="text-2xl font-bold text-white mb-3">{tonightEvent.title}</h2>
               <div className="space-y-2">
-                <div className="flex items-center gap-2 text-[#FEFEFE]">
+                <div className="flex items-center gap-2 text-white/80">
                   <Calendar className="w-4 h-4 text-[#727CFF]" />
                   {format(new Date(tonightEvent.date), "EEEE, MMMM d, yyyy")}
                 </div>
-                <div className="flex items-center gap-2 text-[#FEFEFE]">
+                <div className="flex items-center gap-2 text-white/80">
                   <Clock className="w-4 h-4 text-[#727CFF]" />
                   {format(new Date(tonightEvent.date), "h:mm a")}
                 </div>
                 {tonightEvent.location && (
-                  <div className="flex items-center gap-2 text-[#FEFEFE]">
+                  <div className="flex items-center gap-2 text-white/80">
                     <MapPin className="w-4 h-4 text-[#727CFF]" />
                     {tonightEvent.location}
                   </div>
@@ -388,13 +424,13 @@ export default function StaffTonightList() {
               placeholder="Search by name or email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 bg-[#3210FC]/20 border-[#3210FC]/50 text-white placeholder:text-[#727CFF] text-lg py-6"
+              className="pl-10 bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25 text-lg py-6"
             />
           </div>
         </div>
 
         <Tabs defaultValue="all" className="space-y-6">
-          <TabsList className="bg-[#3210FC]/20 border border-[#3210FC]/50 grid grid-cols-3 sm:grid-cols-6 w-full">
+          <TabsList className="bg-white/[0.05] border border-white/[0.08] grid grid-cols-3 sm:grid-cols-6 w-full">
             <TabsTrigger value="all">All ({totalCount})</TabsTrigger>
             <TabsTrigger value="volunteers">Volunteers ({volunteers.length})</TabsTrigger>
             <TabsTrigger value="comps">Comps ({comps.length})</TabsTrigger>
@@ -411,15 +447,15 @@ export default function StaffTonightList() {
             {renderListSection("Eventbrite", filteredEventbriteRsvps, Star, "eventbrite", deleteRsvpMutation)}
             
             {(totalCount === 0 && !searchQuery) && (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
                 <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-                <p className="text-[#FEFEFE]">No one on the list yet</p>
+                <p className="text-white/80">No one on the list yet</p>
               </Card>
             )}
             {(totalCount === 0 && searchQuery) && (
-              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-[#3210FC]/50 p-12 text-center">
+              <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
                 <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
-                <p className="text-[#FEFEFE]">No results found for "{searchQuery}" across all categories</p>
+                <p className="text-white/80">No results found for "{searchQuery}" across all categories</p>
               </Card>
             )}
           </TabsContent>
@@ -428,7 +464,7 @@ export default function StaffTonightList() {
             <div className="mb-4 flex justify-between items-center">
               <span className="text-xl font-bold text-white">Volunteers</span>
               <Button
-                onClick={() => navigate(createPageUrl("StaffVolunteers"))}
+                onClick={() => setShowAddVolunteer(true)}
                 className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
                 <Plus className="w-4 h-4 mr-2" />
@@ -442,7 +478,7 @@ export default function StaffTonightList() {
             <div className="mb-4 flex justify-between items-center">
               <span className="text-xl font-bold text-white">Comps</span>
               <Button
-                onClick={() => navigate(createPageUrl("StaffComps"))} // Assuming a StaffComps page exists
+                onClick={() => setShowAddComp(true)}
                 className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
                 <Plus className="w-4 h-4 mr-2" />
@@ -474,6 +510,156 @@ export default function StaffTonightList() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Add Volunteer Dialog */}
+      <Dialog open={showAddVolunteer} onOpenChange={setShowAddVolunteer}>
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-white text-2xl">Add Volunteer</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Name *</label>
+              <Input
+                value={volunteerForm.name}
+                onChange={(e) => setVolunteerForm({...volunteerForm, name: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+                placeholder="Full name"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Email *</label>
+              <Input
+                value={volunteerForm.email}
+                onChange={(e) => setVolunteerForm({...volunteerForm, email: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+                placeholder="email@example.com"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Phone</label>
+              <Input
+                value={volunteerForm.phone}
+                onChange={(e) => setVolunteerForm({...volunteerForm, phone: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Role / Task</label>
+              <Input
+                value={volunteerForm.role}
+                onChange={(e) => setVolunteerForm({...volunteerForm, role: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+                placeholder="Door Greeter, Setup Crew, etc."
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
+              <Input
+                value={volunteerForm.notes}
+                onChange={(e) => setVolunteerForm({...volunteerForm, notes: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+              />
+            </div>
+            <div className="flex gap-3 pt-4">
+              <Button variant="outline" onClick={() => setShowAddVolunteer(false)} className="flex-1 border-white/[0.08] text-[#727CFF]">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => createVolunteerMutation.mutate(volunteerForm)}
+                disabled={!volunteerForm.name || !volunteerForm.email || createVolunteerMutation.isPending}
+                className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              >
+                {createVolunteerMutation.isPending ? 'Adding...' : 'Add Volunteer'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Comp Dialog */}
+      <Dialog open={showAddComp} onOpenChange={setShowAddComp}>
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-white text-2xl">Add Comp</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Name *</label>
+              <Input
+                value={compForm.name}
+                onChange={(e) => setCompForm({...compForm, name: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+                placeholder="Full name"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Email</label>
+              <Input
+                value={compForm.email}
+                onChange={(e) => setCompForm({...compForm, email: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Phone</label>
+              <Input
+                value={compForm.phone}
+                onChange={(e) => setCompForm({...compForm, phone: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Tickets *</label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={compForm.num_tickets}
+                  onChange={(e) => setCompForm({...compForm, num_tickets: parseInt(e.target.value) || 1})}
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Reason *</label>
+                <select
+                  value={compForm.reason}
+                  onChange={(e) => setCompForm({...compForm, reason: e.target.value})}
+                  className="w-full rounded-md bg-white/[0.05] border border-white/[0.08] text-white px-3 py-2 text-sm"
+                >
+                  <option value="VIP">VIP</option>
+                  <option value="Press">Press</option>
+                  <option value="Partner">Partner</option>
+                  <option value="Speaker">Speaker</option>
+                  <option value="Sponsor">Sponsor</option>
+                  <option value="Staff">Staff</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
+              <Input
+                value={compForm.notes}
+                onChange={(e) => setCompForm({...compForm, notes: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+              />
+            </div>
+            <div className="flex gap-3 pt-4">
+              <Button variant="outline" onClick={() => setShowAddComp(false)} className="flex-1 border-white/[0.08] text-[#727CFF]">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => createCompMutation.mutate(compForm)}
+                disabled={!compForm.name || createCompMutation.isPending}
+                className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              >
+                {createCompMutation.isPending ? 'Adding...' : 'Add Comp'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.4';
+import { createClientFromRequest } from './_shared/base44-compat.ts';
 
 Deno.serve(async (req) => {
     try {
