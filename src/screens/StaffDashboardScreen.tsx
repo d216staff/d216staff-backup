@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { useAuth } from '../lib/AuthContext';
@@ -27,7 +27,7 @@ const STAFF_SECTIONS = [
 export default function StaffDashboardScreen({ navigation }: any) {
   const { user } = useAuth();
 
-  const { data: allEvents = [], isLoading } = useQuery({
+  const { data: allEvents = [], isLoading, isRefetching, refetch } = useQuery({
     queryKey: ['all-staff-events'],
     queryFn: () => base44.entities.Event.list('-date', 100),
     enabled: !!user,
@@ -72,6 +72,7 @@ export default function StaffDashboardScreen({ navigation }: any) {
     <ScrollView
       style={{ flex: 1, backgroundColor: COLORS.background }}
       contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={COLORS.primary} />}
     >
       <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold', marginBottom: SPACING.sm }}>
         D216 Staff Dashboard

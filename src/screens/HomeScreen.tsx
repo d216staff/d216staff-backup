@@ -1,18 +1,20 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { View, Text, ScrollView, TouchableOpacity, Image, RefreshControl } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Icon } from '../components/ui/Icon';
+import { LoadingScreen } from '../components/ui/Common';
 import { format } from 'date-fns';
 
 export default function HomeScreen({ navigation }: any) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
 
-  const { data: events = [] } = useQuery({
+  const { data: events = [], isLoading: eventsLoading, isRefetching } = useQuery({
     queryKey: ['upcoming-events'],
     queryFn: async () => {
       const all = await base44.entities.Event.list('date', 50);
@@ -20,16 +22,24 @@ export default function HomeScreen({ navigation }: any) {
     },
   });
 
-  const { data: articles = [] } = useQuery({
+  const { data: articles = [], isLoading: articlesLoading } = useQuery({
     queryKey: ['latest-articles'],
     queryFn: () => base44.entities.Article.list('-created_date', 5),
   });
+
+  const handleRefresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['upcoming-events'] });
+    queryClient.invalidateQueries({ queryKey: ['latest-articles'] });
+  };
+
+  if (eventsLoading && articlesLoading) return <LoadingScreen message="Loading..." />;
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: COLORS.background }}
       contentContainerStyle={{ paddingBottom: 100 }}
       showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={handleRefresh} tintColor={COLORS.primary} />}
     >
       {/* Welcome */}
       {user && (

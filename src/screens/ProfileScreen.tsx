@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, RefreshControl } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
@@ -21,14 +21,14 @@ export default function ProfileScreen({ navigation }: any) {
   const [signUpName, setSignUpName] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
-  const { data: member } = useQuery({
+  const { data: member, refetch: refetchMember, isRefetching } = useQuery({
     queryKey: ['my-member', user?.email],
     queryFn: () => base44.entities.Member.filter({ created_by: user?.email }),
     enabled: !!user?.email,
     select: (data: any[]) => data[0] || null,
   });
 
-  const { data: orders = [] } = useQuery({
+  const { data: orders = [], refetch: refetchOrders } = useQuery({
     queryKey: ['my-orders', user?.email],
     queryFn: () => base44.entities.Order.filter({ user_email: user?.email }),
     enabled: !!user?.email,
@@ -142,6 +142,7 @@ export default function ProfileScreen({ navigation }: any) {
     <ScrollView
       style={{ flex: 1, backgroundColor: COLORS.background }}
       contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { refetchMember(); refetchOrders(); }} tintColor={COLORS.primary} />}
     >
       <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold', marginBottom: SPACING.lg }}>
         Profile

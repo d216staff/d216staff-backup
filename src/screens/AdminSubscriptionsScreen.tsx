@@ -13,7 +13,7 @@ import { Icon } from '../components/ui/Icon';
 
 const STATUSES = ['active', 'inactive', 'cancelled', 'past_due'];
 const BILLING_CYCLES = ['monthly', 'yearly'];
-const TIERS = ['INITIATE', 'ACOLYTE', 'ADEPT', 'ARCHON'];
+const TIERS = ['online', 'tdh', 'marquee', 'business'];
 const EMPTY_FORM = { user_email: '', user_name: '', plan_name: '', tier: '', status: 'active', billing_cycle: 'monthly', amount: '', start_date: '', end_date: '', auto_renew: true };
 
 export default function AdminSubscriptionsScreen({ navigation }: any) {

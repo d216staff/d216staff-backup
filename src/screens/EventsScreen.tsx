@@ -14,10 +14,18 @@ export default function EventsScreen({ navigation }: any) {
   const [activeTab, setActiveTab] = useState('upcoming');
   const [filterType, setFilterType] = useState('all');
 
-  const { data: events = [], isLoading, refetch } = useQuery({
+  const { data: events = [], isLoading, isRefetching, refetch } = useQuery({
     queryKey: ['events'],
     queryFn: () => base44.entities.Event.list('-date', 100),
   });
+
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ color: COLORS.textSecondary, fontSize: 16 }}>Loading events...</Text>
+      </View>
+    );
+  }
 
   const now = new Date();
   const upcomingEvents = events.filter((e: any) => new Date(e.date) >= now);
@@ -40,7 +48,7 @@ export default function EventsScreen({ navigation }: any) {
     <ScrollView
       style={{ flex: 1, backgroundColor: COLORS.background }}
       contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}
-      refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => refetch()} tintColor={COLORS.primaryLight} />}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => refetch()} tintColor={COLORS.primaryLight} />}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg }}>
         <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold' }}>
@@ -90,7 +98,7 @@ export default function EventsScreen({ navigation }: any) {
         <EmptyState title="No events found" subtitle="Try adjusting your filters" />
       ) : (
         displayEvents.map((event: any) => (
-          <TouchableOpacity key={event.id} style={{ marginBottom: SPACING.md }}>
+          <TouchableOpacity key={event.id} style={{ marginBottom: SPACING.md }} onPress={() => navigation.navigate('EventDetail', { event })} activeOpacity={0.7}>
             <Card variant={event.is_tonight_list ? 'highlighted' : 'default'}>
               {event.image_url && (
                 <Image

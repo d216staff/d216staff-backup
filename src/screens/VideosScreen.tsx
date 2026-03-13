@@ -1,21 +1,25 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, Linking } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, Linking, RefreshControl } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
+import { LoadingScreen } from '../components/ui/Common';
 
 export default function VideosScreen() {
-  const { data: videos = [] } = useQuery({
+  const { data: videos = [], isLoading, isRefetching, refetch } = useQuery({
     queryKey: ['videos'],
     queryFn: () => base44.entities.Video.list('-created_date', 50),
   });
+
+  if (isLoading) return <LoadingScreen message="Loading Videos..." />;
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: COLORS.background }}
       contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={COLORS.primary} />}
     >
       <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold', marginBottom: SPACING.lg }}>
         Videos

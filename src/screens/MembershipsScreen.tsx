@@ -12,28 +12,32 @@ import { Icon } from '../components/ui/Icon';
 
 const TIERS = [
   {
-    name: 'INITIATE',
+    name: 'online',
+    label: 'Online',
     price: '$10/mo',
-    color: COLORS.blue,
+    color: COLORS.tierOnline,
     features: ['Event access', 'Community forums', 'Newsletter'],
   },
   {
-    name: 'ACOLYTE',
+    name: 'tdh',
+    label: 'The District House',
     price: '$25/mo',
-    color: COLORS.purple,
-    features: ['All Initiate perks', '2 guest passes/year', 'Early event access', 'Member discounts'],
+    color: COLORS.tierTDH,
+    features: ['All Online perks', '2 guest passes/year', 'Early event access', 'Member discounts'],
   },
   {
-    name: 'ADEPT',
+    name: 'marquee',
+    label: 'Marquee',
     price: '$50/mo',
-    color: COLORS.primary,
-    features: ['All Acolyte perks', '6 guest passes/year', 'VIP areas', 'Workshop access', 'Exclusive content'],
+    color: COLORS.tierMarquee,
+    features: ['All TDH perks', '6 guest passes/year', 'VIP areas', 'Workshop access', 'Exclusive content'],
   },
   {
-    name: 'ARCHON',
+    name: 'business',
+    label: 'Business',
     price: '$100/mo',
-    color: COLORS.warning,
-    features: ['All Adept perks', '12 guest passes/year', 'Priority everything', 'Private events', 'Direct support line'],
+    color: COLORS.tierBusiness,
+    features: ['All Marquee perks', '12 guest passes/year', 'Priority everything', 'Private events', 'Direct support line'],
   },
 ];
 
@@ -85,7 +89,7 @@ export default function MembershipsScreen({ navigation }: any) {
             }}
           >
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md }}>
-              <Text style={{ color: tier.color, fontSize: 20, fontWeight: 'bold' }}>{tier.name}</Text>
+              <Text style={{ color: tier.color, fontSize: 20, fontWeight: 'bold' }}>{tier.label}</Text>
               <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: '600' }}>{tier.price}</Text>
             </View>
 

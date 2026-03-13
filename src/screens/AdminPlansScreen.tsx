@@ -11,14 +11,14 @@ import { Input } from '../components/ui/Input';
 import { HeaderBack, StatsCard, LoadingScreen } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 
-const TIER_COLORS: Record<string, string> = { INITIATE: COLORS.blue, ACOLYTE: COLORS.purple, ADEPT: COLORS.primary, ARCHON: COLORS.warning };
+const TIER_COLORS: Record<string, string> = { online: COLORS.tierOnline, tdh: COLORS.tierTDH, marquee: COLORS.tierMarquee, business: COLORS.tierBusiness };
 const EMPTY_FORM = { name: '', tier: '', monthly_price: '', yearly_price: '', guest_passes: '', features: '', is_active: true, is_popular: false };
 
 const DEFAULT_PLANS = [
-  { name: 'Initiate', tier: 'INITIATE', monthly_price: 10, yearly_price: 100, guest_passes: 0, features: 'Online access, Community forum', is_active: true },
-  { name: 'Acolyte', tier: 'ACOLYTE', monthly_price: 25, yearly_price: 250, guest_passes: 2, features: 'All Initiate perks, 2 guest passes, Early access', is_active: true },
-  { name: 'Adept', tier: 'ADEPT', monthly_price: 50, yearly_price: 500, guest_passes: 6, features: 'All Acolyte perks, 6 guest passes, VIP events, Priority access', is_active: true, is_popular: true },
-  { name: 'Archon', tier: 'ARCHON', monthly_price: 100, yearly_price: 1000, guest_passes: 12, features: 'All Adept perks, 12 guest passes, Private events, Concierge', is_active: true },
+  { name: 'Online', tier: 'online', monthly_price: 10, yearly_price: 100, guest_passes: 0, features: 'Online access, Community forum', is_active: true },
+  { name: 'TDH', tier: 'tdh', monthly_price: 25, yearly_price: 250, guest_passes: 2, features: 'All Online perks, 2 guest passes, Early access', is_active: true },
+  { name: 'Marquee', tier: 'marquee', monthly_price: 50, yearly_price: 500, guest_passes: 6, features: 'All TDH perks, 6 guest passes, VIP events, Priority access', is_active: true, is_popular: true },
+  { name: 'Business', tier: 'business', monthly_price: 100, yearly_price: 1000, guest_passes: 12, features: 'All Marquee perks, 12 guest passes, Private events, Concierge', is_active: true },
 ];
 
 export default function AdminPlansScreen({ navigation }: any) {

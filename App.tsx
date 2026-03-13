@@ -33,6 +33,7 @@ import ConciergeScreen from './src/screens/ConciergeScreen';
 import MarketplaceScreen from './src/screens/MarketplaceScreen';
 import MediaLibraryScreen from './src/screens/MediaLibraryScreen';
 import CheckoutScreen from './src/screens/CheckoutScreen';
+import EventDetailScreen from './src/screens/EventDetailScreen';
 
 // Staff screens
 import StaffDashboardScreen from './src/screens/StaffDashboardScreen';
@@ -202,6 +203,7 @@ function AppNavigator() {
       <Stack.Screen name="Marketplace" component={withSafeArea(MarketplaceScreen)} />
       <Stack.Screen name="MediaLibrary" component={withSafeArea(MediaLibraryScreen)} />
       <Stack.Screen name="Checkout" component={withSafeArea(CheckoutScreen)} />
+      <Stack.Screen name="EventDetail" component={withSafeArea(EventDetailScreen)} />
 
       {/* Staff screens */}
       <Stack.Screen name="StaffDashboard" component={withSafeArea(StaffDashboardScreen)} />

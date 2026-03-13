@@ -103,36 +103,42 @@ export default function CommunityScreen() {
           gap: SPACING.sm,
         }}
       >
-        <TextInput
-          value={message}
-          onChangeText={setMessage}
-          placeholder="Type a message..."
-          placeholderTextColor={COLORS.textMuted}
-          style={{
-            flex: 1,
-            backgroundColor: COLORS.inputBg,
-            borderWidth: 1,
-            borderColor: COLORS.inputBorder,
-            borderRadius: RADIUS.md,
-            paddingHorizontal: SPACING.md,
-            paddingVertical: SPACING.md,
-            color: COLORS.white,
-            fontSize: 15,
-          }}
-          multiline
-        />
-        <TouchableOpacity
-          onPress={() => {
-            if (message.trim()) sendMessageMutation.mutate(message.trim());
-          }}
-          style={{
-            backgroundColor: COLORS.primary,
-            borderRadius: RADIUS.md,
-            padding: SPACING.md,
-          }}
-        >
-          <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 14 }}>Send</Text>
-        </TouchableOpacity>
+        {user ? (
+          <>
+            <TextInput
+              value={message}
+              onChangeText={setMessage}
+              placeholder="Type a message..."
+              placeholderTextColor={COLORS.textMuted}
+              style={{
+                flex: 1,
+                backgroundColor: COLORS.inputBg,
+                borderWidth: 1,
+                borderColor: COLORS.inputBorder,
+                borderRadius: RADIUS.md,
+                paddingHorizontal: SPACING.md,
+                paddingVertical: SPACING.md,
+                color: COLORS.white,
+                fontSize: 15,
+              }}
+              multiline
+            />
+            <TouchableOpacity
+              onPress={() => {
+                if (message.trim()) sendMessageMutation.mutate(message.trim());
+              }}
+              style={{
+                backgroundColor: COLORS.primary,
+                borderRadius: RADIUS.md,
+                padding: SPACING.md,
+              }}
+            >
+              <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 14 }}>Send</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <Text style={{ color: COLORS.textSecondary, fontSize: 14, flex: 1, textAlign: 'center', paddingVertical: SPACING.sm }}>Sign in to join the conversation</Text>
+        )
       </View>
     </View>
   );
