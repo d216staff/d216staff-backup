@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, FlatList } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, FlatList, ImageBackground } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { useAuth } from '../lib/AuthContext';
-import { COLORS, SPACING, RADIUS } from '../lib/theme';
+import { COLORS, SPACING, RADIUS, SHADOWS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { TabBar } from '../components/ui/Common';
+import { Icon } from '../components/ui/Icon';
 import { format } from 'date-fns';
+
+const HERO_IMG = require('../../assets/community-event.png');
 
 const CHANNELS = [
   { key: 'general', label: 'General' },
@@ -49,10 +53,21 @@ export default function CommunityScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.background }}>
-      <View style={{ padding: SPACING.lg, paddingBottom: 0 }}>
-        <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold', marginBottom: SPACING.md }}>
-          Community
-        </Text>
+      {/* Hero Banner */}
+      <ImageBackground source={HERO_IMG} style={{ height: 140 }} imageStyle={{ resizeMode: 'cover' }}>
+        <LinearGradient
+          colors={['rgba(13,6,40,0.3)', 'rgba(50,16,252,0.3)', 'rgba(32,18,77,1)']}
+          style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: SPACING.lg, paddingBottom: SPACING.sm }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <Icon name="chatbubbles" size={22} color={COLORS.primary} />
+            <Text style={{ color: COLORS.white, fontSize: 24, fontWeight: '800' }}>Community</Text>
+          </View>
+          <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12 }}>Connect with fellow D216 members</Text>
+        </LinearGradient>
+      </ImageBackground>
+
+      <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm }}>
         <TabBar tabs={CHANNELS} activeTab={activeChannel} onTabChange={setActiveChannel} />
       </View>
 
@@ -138,7 +153,7 @@ export default function CommunityScreen() {
           </>
         ) : (
           <Text style={{ color: COLORS.textSecondary, fontSize: 14, flex: 1, textAlign: 'center', paddingVertical: SPACING.sm }}>Sign in to join the conversation</Text>
-        )
+        )}
       </View>
     </View>
   );

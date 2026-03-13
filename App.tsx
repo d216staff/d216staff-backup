@@ -193,6 +193,7 @@ function AppNavigator() {
 
       {/* Public screens */}
       <Stack.Screen name="About" component={withSafeArea(AboutScreen)} />
+      <Stack.Screen name="Login" component={withSafeArea(ProfileScreen)} />
       <Stack.Screen name="Memberships" component={withSafeArea(MembershipsScreen)} />
       <Stack.Screen name="Shop" component={withSafeArea(ShopScreen)} />
       <Stack.Screen name="ArticleView" component={withSafeArea(ArticleViewScreen)} />

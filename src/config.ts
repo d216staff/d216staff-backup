@@ -9,6 +9,11 @@ export const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'e
 // Google Calendar API (optional)
 export const GOOGLE_CALENDAR_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CALENDAR_CLIENT_ID || '';
 
+// Authorize.net payment config
+export const AUTHNET_API_LOGIN_ID = process.env.EXPO_PUBLIC_AUTHNET_API_LOGIN_ID || '79sKCf33Ea';
+export const AUTHNET_CLIENT_KEY = process.env.EXPO_PUBLIC_AUTHNET_CLIENT_KEY || '5pdAHJSaH3346pgjY9vc2dnt4qsFWCQzxsq33ZETP6qMb98GU2m96a95UkLh9rpx';
+export const AUTHNET_SANDBOX = (process.env.EXPO_PUBLIC_AUTHNET_SANDBOX || 'false') === 'true';
+
 // External integration keys (used by Edge Functions, not exposed in app)
 // Set these as Supabase secrets via: supabase secrets set KEY=value
 // WORDPRESS_URL, WORDPRESS_APP_PASSWORD

@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Share } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Share, TextInput } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { useAuth } from '../lib/AuthContext';
@@ -14,6 +14,8 @@ import { format } from 'date-fns';
 export default function StaffDoorSalesScreen({ navigation }: any) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [guestName, setGuestName] = useState('');
+  const [ticketPrice, setTicketPrice] = useState('15');
 
   const { data: tonightEvent } = useQuery({
     queryKey: ['tonight-event'],
@@ -36,13 +38,15 @@ export default function StaffDoorSalesScreen({ navigation }: any) {
     enabled: !!tonightEvent,
   });
 
-  const generateQRMutation = useMutation({
+  // Free door entry (comp/guest list)
+  const generateFreeMutation = useMutation({
     mutationFn: async () => {
       const pin = Math.floor(10000 + Math.random() * 90000).toString();
+      const name = guestName.trim() || `Door Guest #${pin}`;
       const rsvp = await base44.entities.RSVP.create({
         event_id: tonightEvent.id,
         user_email: `door-${pin}@door-sale.local`,
-        user_name: `Door Sale #${pin}`,
+        user_name: name,
         status: 'going',
         pin,
         source: 'door_sale',
@@ -51,10 +55,31 @@ export default function StaffDoorSalesScreen({ navigation }: any) {
       return rsvp;
     },
     onSuccess: (rsvp: any) => {
+      setGuestName('');
       queryClient.invalidateQueries({ queryKey: ['door-rsvps'] });
-      Alert.alert('Door Sale Created', `PIN: ${rsvp.pin}\n\nShare this PIN with the guest for check-in.`);
+      Alert.alert('Guest Added', `PIN: ${rsvp.pin}\nName: ${rsvp.user_name}\n\nShare this PIN for check-in.`);
     },
   });
+
+  // Paid door entry → navigate to checkout
+  const handlePaidEntry = () => {
+    const price = parseFloat(ticketPrice);
+    if (isNaN(price) || price <= 0) {
+      Alert.alert('Invalid Price', 'Enter a valid ticket price.');
+      return;
+    }
+    const name = guestName.trim() || 'Door Sale Guest';
+    navigation.navigate('Checkout', {
+      type: 'shop',
+      items: [{
+        id: `door-${Date.now()}`,
+        name: `${tonightEvent.title} — Door Ticket (${name})`,
+        price,
+        quantity: 1,
+      }],
+      amount: price,
+    });
+  };
 
   if (!tonightEvent) {
     return (
@@ -63,6 +88,9 @@ export default function StaffDoorSalesScreen({ navigation }: any) {
         <Card style={{ padding: SPACING.xl, alignItems: 'center' }}>
           <Icon name="warning" size={48} color={COLORS.warning || '#FFA500'} />
           <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginTop: SPACING.md, marginBottom: SPACING.sm }}>No Event Selected</Text>
+          <Text style={{ color: COLORS.textSecondary, fontSize: 12, textAlign: 'center', marginBottom: SPACING.lg }}>
+            Mark an event as "Tonight's List" from Staff Events to enable door sales.
+          </Text>
           <Button title="Go to Events" onPress={() => navigation.navigate('StaffEvents')} />
         </Card>
       </ScrollView>
@@ -81,41 +109,94 @@ export default function StaffDoorSalesScreen({ navigation }: any) {
 
       {/* Event Info */}
       <Card variant="orange" style={{ marginBottom: SPACING.lg }}>
-        <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold' }}>{tonightEvent.title}</Text>
+        <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>{tonightEvent.title}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.sm }}>
-          <Icon name="calendar" size={13} color={COLORS.textSecondary} style={{ marginRight: 4 }} />
-          <Text style={{ color: COLORS.textSecondary, fontSize: 13 }}>
+          <Icon name="calendar" size={12} color={COLORS.textSecondary} style={{ marginRight: 4 }} />
+          <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>
             {format(new Date(tonightEvent.date), "MMM d, yyyy 'at' h:mm a")}
           </Text>
         </View>
       </Card>
 
       {/* Stats */}
-      <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.xl }}>
+      <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg }}>
         <StatsCard title="Door Sales" value={doorSalesTotal} subtitle="total" color={COLORS.orange} />
         <StatsCard title="Checked In" value={checkedIn} subtitle="guests" color={COLORS.success} />
         <StatsCard title="Pending" value={doorSalesTotal - checkedIn} subtitle="guests" color={COLORS.warning} />
       </View>
 
-      {/* Generate Button */}
-      <Button
-        title="Generate Door Sale QR/PIN"
-        onPress={() => generateQRMutation.mutate()}
-        loading={generateQRMutation.isPending}
-        style={{ marginBottom: SPACING.xl }}
-      />
+      {/* New Door Sale */}
+      <Card style={{ marginBottom: SPACING.lg }}>
+        <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '700', marginBottom: SPACING.md }}>
+          New Door Entry
+        </Text>
+        <View style={{ marginBottom: SPACING.md }}>
+          <Text style={{ color: COLORS.textSecondary, fontSize: 11, fontWeight: '600', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            Guest Name (optional)
+          </Text>
+          <TextInput
+            value={guestName}
+            onChangeText={setGuestName}
+            placeholder="Guest name"
+            placeholderTextColor={COLORS.textMuted}
+            autoCapitalize="words"
+            style={{
+              backgroundColor: COLORS.inputBg,
+              borderWidth: 1, borderColor: COLORS.inputBorder,
+              borderRadius: RADIUS.md,
+              padding: SPACING.md,
+              color: COLORS.white, fontSize: 14,
+            }}
+          />
+        </View>
+        <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
+          <View style={{ flex: 1 }}>
+            <Button
+              title="Free Entry"
+              variant="outline"
+              onPress={() => generateFreeMutation.mutate()}
+              loading={generateFreeMutation.isPending}
+              fullWidth
+            />
+          </View>
+          <View style={{ flex: 1, flexDirection: 'row', gap: SPACING.xs }}>
+            <View style={{ width: 70 }}>
+              <TextInput
+                value={ticketPrice}
+                onChangeText={setTicketPrice}
+                keyboardType="decimal-pad"
+                style={{
+                  backgroundColor: COLORS.inputBg,
+                  borderWidth: 1, borderColor: COLORS.inputBorder,
+                  borderRadius: RADIUS.md, padding: SPACING.md,
+                  color: COLORS.white, fontSize: 14, textAlign: 'center',
+                }}
+                placeholder="$"
+                placeholderTextColor={COLORS.textMuted}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                title={`Charge $${ticketPrice}`}
+                onPress={handlePaidEntry}
+                fullWidth
+              />
+            </View>
+          </View>
+        </View>
+      </Card>
 
       {/* Door Sale List */}
-      <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.md }}>
-        Door Sale Entries
+      <Text style={{ color: COLORS.white, fontSize: 15, fontWeight: '700', marginBottom: SPACING.md }}>
+        Door Entries
       </Text>
 
       {doorSaleRsvps.length === 0 ? (
         <Card style={{ padding: SPACING.xl, alignItems: 'center' }}>
-          <Icon name="ticket" size={48} color={COLORS.textSecondary} />
-          <Text style={{ color: COLORS.white, fontSize: 16, marginTop: SPACING.md }}>No door sales yet</Text>
-          <Text style={{ color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.sm }}>
-            Generate a door sale QR code or PIN for walk-in guests
+          <Icon name="ticket" size={36} color={COLORS.textSecondary} />
+          <Text style={{ color: COLORS.white, fontSize: 14, marginTop: SPACING.md }}>No door entries yet</Text>
+          <Text style={{ color: COLORS.textSecondary, textAlign: 'center', fontSize: 12, marginTop: SPACING.sm }}>
+            Add walk-in guests above
           </Text>
         </Card>
       ) : (
@@ -126,23 +207,24 @@ export default function StaffDoorSalesScreen({ navigation }: any) {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
-                    <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 16 }}>
-                      PIN: {rsvp.pin}
+                    <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 14 }}>
+                      {rsvp.user_name}
                     </Text>
                     {isCheckedIn && <Badge color={COLORS.success}>In</Badge>}
                   </View>
-                  <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginTop: 4 }}>
-                    Created {format(new Date(rsvp.rsvp_date || rsvp.created_date), "h:mm a")}
+                  <Text style={{ color: COLORS.textMuted, fontSize: 11, marginTop: 2 }}>
+                    PIN: {rsvp.pin} · {format(new Date(rsvp.rsvp_date || rsvp.created_date), "h:mm a")}
                   </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => {
                     Share.share({
-                      message: `D216 Event - ${tonightEvent.title}\nYour PIN: ${rsvp.pin}\nShow this at check-in.`,
+                      message: `D216 Event - ${tonightEvent.title}\nGuest: ${rsvp.user_name}\nPIN: ${rsvp.pin}\nShow this at check-in.`,
                     });
                   }}
+                  style={{ padding: SPACING.sm }}
                 >
-                  <Text style={{ color: COLORS.primary, fontSize: 16, padding: SPACING.sm }}><Icon name="share" size={16} color={COLORS.primary} /> Share</Text>
+                  <Icon name="share" size={18} color={COLORS.primary} />
                 </TouchableOpacity>
               </View>
             </Card>

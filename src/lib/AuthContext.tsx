@@ -1,5 +1,10 @@
 import React, { createContext, useState, useContext, useEffect, ReactNode } from 'react';
+import * as WebBrowser from 'expo-web-browser';
+import { makeRedirectUri } from 'expo-auth-session';
 import { supabase } from '../api/base44Client';
+
+// Dismisses the web browser popup if left open
+WebBrowser.maybeCompleteAuthSession();
 
 /** Hardcoded super-admin emails that should always have admin role */
 const SUPER_ADMINS = ['chapsworth@gmail.com'];
@@ -12,6 +17,9 @@ interface AuthContextType {
   logout: () => void;
   login: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, fullName?: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  sendMagicLink: (email: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   checkAuth: () => Promise<void>;
 }
 
@@ -130,6 +138,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await checkAuth();
   };
 
+  /** Google OAuth via system browser */
+  const signInWithGoogle = async () => {
+    const redirectUri = makeRedirectUri({ scheme: 'd216', path: 'auth/callback' });
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: redirectUri,
+        skipBrowserRedirect: true,
+      },
+    });
+    if (error) throw error;
+    if (!data?.url) throw new Error('No OAuth URL returned');
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUri);
+
+    if (result.type === 'success' && result.url) {
+      const url = result.url;
+      // PKCE flow — code in query params
+      const urlObj = new URL(url);
+      const code = urlObj.searchParams.get('code');
+      if (code) {
+        const { error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
+        if (exchangeErr) throw exchangeErr;
+        return;
+      }
+      // Implicit flow fallback — tokens in hash fragment
+      const hashParams = new URLSearchParams(url.split('#')[1] || '');
+      const access_token = hashParams.get('access_token');
+      const refresh_token = hashParams.get('refresh_token');
+      if (access_token && refresh_token) {
+        const { error: sessionErr } = await supabase.auth.setSession({ access_token, refresh_token });
+        if (sessionErr) throw sessionErr;
+      }
+    }
+  };
+
+  /** Send magic link (passwordless) sign-in email */
+  const sendMagicLink = async (email: string) => {
+    const redirectUri = makeRedirectUri({ scheme: 'd216', path: 'auth/callback' });
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: redirectUri },
+    });
+    if (error) throw error;
+  };
+
+  /** Send password reset email */
+  const resetPassword = async (email: string) => {
+    const redirectUri = makeRedirectUri({ scheme: 'd216', path: 'auth/callback' });
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: redirectUri,
+    });
+    if (error) throw error;
+  };
+
   const logout = async () => {
     await supabase.auth.signOut();
     setUser(null);
@@ -138,7 +201,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isAuthenticated, isLoadingAuth, authError, logout, login, signUp, checkAuth }}
+      value={{ user, isAuthenticated, isLoadingAuth, authError, logout, login, signUp, signInWithGoogle, sendMagicLink, resetPassword, checkAuth }}
     >
       {children}
     </AuthContext.Provider>

@@ -88,14 +88,25 @@ export function AppHeader({ navigation }: AppHeaderProps) {
             style={styles.logoContainer}
             activeOpacity={0.7}
           >
-            <View style={styles.logoIcon}>
-              <Ionicons name="diamond" size={18} color={COLORS.white} />
-            </View>
-            <Text style={styles.logoText}>DISTRICT 216</Text>
+            <Image
+              source={require('../../../assets/logo-icon.png')}
+              style={{ width: 30, height: 30 }}
+              resizeMode="contain"
+            />
+            <Text style={styles.logoText}>DISTRICT <Text style={{ fontWeight: '900' }}>216</Text></Text>
           </TouchableOpacity>
 
           {/* Right actions */}
           <View style={styles.headerActions}>
+            {/* Camera — quick access */}
+            <TouchableOpacity
+              onPress={() => navigation.navigate('EventScanner')}
+              style={styles.headerBtn}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="camera-outline" size={20} color="rgba(255,255,255,0.7)" />
+            </TouchableOpacity>
+
             {/* QR Scanner — staff only */}
             {isVolunteer(user) && (
               <TouchableOpacity
@@ -117,6 +128,15 @@ export function AppHeader({ navigation }: AppHeaderProps) {
                 <Ionicons name="add" size={20} color={COLORS.white} />
               </TouchableOpacity>
             )}
+
+            {/* Members */}
+            <TouchableOpacity
+              onPress={() => navigateScreen(navigation, 'Memberships')}
+              style={styles.headerBtn}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="people-outline" size={20} color="rgba(255,255,255,0.7)" />
+            </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => navigateScreen(navigation, 'Events')}
@@ -288,9 +308,11 @@ function SideMenu({ visible, onClose, navigation }: SideMenuProps) {
         {/* Header */}
         <View style={styles.drawerHeader}>
           <View style={styles.drawerBrand}>
-            <View style={styles.logoIcon}>
-              <Ionicons name="diamond" size={16} color={COLORS.white} />
-            </View>
+            <Image
+              source={require('../../../assets/logo-icon.png')}
+              style={{ width: 26, height: 26 }}
+              resizeMode="contain"
+            />
             <Text style={styles.drawerTitle}>DISTRICT 216</Text>
           </View>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, RefreshControl, ImageBackground, Image } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../lib/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
-import { COLORS, SPACING, RADIUS } from '../lib/theme';
+import { COLORS, SPACING, RADIUS, SHADOWS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -12,14 +13,19 @@ import { TabBar, EmptyState } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 import { format } from 'date-fns';
 
+const HERO_IMG = require('../../assets/hero-event-3.jpg');
+const LOGO_ICON = require('../../assets/logo-icon.png');
+const COMMUNITY_IMG = require('../../assets/community-event.png');
+
 export default function ProfileScreen({ navigation }: any) {
-  const { user, isAuthenticated, logout, login, signUp } = useAuth();
+  const { user, isAuthenticated, logout, login, signUp, signInWithGoogle, sendMagicLink, resetPassword } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
   const [signUpName, setSignUpName] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
 
   const { data: member, refetch: refetchMember, isRefetching } = useQuery({
     queryKey: ['my-member', user?.email],
@@ -41,6 +47,7 @@ export default function ProfileScreen({ navigation }: any) {
         return;
       }
       setAuthLoading(true);
+      setAuthMessage(null);
       try {
         if (isSignUp) {
           await signUp(loginEmail.trim(), loginPassword.trim(), signUpName.trim());
@@ -54,18 +61,104 @@ export default function ProfileScreen({ navigation }: any) {
       }
     };
 
+    const handleGoogle = async () => {
+      setAuthLoading(true);
+      setAuthMessage(null);
+      try {
+        await signInWithGoogle();
+      } catch (err: any) {
+        Alert.alert('Error', err?.message || 'Google sign in failed');
+      } finally {
+        setAuthLoading(false);
+      }
+    };
+
+    const handleMagicLink = async () => {
+      if (!loginEmail.trim()) {
+        Alert.alert('Enter Email', 'Type your email above, then tap Magic Link');
+        return;
+      }
+      setAuthLoading(true);
+      setAuthMessage(null);
+      try {
+        await sendMagicLink(loginEmail.trim());
+        setAuthMessage('Check your email for a sign-in link!');
+      } catch (err: any) {
+        Alert.alert('Error', err?.message || 'Failed to send magic link');
+      } finally {
+        setAuthLoading(false);
+      }
+    };
+
+    const handleForgotPassword = async () => {
+      if (!loginEmail.trim()) {
+        Alert.alert('Enter Email', 'Type your email above, then tap Forgot Password');
+        return;
+      }
+      setAuthLoading(true);
+      setAuthMessage(null);
+      try {
+        await resetPassword(loginEmail.trim());
+        setAuthMessage('Check your email for a password reset link!');
+      } catch (err: any) {
+        Alert.alert('Error', err?.message || 'Failed to send reset email');
+      } finally {
+        setAuthLoading(false);
+      }
+    };
+
     return (
       <ScrollView
         style={{ flex: 1, backgroundColor: COLORS.background }}
-        contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100, justifyContent: 'center' }}
+        contentContainerStyle={{ paddingBottom: 100 }}
       >
-        <View style={{ alignItems: 'center', marginBottom: SPACING.xxxl }}>
-          <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold' }}>
-            {isSignUp ? 'Create Account' : 'Sign In'}
-          </Text>
-          <Text style={{ color: COLORS.textSecondary, fontSize: 14, marginTop: SPACING.sm, textAlign: 'center' }}>
-            {isSignUp ? 'Join District 216' : 'Sign in to your D216 account'}
-          </Text>
+        {/* Hero Login Banner */}
+        <ImageBackground source={HERO_IMG} style={{ height: 220 }} imageStyle={{ resizeMode: 'cover' }}>
+          <LinearGradient
+            colors={['rgba(13,6,40,0.2)', 'rgba(50,16,252,0.35)', 'rgba(32,18,77,1)']}
+            style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: SPACING.lg }}
+          >
+            <Image source={LOGO_ICON} style={{ width: 56, height: 56, marginBottom: SPACING.sm }} resizeMode="contain" />
+            <Text style={{ color: COLORS.white, fontSize: 26, fontWeight: '800', letterSpacing: 1 }}>
+              {isSignUp ? 'Join District 216' : 'Welcome Back'}
+            </Text>
+            <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, marginTop: 4 }}>
+              {isSignUp ? 'Your psychedelic social club awaits' : 'Sign in to your D216 account'}
+            </Text>
+          </LinearGradient>
+        </ImageBackground>
+
+        <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg }}>
+
+        {/* Success / info message */}
+        {authMessage && (
+          <View style={{
+            backgroundColor: COLORS.success + '20', borderWidth: 1, borderColor: COLORS.success + '40',
+            borderRadius: RADIUS.md, padding: SPACING.md, marginBottom: SPACING.md,
+          }}>
+            <Text style={{ color: COLORS.success, fontSize: 13, textAlign: 'center' }}>{authMessage}</Text>
+          </View>
+        )}
+
+        {/* Google Sign-In */}
+        <TouchableOpacity
+          style={{
+            flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+            backgroundColor: '#fff', borderRadius: RADIUS.md, paddingVertical: 14, gap: 10,
+            marginBottom: SPACING.md, opacity: authLoading ? 0.6 : 1,
+          }}
+          onPress={handleGoogle}
+          disabled={authLoading}
+        >
+          <Text style={{ fontSize: 18 }}>G</Text>
+          <Text style={{ color: '#333', fontSize: 15, fontWeight: '600' }}>Continue with Google</Text>
+        </TouchableOpacity>
+
+        {/* Divider */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.md }}>
+          <View style={{ flex: 1, height: 1, backgroundColor: COLORS.cardBorder }} />
+          <Text style={{ color: COLORS.textMuted, marginHorizontal: SPACING.md, fontSize: 12 }}>or</Text>
+          <View style={{ flex: 1, height: 1, backgroundColor: COLORS.cardBorder }} />
         </View>
 
         {isSignUp && (
@@ -94,8 +187,18 @@ export default function ProfileScreen({ navigation }: any) {
           onChangeText={setLoginPassword}
           placeholder="Your password"
           secureTextEntry
-          containerStyle={{ marginBottom: SPACING.lg }}
+          containerStyle={{ marginBottom: SPACING.sm }}
         />
+
+        {/* Forgot password */}
+        {!isSignUp && (
+          <TouchableOpacity
+            style={{ alignItems: 'flex-end', marginBottom: SPACING.lg }}
+            onPress={handleForgotPassword}
+          >
+            <Text style={{ color: COLORS.primary, fontSize: 13 }}>Forgot password?</Text>
+          </TouchableOpacity>
+        )}
 
         <Button
           title={authLoading ? 'Please wait...' : isSignUp ? 'Create Account' : 'Sign In'}
@@ -105,9 +208,25 @@ export default function ProfileScreen({ navigation }: any) {
           disabled={authLoading}
         />
 
+        {/* Magic link option */}
+        {!isSignUp && (
+          <TouchableOpacity
+            style={{
+              marginTop: SPACING.md, alignItems: 'center', paddingVertical: SPACING.sm,
+              borderWidth: 1, borderColor: COLORS.cardBorder, borderRadius: RADIUS.md,
+            }}
+            onPress={handleMagicLink}
+            disabled={authLoading}
+          >
+            <Text style={{ color: COLORS.textSecondary, fontSize: 13 }}>
+              <Icon name="email" size={13} color={COLORS.textSecondary} /> Send me a magic link instead
+            </Text>
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity
           style={{ marginTop: SPACING.lg, alignItems: 'center' }}
-          onPress={() => setIsSignUp(!isSignUp)}
+          onPress={() => { setIsSignUp(!isSignUp); setAuthMessage(null); }}
         >
           <Text style={{ color: COLORS.primary, fontSize: 14 }}>
             {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
@@ -120,6 +239,7 @@ export default function ProfileScreen({ navigation }: any) {
         >
           <Text style={{ color: COLORS.primary, fontSize: 14 }}>Become a Member <Icon name="forward" size={12} color={COLORS.primary} /></Text>
         </TouchableOpacity>
+        </View>
       </ScrollView>
     );
   }
@@ -141,32 +261,37 @@ export default function ProfileScreen({ navigation }: any) {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: COLORS.background }}
-      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}
+      contentContainerStyle={{ paddingBottom: 100 }}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { refetchMember(); refetchOrders(); }} tintColor={COLORS.primary} />}
     >
-      <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold', marginBottom: SPACING.lg }}>
-        Profile
-      </Text>
-
-      {/* User Info Card */}
-      <Card variant="highlighted" style={{ marginBottom: SPACING.lg }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: COLORS.white, fontSize: 22, fontWeight: 'bold' }}>
-              {user?.full_name || 'User'}
-            </Text>
-            <Text style={{ color: COLORS.textSecondary, fontSize: 14, marginTop: SPACING.xs }}>
-              {user?.email}
-            </Text>
-            {member?.membership_tier && (
-              <Badge color={tierColors[member.membership_tier] || COLORS.primary} style={{ marginTop: SPACING.md }}>
-                {tierLabels[member.membership_tier] || member.membership_tier} Member
-              </Badge>
-            )}
+      {/* Profile Hero */}
+      <ImageBackground source={COMMUNITY_IMG} style={{ height: 160 }} imageStyle={{ resizeMode: 'cover' }}>
+        <LinearGradient
+          colors={['rgba(13,6,40,0.2)', 'rgba(168,85,247,0.3)', 'rgba(32,18,77,1)']}
+          style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: COLORS.white, fontSize: 24, fontWeight: '800' }}>
+                {user?.full_name || 'User'}
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, marginTop: 2 }}>
+                {user?.email}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {member?.membership_tier && (
+                <Badge color={tierColors[member.membership_tier] || COLORS.primary}>
+                  {tierLabels[member.membership_tier] || member.membership_tier}
+                </Badge>
+              )}
+              {user?.role === 'admin' && <Badge color={COLORS.warning}>Admin</Badge>}
+            </View>
           </View>
-          {user?.role === 'admin' && <Badge color={COLORS.warning}>Admin</Badge>}
-        </View>
-      </Card>
+        </LinearGradient>
+      </ImageBackground>
+
+      <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.md }}>
 
       {/* Member Stats */}
       {member && (
@@ -270,6 +395,7 @@ export default function ProfileScreen({ navigation }: any) {
           />
         </View>
       )}
+      </View>
     </ScrollView>
   );
 }

@@ -60,6 +60,8 @@ const FN_MAP: Record<string, string> = {
   sendBulkVolunteerMessage: 'send-bulk-volunteer-message',
   sendEmail: 'send-email',
   sendVolunteerReminders: 'send-volunteer-reminders',
+  sendEventReminders: 'send-event-reminders',
+  processPayment: 'process-payment',
 };
 
 // ── Sort-string parser ───────────────────────────────────────
