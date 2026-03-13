@@ -19,6 +19,7 @@ export default function EventDetailScreen({ navigation, route }: any) {
   const event = route?.params?.event;
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const isAdmin = user?.role === 'admin' || user?.role === 'manager';
 
   // Optionally fetch the latest version
   const { data: latestEvent, isRefetching, refetch } = useQuery({
@@ -235,6 +236,46 @@ export default function EventDetailScreen({ navigation, route }: any) {
           </View>
         )}
       </View>
+
+      {/* Admin FAB */}
+      {isAdmin && (
+        <View style={{ position: 'absolute', bottom: 24, right: 20, gap: 12, alignItems: 'flex-end' }}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('StaffEvents', { editEventId: e.id })}
+            style={{
+              flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.primary,
+              paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24,
+              shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
+            }}
+          >
+            <Icon name="edit" size={16} color={COLORS.white} style={{ marginRight: 6 }} />
+            <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 13 }}>Edit Event</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              Alert.alert('Delete Event', `Delete "${e.title}"?`, [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Delete', style: 'destructive', onPress: async () => {
+                  try {
+                    await base44.entities.Event.delete(e.id);
+                    queryClient.invalidateQueries({ queryKey: ['events'] });
+                    Alert.alert('Deleted');
+                    navigation.goBack();
+                  } catch (err: any) { Alert.alert('Error', err.message); }
+                }},
+              ]);
+            }}
+            style={{
+              flexDirection: 'row', alignItems: 'center', backgroundColor: '#ef4444',
+              paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24,
+              shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
+            }}
+          >
+            <Icon name="trash-2" size={16} color={COLORS.white} style={{ marginRight: 6 }} />
+            <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 13 }}>Delete</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </ScrollView>
   );
 }

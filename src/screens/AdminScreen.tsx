@@ -41,7 +41,14 @@ export default function AdminScreen({ navigation }: any) {
     { title: 'Staff Dashboard', screen: 'StaffDashboard', icon: 'bar-chart', desc: 'Full operations center' },
     { title: 'Subscription Plans', screen: 'AdminPlans', icon: 'card', desc: 'Manage membership plans' },
     { title: 'Subscriptions', screen: 'AdminSubscriptions', icon: 'clipboard', desc: 'View active subscriptions' },
-    { title: 'Media Library', screen: 'MediaLibrary', icon: 'folder', desc: 'Manage files and media' },
+    { title: 'Media Library', screen: 'MediaLibrary', icon: 'folder', desc: 'Upload & manage files' },
+    { title: 'Journal / Articles', screen: 'Journal', icon: 'document-text', desc: 'Create & edit articles' },
+    { title: 'Video Management', screen: 'Videos', icon: 'video', desc: 'Add & manage videos' },
+    { title: 'Shop & Products', screen: 'Shop', icon: 'bag', desc: 'Products, orders & inventory' },
+    { title: 'Members', screen: 'StaffMembers', icon: 'people', desc: 'Manage member roles & tiers' },
+    { title: 'Vendors', screen: 'StaffVendors', icon: 'business', desc: 'Vendor management' },
+    { title: 'Venues', screen: 'StaffVenues', icon: 'location', desc: 'Venue management' },
+    { title: 'Volunteers', screen: 'StaffVolunteers', icon: 'hand-left', desc: 'Volunteer signups & comps' },
     { title: 'Sync Settings', screen: 'StaffSync', icon: 'sync', desc: 'External service sync' },
   ];
 

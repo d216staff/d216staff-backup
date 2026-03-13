@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, ImageBackground } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, ImageBackground, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
@@ -15,6 +15,9 @@ const FALLBACK_HERO = require('../../assets/community-event.png');
 
 export default function ArticleViewScreen({ route, navigation }: any) {
   const articleId = route?.params?.articleId;
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const isAdmin = user?.role === 'admin' || user?.role === 'manager';
 
   const { data: article, isLoading } = useQuery({
     queryKey: ['article', articleId],
@@ -81,6 +84,46 @@ export default function ArticleViewScreen({ route, navigation }: any) {
           {article.content || article.body || article.description || 'No content available.'}
         </Text>
       </View>
+
+      {/* Admin FAB */}
+      {isAdmin && (
+        <View style={{ position: 'absolute', bottom: 24, right: 20, gap: 12, alignItems: 'flex-end' }}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Journal', { editArticleId: article.id })}
+            style={{
+              flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.primary,
+              paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24,
+              shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
+            }}
+          >
+            <Icon name="edit" size={16} color={COLORS.white} style={{ marginRight: 6 }} />
+            <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 13 }}>Edit Article</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              Alert.alert('Delete Article', `Delete "${article.title}"?`, [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Delete', style: 'destructive', onPress: async () => {
+                  try {
+                    await base44.entities.Article.delete(article.id);
+                    queryClient.invalidateQueries({ queryKey: ['articles'] });
+                    Alert.alert('Deleted');
+                    navigation.goBack();
+                  } catch (err: any) { Alert.alert('Error', err.message); }
+                }},
+              ]);
+            }}
+            style={{
+              flexDirection: 'row', alignItems: 'center', backgroundColor: '#ef4444',
+              paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24,
+              shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
+            }}
+          >
+            <Icon name="trash-2" size={16} color={COLORS.white} style={{ marginRight: 6 }} />
+            <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 13 }}>Delete</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </ScrollView>
   );
 }
