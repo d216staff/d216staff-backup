@@ -25,6 +25,14 @@ import { format } from 'date-fns';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
+const FALLBACK_IMAGES = [
+  require('../../assets/hero-event-1.jpg'),
+  require('../../assets/hero-event-2.jpg'),
+  require('../../assets/hero-event-3.jpg'),
+  require('../../assets/community-event.png'),
+];
+const FALLBACK_ARTICLE = require('../../assets/community-event.png');
+
 /* ── action shortcuts ──────────────────────────────── */
 const QUICK_ACTIONS = [
   { title: 'Events',      screen: 'Events',         icon: 'calendar',        color: '#3b82f6' },
@@ -205,31 +213,20 @@ export default function HomeScreen({ navigation }: any) {
               onPress={() => navigation.navigate('EventDetail', { eventId: nextEvent.id })}
             >
               <View style={{ borderRadius: RADIUS.xl, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(50,16,252,0.25)' }}>
-                {nextEvent.image_url ? (
-                  <ImageBackground
-                    source={{ uri: nextEvent.image_url }}
-                    style={{ height: 160 }}
-                    imageStyle={{ borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl }}
-                  >
-                    <LinearGradient
-                      colors={['transparent', 'rgba(13,6,40,0.95)']}
-                      style={{ flex: 1, justifyContent: 'flex-end', padding: SPACING.md }}
-                    >
-                      <Badge color={nextEvent.event_type === 'marquee' ? COLORS.purple : COLORS.primary}>
-                        {nextEvent.event_type?.replace('_', ' ') || 'Event'}
-                      </Badge>
-                    </LinearGradient>
-                  </ImageBackground>
-                ) : (
+                <ImageBackground
+                  source={nextEvent.image_url ? { uri: nextEvent.image_url } : FALLBACK_IMAGES[0]}
+                  style={{ height: 170 }}
+                  imageStyle={{ borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl }}
+                >
                   <LinearGradient
-                    colors={['rgba(50,16,252,0.35)', 'rgba(13,6,40,0.9)']}
-                    style={{ height: 100, justifyContent: 'flex-end', padding: SPACING.md }}
+                    colors={['transparent', 'rgba(13,6,40,0.95)']}
+                    style={{ flex: 1, justifyContent: 'flex-end', padding: SPACING.md }}
                   >
                     <Badge color={nextEvent.event_type === 'marquee' ? COLORS.purple : COLORS.primary}>
                       {nextEvent.event_type?.replace('_', ' ') || 'Event'}
                     </Badge>
                   </LinearGradient>
-                )}
+                </ImageBackground>
                 <View style={{ backgroundColor: 'rgba(13,6,40,0.85)', padding: SPACING.md }}>
                   <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '700', marginBottom: 4 }} numberOfLines={2}>
                     {nextEvent.title}
@@ -278,11 +275,22 @@ export default function HomeScreen({ navigation }: any) {
                     overflow: 'hidden',
                   }}
                 >
-                  {event.image_url ? (
-                    <Image source={{ uri: event.image_url }} style={{ width: '100%', height: 90, borderTopLeftRadius: RADIUS.lg, borderTopRightRadius: RADIUS.lg }} />
-                  ) : (
-                    <LinearGradient colors={['rgba(50,16,252,0.25)', 'rgba(13,6,40,0.6)']} style={{ height: 60 }} />
-                  )}
+                  <ImageBackground
+                    source={event.image_url ? { uri: event.image_url } : FALLBACK_IMAGES[(events.indexOf(event)) % FALLBACK_IMAGES.length]}
+                    style={{ height: 100 }}
+                    imageStyle={{ borderTopLeftRadius: RADIUS.lg, borderTopRightRadius: RADIUS.lg }}
+                  >
+                    <LinearGradient
+                      colors={['transparent', 'rgba(13,6,40,0.9)']}
+                      style={{ flex: 1, justifyContent: 'flex-end', padding: SPACING.xs }}
+                    >
+                      {event.event_type && (
+                        <Badge color={event.event_type === 'marquee' ? COLORS.purple : COLORS.primary}>
+                          {event.event_type.replace('_', ' ')}
+                        </Badge>
+                      )}
+                    </LinearGradient>
+                  </ImageBackground>
                   <View style={{ padding: SPACING.sm }}>
                     <Text style={{ color: COLORS.white, fontSize: 12, fontWeight: '600', marginBottom: 3 }} numberOfLines={2}>
                       {event.title}
@@ -322,7 +330,7 @@ export default function HomeScreen({ navigation }: any) {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: SPACING.lg }}
             >
-              {articles.slice(0, 5).map((article: any) => (
+              {articles.slice(0, 5).map((article: any, idx: number) => (
                 <TouchableOpacity
                   key={article.id}
                   activeOpacity={0.8}
@@ -334,15 +342,28 @@ export default function HomeScreen({ navigation }: any) {
                     borderWidth: 1,
                     borderColor: COLORS.cardBorder,
                     borderRadius: RADIUS.lg,
-                    padding: SPACING.md,
+                    overflow: 'hidden',
                   }}
                 >
-                  <Text style={{ color: COLORS.white, fontSize: 12, fontWeight: '600', marginBottom: 6 }} numberOfLines={2}>
-                    {article.title}
-                  </Text>
-                  {article.category && (
-                    <Badge color={COLORS.primaryLight}>{article.category}</Badge>
-                  )}
+                  <ImageBackground
+                    source={article.image_url ? { uri: article.image_url } : FALLBACK_IMAGES[(idx + 2) % FALLBACK_IMAGES.length]}
+                    style={{ height: 80 }}
+                    imageStyle={{ borderTopLeftRadius: RADIUS.lg, borderTopRightRadius: RADIUS.lg }}
+                  >
+                    <LinearGradient
+                      colors={['transparent', 'rgba(13,6,40,0.85)']}
+                      style={{ flex: 1, justifyContent: 'flex-end', padding: SPACING.xs }}
+                    >
+                      {article.category && (
+                        <Badge color={COLORS.primaryLight}>{article.category}</Badge>
+                      )}
+                    </LinearGradient>
+                  </ImageBackground>
+                  <View style={{ padding: SPACING.sm }}>
+                    <Text style={{ color: COLORS.white, fontSize: 12, fontWeight: '600' }} numberOfLines={2}>
+                      {article.title}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
               ))}
             </ScrollView>
