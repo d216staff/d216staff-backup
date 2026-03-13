@@ -32,6 +32,7 @@ const FALLBACK_IMAGES = [
   require('../../assets/community-event.png'),
 ];
 const FALLBACK_ARTICLE = require('../../assets/community-event.png');
+const LOGO = require('../../assets/logo-horizontal.png');
 
 /* ── action shortcuts ──────────────────────────────── */
 const QUICK_ACTIONS = [
@@ -105,12 +106,12 @@ export default function HomeScreen({ navigation }: any) {
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={handleRefresh} tintColor={COLORS.primary} />}
       >
         {/* ─── HERO ─────────────────────────────────── */}
-        <View style={{ height: 260 }}>
+        <View style={{ height: 280 }}>
           <LinearGradient
             colors={['#0d0628', '#1a0d4a', '#2d1177', '#3210FC']}
             start={{ x: 0.2, y: 0 }}
             end={{ x: 0.8, y: 1 }}
-            style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: SPACING.lg, justifyContent: 'flex-end', paddingBottom: SPACING.xl }}
+            style={{ flex: 1, paddingTop: insets.top + 12, paddingHorizontal: SPACING.lg }}
           >
             {/* Decorative glow circles */}
             <View
@@ -128,30 +129,40 @@ export default function HomeScreen({ navigation }: any) {
               }}
             />
 
-            {/* Greeting */}
-            {user ? (
-              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '500', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>
-                Welcome back
-              </Text>
-            ) : null}
+            {/* Logo at top */}
+            <Image
+              source={LOGO}
+              style={{ width: 160, height: 44, marginBottom: SPACING.lg }}
+              resizeMode="contain"
+            />
 
-            <Text style={{ color: COLORS.white, fontSize: 22, fontWeight: '800', letterSpacing: -0.3, marginBottom: 4 }}>
-              {user ? (user.full_name || user.email?.split('@')[0]) : 'District 216'}
-            </Text>
-
-            <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, fontWeight: '400', lineHeight: 17, maxWidth: SCREEN_W * 0.8 }}>
-              Your Psychedelic Social Club — For Thinkers, Creators & Trailblazers
-            </Text>
-
-            {/* Role indicator */}
-            {user?.role === 'admin' && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.sm }}>
-                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.success, marginRight: 6 }} />
-                <Text style={{ color: COLORS.success, fontSize: 10, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' }}>
-                  Staff Access
+            {/* Spacer to push content down a bit */}
+            <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: SPACING.xl }}>
+              {/* Greeting */}
+              {user ? (
+                <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13, fontWeight: '500', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>
+                  Welcome back
                 </Text>
-              </View>
-            )}
+              ) : null}
+
+              <Text style={{ color: COLORS.white, fontSize: 24, fontWeight: '800', letterSpacing: -0.3, marginBottom: 6 }}>
+                {user ? (user.full_name || user.email?.split('@')[0]) : 'District 216'}
+              </Text>
+
+              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 15, fontWeight: '400', lineHeight: 21, maxWidth: SCREEN_W * 0.85 }}>
+                Your Psychedelic Social Club — For Thinkers, Creators & Trailblazers
+              </Text>
+
+              {/* Role indicator */}
+              {user?.role === 'admin' && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.sm }}>
+                  <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.success, marginRight: 6 }} />
+                  <Text style={{ color: COLORS.success, fontSize: 11, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' }}>
+                    Staff Access
+                  </Text>
+                </View>
+              )}
+            </View>
           </LinearGradient>
         </View>
 
