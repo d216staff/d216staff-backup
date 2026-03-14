@@ -1,10 +1,9 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, ImageBackground, Linking, RefreshControl, Alert, Dimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, Text, ScrollView, TouchableOpacity, Image, Linking, RefreshControl, Alert } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { useAuth } from '../lib/AuthContext';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../lib/theme';
+import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -12,14 +11,10 @@ import { HeaderBack } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 import { format } from 'date-fns';
 
-const FALLBACK_HERO = require('../../assets/hero-event-2.jpg');
-const { width: SCREEN_W } = Dimensions.get('window');
-
 export default function EventDetailScreen({ navigation, route }: any) {
   const event = route?.params?.event;
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const isAdmin = user?.role === 'admin' || user?.role === 'manager';
 
   // Optionally fetch the latest version
   const { data: latestEvent, isRefetching, refetch } = useQuery({
@@ -96,29 +91,31 @@ export default function EventDetailScreen({ navigation, route }: any) {
       contentContainerStyle={{ paddingBottom: 100 }}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={COLORS.primary} />}
     >
-      {/* Hero image with gradient overlay */}
-      <ImageBackground
-        source={e.image_url ? { uri: e.image_url } : FALLBACK_HERO}
-        style={{ height: 260 }}
-        imageStyle={{ resizeMode: 'cover' }}
-      >
-        <LinearGradient
-          colors={['rgba(13,6,40,0.3)', 'rgba(13,6,40,0.7)', 'rgba(32,18,77,1)']}
-          style={{ flex: 1, justifyContent: 'flex-end', padding: SPACING.lg }}
-        >
-          <View style={{ flexDirection: 'row', gap: SPACING.xs, marginBottom: SPACING.sm, flexWrap: 'wrap' }}>
-            <Badge color={typeColor}>{e.event_type?.replace('_', ' ') || 'Event'}</Badge>
-            {e.category && <Badge color={COLORS.primaryLight}>{e.category}</Badge>}
-            {e.is_members_only && <Badge color={COLORS.purple}>Members Only</Badge>}
-            {e.is_featured && <Badge color={COLORS.orange}>Featured</Badge>}
-            {isPast && <Badge color={COLORS.gray}>Past</Badge>}
-          </View>
-          <Text style={{ color: COLORS.white, fontSize: 24, fontWeight: 'bold' }}>{e.title}</Text>
-        </LinearGradient>
-      </ImageBackground>
+      {/* Hero image */}
+      {e.image_url && (
+        <Image
+          source={{ uri: e.image_url }}
+          style={{ width: '100%', height: 220 }}
+          resizeMode="cover"
+        />
+      )}
 
       <View style={{ padding: SPACING.lg }}>
         <HeaderBack title="" onBack={() => navigation.goBack()} />
+
+        {/* Badges row */}
+        <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.md, flexWrap: 'wrap' }}>
+          <Badge color={typeColor}>{e.event_type?.replace('_', ' ') || 'Event'}</Badge>
+          {e.category && <Badge color={COLORS.primaryLight}>{e.category}</Badge>}
+          {e.is_members_only && <Badge color={COLORS.purple}>Members Only</Badge>}
+          {e.is_featured && <Badge color={COLORS.orange}>Featured</Badge>}
+          {isPast && <Badge color={COLORS.gray}>Past</Badge>}
+        </View>
+
+        {/* Title */}
+        <Text style={{ color: COLORS.white, fontSize: 24, fontWeight: 'bold', marginBottom: SPACING.md }}>
+          {e.title}
+        </Text>
 
         {/* Date & time */}
         <Card style={{ marginBottom: SPACING.md }}>
@@ -236,46 +233,6 @@ export default function EventDetailScreen({ navigation, route }: any) {
           </View>
         )}
       </View>
-
-      {/* Admin FAB */}
-      {isAdmin && (
-        <View style={{ position: 'absolute', bottom: 24, right: 20, gap: 12, alignItems: 'flex-end' }}>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('StaffEvents', { editEventId: e.id })}
-            style={{
-              flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.primary,
-              paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24,
-              shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
-            }}
-          >
-            <Icon name="edit" size={16} color={COLORS.white} style={{ marginRight: 6 }} />
-            <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 13 }}>Edit Event</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => {
-              Alert.alert('Delete Event', `Delete "${e.title}"?`, [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Delete', style: 'destructive', onPress: async () => {
-                  try {
-                    await base44.entities.Event.delete(e.id);
-                    queryClient.invalidateQueries({ queryKey: ['events'] });
-                    Alert.alert('Deleted');
-                    navigation.goBack();
-                  } catch (err: any) { Alert.alert('Error', err.message); }
-                }},
-              ]);
-            }}
-            style={{
-              flexDirection: 'row', alignItems: 'center', backgroundColor: '#ef4444',
-              paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24,
-              shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
-            }}
-          >
-            <Icon name="trash-2" size={16} color={COLORS.white} style={{ marginRight: 6 }} />
-            <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 13 }}>Delete</Text>
-          </TouchableOpacity>
-        </View>
-      )}
     </ScrollView>
   );
 }

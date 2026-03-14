@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, RefreshControl, ImageBackground, Image } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, RefreshControl } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../lib/theme';
+import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -12,10 +11,6 @@ import { Input } from '../components/ui/Input';
 import { TabBar, EmptyState } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 import { format } from 'date-fns';
-
-const HERO_IMG = require('../../assets/hero-event-3.jpg');
-const LOGO_ICON = require('../../assets/logo-icon.png');
-const COMMUNITY_IMG = require('../../assets/community-event.png');
 
 export default function ProfileScreen({ navigation }: any) {
   const { user, isAuthenticated, logout, login, signUp, signInWithGoogle, sendMagicLink, resetPassword } = useAuth();
@@ -110,25 +105,16 @@ export default function ProfileScreen({ navigation }: any) {
     return (
       <ScrollView
         style={{ flex: 1, backgroundColor: COLORS.background }}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100, justifyContent: 'center' }}
       >
-        {/* Hero Login Banner */}
-        <ImageBackground source={HERO_IMG} style={{ height: 220 }} imageStyle={{ resizeMode: 'cover' }}>
-          <LinearGradient
-            colors={['rgba(13,6,40,0.2)', 'rgba(50,16,252,0.35)', 'rgba(32,18,77,1)']}
-            style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: SPACING.lg }}
-          >
-            <Image source={LOGO_ICON} style={{ width: 56, height: 56, marginBottom: SPACING.sm }} resizeMode="contain" />
-            <Text style={{ color: COLORS.white, fontSize: 26, fontWeight: '800', letterSpacing: 1 }}>
-              {isSignUp ? 'Join District 216' : 'Welcome Back'}
-            </Text>
-            <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, marginTop: 4 }}>
-              {isSignUp ? 'Your psychedelic social club awaits' : 'Sign in to your D216 account'}
-            </Text>
-          </LinearGradient>
-        </ImageBackground>
-
-        <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg }}>
+        <View style={{ alignItems: 'center', marginBottom: SPACING.xl }}>
+          <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold' }}>
+            {isSignUp ? 'Create Account' : 'Sign In'}
+          </Text>
+          <Text style={{ color: COLORS.textSecondary, fontSize: 14, marginTop: SPACING.sm, textAlign: 'center' }}>
+            {isSignUp ? 'Join District 216' : 'Sign in to your D216 account'}
+          </Text>
+        </View>
 
         {/* Success / info message */}
         {authMessage && (
@@ -239,7 +225,6 @@ export default function ProfileScreen({ navigation }: any) {
         >
           <Text style={{ color: COLORS.primary, fontSize: 14 }}>Become a Member <Icon name="forward" size={12} color={COLORS.primary} /></Text>
         </TouchableOpacity>
-        </View>
       </ScrollView>
     );
   }
@@ -261,37 +246,32 @@ export default function ProfileScreen({ navigation }: any) {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: COLORS.background }}
-      contentContainerStyle={{ paddingBottom: 100 }}
+      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => { refetchMember(); refetchOrders(); }} tintColor={COLORS.primary} />}
     >
-      {/* Profile Hero */}
-      <ImageBackground source={COMMUNITY_IMG} style={{ height: 160 }} imageStyle={{ resizeMode: 'cover' }}>
-        <LinearGradient
-          colors={['rgba(13,6,40,0.2)', 'rgba(168,85,247,0.3)', 'rgba(32,18,77,1)']}
-          style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: COLORS.white, fontSize: 24, fontWeight: '800' }}>
-                {user?.full_name || 'User'}
-              </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, marginTop: 2 }}>
-                {user?.email}
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {member?.membership_tier && (
-                <Badge color={tierColors[member.membership_tier] || COLORS.primary}>
-                  {tierLabels[member.membership_tier] || member.membership_tier}
-                </Badge>
-              )}
-              {user?.role === 'admin' && <Badge color={COLORS.warning}>Admin</Badge>}
-            </View>
-          </View>
-        </LinearGradient>
-      </ImageBackground>
+      <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold', marginBottom: SPACING.lg }}>
+        Profile
+      </Text>
 
-      <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.md }}>
+      {/* User Info Card */}
+      <Card variant="highlighted" style={{ marginBottom: SPACING.lg }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: COLORS.white, fontSize: 22, fontWeight: 'bold' }}>
+              {user?.full_name || 'User'}
+            </Text>
+            <Text style={{ color: COLORS.textSecondary, fontSize: 14, marginTop: SPACING.xs }}>
+              {user?.email}
+            </Text>
+            {member?.membership_tier && (
+              <Badge color={tierColors[member.membership_tier] || COLORS.primary} style={{ marginTop: SPACING.md }}>
+                {tierLabels[member.membership_tier] || member.membership_tier} Member
+              </Badge>
+            )}
+          </View>
+          {user?.role === 'admin' && <Badge color={COLORS.warning}>Admin</Badge>}
+        </View>
+      </Card>
 
       {/* Member Stats */}
       {member && (
@@ -395,7 +375,6 @@ export default function ProfileScreen({ navigation }: any) {
           />
         </View>
       )}
-      </View>
     </ScrollView>
   );
 }
