@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -8,18 +8,25 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, PlayCircle, Clock, Shield, Plus, Edit, Trash2 } from "lucide-react";
-import { motion } from "framer-motion";
+import { Search, PlayCircle, Clock, Shield, Plus, Edit, Trash2, X, ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { toast } from "sonner";
 import ImageUpload from "../components/shared/ImageUpload";
+
+function extractYouTubeId(url) {
+  if (!url) return null;
+  const match = url.match(/(?:v=|\/embed\/|\.be\/)([a-zA-Z0-9_-]{11})/);
+  return match ? match[1] : null;
+}
 
 export default function Videos() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [editingVideo, setEditingVideo] = useState(null);
+  const [activeVideo, setActiveVideo] = useState(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -71,6 +78,11 @@ export default function Videos() {
     const matchesCategory = selectedCategory === "all" || video.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+
+  // Navigate between videos while player is open
+  const activeVideoIndex = activeVideo ? filteredVideos.findIndex(v => v.id === activeVideo.id) : -1;
+  const prevVideo = activeVideoIndex > 0 ? filteredVideos[activeVideoIndex - 1] : null;
+  const nextVideo = activeVideoIndex < filteredVideos.length - 1 ? filteredVideos[activeVideoIndex + 1] : null;
 
   const VideoFormDialog = () => {
     const [formData, setFormData] = useState({
@@ -300,18 +312,95 @@ export default function Videos() {
       <div className="px-4 mb-6 overflow-x-auto max-w-7xl mx-auto">
         <Tabs value={selectedCategory} onValueChange={setSelectedCategory}>
           <TabsList className="bg-white/[0.04] border border-white/[0.06] w-full justify-start rounded-xl p-1">
-            {['all', 'interview', 'workshop', 'panel', 'marquee_event'].map(cat => (
+            {['all', 'interview', 'workshop', 'panel', 'marquee_event', 'district_house'].map(cat => (
               <TabsTrigger 
                 key={cat} 
                 value={cat} 
                 className="text-xs rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 capitalize"
               >
-                {cat === 'all' ? 'All' : cat === 'marquee_event' ? 'Marquee' : cat + 's'}
+                {cat === 'all' ? 'All' : cat === 'marquee_event' ? 'Marquee' : cat === 'district_house' ? 'District House' : cat + 's'}
               </TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
       </div>
+
+      {/* Inline Video Player */}
+      <AnimatePresence>
+        {activeVideo && extractYouTubeId(activeVideo.video_url) && (
+          <motion.div
+            key={activeVideo.id}
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="px-4 mb-6 max-w-7xl mx-auto"
+          >
+            <div className="rounded-2xl overflow-hidden border border-white/[0.08] bg-black">
+              {/* Player */}
+              <div className="relative w-full" style={{ paddingTop: '56.25%' }}>
+                <iframe
+                  className="absolute inset-0 w-full h-full"
+                  src={`https://www.youtube.com/embed/${extractYouTubeId(activeVideo.video_url)}?autoplay=1&rel=0&modestbranding=1`}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  title={activeVideo.title}
+                />
+              </div>
+
+              {/* Video Info Bar */}
+              <div className="p-4 bg-white/[0.03]">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <h2 className="d216-heading text-lg font-bold text-white mb-1 line-clamp-2">{activeVideo.title}</h2>
+                    <div className="flex items-center gap-3 text-xs text-white/40">
+                      {activeVideo.speaker_name && (
+                        <span className="text-[#727CFF]/70">{activeVideo.speaker_name}</span>
+                      )}
+                      {activeVideo.category && (
+                        <span className="bg-[#3210FC]/20 text-[#727CFF] px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider">
+                          {activeVideo.category.replace(/_/g, ' ')}
+                        </span>
+                      )}
+                      {activeVideo.duration_minutes && (
+                        <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{activeVideo.duration_minutes}min</span>
+                      )}
+                      {activeVideo.views > 0 && (
+                        <span className="flex items-center gap-1"><Eye className="w-3 h-3" />{activeVideo.views.toLocaleString()}</span>
+                      )}
+                    </div>
+                    {activeVideo.description && (
+                      <p className="text-xs text-white/30 mt-2 line-clamp-2">{activeVideo.description}</p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      onClick={() => prevVideo && setActiveVideo(prevVideo)}
+                      disabled={!prevVideo}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] disabled:opacity-20 transition-all"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      onClick={() => nextVideo && setActiveVideo(nextVideo)}
+                      disabled={!nextVideo}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] disabled:opacity-20 transition-all"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                    <button
+                      onClick={() => setActiveVideo(null)}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] transition-all"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Video Grid */}
       <div className="px-4 max-w-7xl mx-auto grid md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -322,9 +411,14 @@ export default function Videos() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.05 }}
           >
-            <div className="d216-card-hover overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-sm group">
+            <div
+              className={`d216-card-hover overflow-hidden rounded-2xl border bg-white/[0.03] backdrop-blur-sm group cursor-pointer transition-all ${
+                activeVideo?.id === video.id ? 'border-[#3210FC] ring-1 ring-[#3210FC]/30' : 'border-white/[0.08]'
+              }`}
+              onClick={() => setActiveVideo(video)}
+            >
               <div className="flex gap-3 p-3">
-                <a href={video.video_url} target="_blank" rel="noopener noreferrer" className="flex-shrink-0">
+                <div className="flex-shrink-0">
                   <div className="relative w-36 h-24 rounded-xl overflow-hidden">
                     {video.thumbnail_url ? (
                       <img src={video.thumbnail_url} alt={video.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
@@ -333,6 +427,12 @@ export default function Videos() {
                         <PlayCircle className="w-12 h-12 text-white opacity-70" />
                       </div>
                     )}
+                    {/* Play overlay on hover */}
+                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="w-10 h-10 rounded-full bg-[#3210FC] flex items-center justify-center">
+                        <PlayCircle className="w-5 h-5 text-white" />
+                      </div>
+                    </div>
                     {video.duration_minutes && (
                       <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded-md flex items-center gap-1 font-medium">
                         <Clock className="w-2.5 h-2.5" />
@@ -340,12 +440,10 @@ export default function Videos() {
                       </div>
                     )}
                   </div>
-                </a>
+                </div>
 
                 <div className="flex-1 min-w-0">
-                  <a href={video.video_url} target="_blank" rel="noopener noreferrer">
-                    <h3 className="d216-heading font-semibold text-white text-sm mb-1 line-clamp-2 hover:text-[#727CFF] transition-colors">{video.title}</h3>
-                  </a>
+                  <h3 className="d216-heading font-semibold text-white text-sm mb-1 line-clamp-2 group-hover:text-[#727CFF] transition-colors">{video.title}</h3>
                   {video.speaker_name && (
                     <p className="text-xs text-[#727CFF]/60 mb-2">{video.speaker_name}</p>
                   )}
@@ -353,7 +451,7 @@ export default function Videos() {
                 </div>
 
                 {isAdmin && (
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => {
                         setEditingVideo(video);
