@@ -33,6 +33,10 @@ export const {
   VolunteerAssignment,
   VolunteerRole,
   VolunteerShift,
+  MessageThread,
+  NotificationPreference,
+  NotificationTemplate,
+  PushToken,
 } = base44.entities;
 
 // Auth SDK

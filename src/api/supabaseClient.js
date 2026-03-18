@@ -31,7 +31,11 @@ const TABLE_MAP = {
   GuestEntry: 'guest_entries',
   MediaFile: 'media_files',
   Member: 'members',
+  MessageThread: 'message_threads',
   Notification: 'notifications',
+  NotificationPreference: 'notification_preferences',
+  NotificationTemplate: 'notification_templates',
+  PushToken: 'push_tokens',
   Order: 'orders',
   PaymentMethod: 'payment_methods',
   Product: 'products',
@@ -231,6 +235,9 @@ const FN_MAP = {
   sendVolunteerReminders: 'send-volunteer-reminders',
   sendEventReminders: 'send-event-reminders',
   processPayment: 'process-payment',
+  conciergeChat: 'concierge-chat',
+  sendPushNotification: 'send-push-notification',
+  adminSetup: 'admin-setup',
 };
 
 const functions = {

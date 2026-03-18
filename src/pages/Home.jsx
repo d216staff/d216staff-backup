@@ -8,8 +8,9 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Calendar, PlayCircle, Users, BookOpen, ArrowRight, Sparkles, ChevronLeft, ChevronRight, Edit, MapPin, Clock } from "lucide-react";
+import { Calendar, PlayCircle, Users, BookOpen, ArrowRight, Sparkles, ChevronLeft, ChevronRight, Edit, MapPin, Clock, ShoppingBag, Heart, Store, Ticket, ExternalLink } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import ImageUpload from "../components/shared/ImageUpload";
 import { toast } from "sonner";
@@ -19,6 +20,7 @@ export default function Home() {
   const [showHeroEditor, setShowHeroEditor] = useState(false);
   const [heroImageUrl, setHeroImageUrl] = useState("");
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const { data: user } = useQuery({
     queryKey: ['user'],
@@ -93,6 +95,39 @@ export default function Home() {
     queryFn: () => base44.entities.Article.list("-published_date", 3),
     initialData: [],
   });
+
+  const { data: plans } = useQuery({
+    queryKey: ['membership-plans'],
+    queryFn: () => base44.entities.SubscriptionPlan.list("sort_order"),
+    initialData: [],
+  });
+
+  const GALLERY_IMAGES = [
+    { src: "/images/gallery-stage.jpg", alt: "Live on Stage" },
+    { src: "/images/gallery-panel.jpg", alt: "Panel Discussion" },
+    { src: "/images/gallery-crowd.jpg", alt: "Community Gathering" },
+    { src: "/images/gallery-venue.jpg", alt: "The District House" },
+    { src: "/images/gallery-speaker.jpg", alt: "Featured Speaker" },
+    { src: "/images/gallery-women-panel.jpg", alt: "Women's Panel" },
+    { src: "/images/gallery-outdoor.jpg", alt: "Outdoor Event" },
+    { src: "/images/gallery-launch.jpg", alt: "Launch Party" },
+  ];
+
+  const TIER_COLORS = {
+    Online: '#3210FC',
+    TDH: '#22c55e',
+    Marquee: '#eab308',
+    Business: '#f97316',
+  };
+
+  const QUICK_ACTIONS = [
+    { label: "Events", icon: Calendar, url: createPageUrl("Events") },
+    { label: "Community", icon: Users, url: createPageUrl("Community") },
+    { label: "Videos", icon: PlayCircle, url: createPageUrl("Videos") },
+    { label: "Memberships", icon: Ticket, url: createPageUrl("Memberships") },
+    { label: "Shop", icon: ShoppingBag, url: createPageUrl("Shop") },
+    { label: "Concierge", icon: Heart, url: createPageUrl("Concierge") },
+  ];
 
   const handlePrevVideo = () => {
     setVideoIndex((prev) => (prev === 0 ? recentVideos.length - 1 : prev - 1));
@@ -312,6 +347,34 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ==================== QUICK ACTIONS ==================== */}
+      <section className="px-4 py-16 bg-gray-50/50">
+        <div className="max-w-4xl mx-auto">
+          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-10">
+            <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Explore</p>
+            <h2 className="d216-heading text-3xl font-bold text-gray-900">Quick Access</h2>
+          </motion.div>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-4">
+            {QUICK_ACTIONS.map((action, index) => (
+              <motion.div
+                key={action.label}
+                initial={{ opacity: 0, scale: 0.9 }}
+                whileInView={{ opacity: 1, scale: 1 }}
+                viewport={{ once: true }}
+                transition={{ delay: index * 0.05 }}
+              >
+                <Link to={action.url} className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-gray-100 hover:shadow-lg hover:shadow-[#3210FC]/5 hover:-translate-y-1 transition-all duration-300 group">
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#3210FC]/10 to-[#727CFF]/10 flex items-center justify-center group-hover:from-[#3210FC] group-hover:to-[#727CFF] transition-all duration-300">
+                    <action.icon className="w-6 h-6 text-[#3210FC] group-hover:text-white transition-colors duration-300" />
+                  </div>
+                  <span className="text-xs font-medium text-gray-600 group-hover:text-[#3210FC] transition-colors">{action.label}</span>
+                </Link>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ==================== UPCOMING EVENTS ==================== */}
       {upcomingEvents.length > 0 && (
         <section className="px-4 py-24 bg-gray-50/50">
@@ -340,7 +403,7 @@ export default function Home() {
                   viewport={{ once: true }}
                   transition={{ delay: index * 0.1 }}
                 >
-                  <Link to={createPageUrl("Events")}>
+                  <Link to={createPageUrl(`EventDetail?id=${event.id}`)}>
                     <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 hover:shadow-xl hover:shadow-[#3210FC]/5 transition-all duration-500 group hover:-translate-y-1">
                       {event.image_url && (
                         <div className="relative h-52 overflow-hidden">
@@ -399,14 +462,21 @@ export default function Home() {
                   transition={{ delay: index * 0.1 }}
                 >
                   <Link to={createPageUrl(`ArticleView?id=${article.id}`)}>
-                    <div className="bg-white rounded-2xl p-7 border border-gray-100 hover:shadow-xl hover:shadow-[#3210FC]/5 transition-all duration-500 h-full group hover:-translate-y-1">
-                      <h3 className="d216-heading font-bold text-gray-900 text-lg mb-3 line-clamp-2 group-hover:text-[#3210FC] transition-colors">{article.title}</h3>
-                      <p className="text-gray-500 text-sm line-clamp-3 mb-5 leading-relaxed">{article.excerpt}</p>
-                      {article.published_date && (
-                        <div className="text-xs text-gray-400 font-medium">
-                          {format(new Date(article.published_date), "MMM d, yyyy")}
+                    <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 hover:shadow-xl hover:shadow-[#3210FC]/5 transition-all duration-500 h-full group hover:-translate-y-1">
+                      {article.cover_image_url && (
+                        <div className="relative h-44 overflow-hidden">
+                          <img src={article.cover_image_url} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                         </div>
                       )}
+                      <div className="p-7">
+                        <h3 className="d216-heading font-bold text-gray-900 text-lg mb-3 line-clamp-2 group-hover:text-[#3210FC] transition-colors">{article.title}</h3>
+                        <p className="text-gray-500 text-sm line-clamp-3 mb-5 leading-relaxed">{article.excerpt}</p>
+                        {article.published_date && (
+                          <div className="text-xs text-gray-400 font-medium">
+                            {format(new Date(article.published_date), "MMM d, yyyy")}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </Link>
                 </motion.div>
@@ -415,6 +485,166 @@ export default function Home() {
           </div>
         </section>
       )}
+
+      {/* ==================== MANIFESTO QUOTE ==================== */}
+      <section className="relative py-32 overflow-hidden">
+        <div className="absolute inset-0">
+          <img src="/images/gallery-speaker.jpg" alt="Featured Speaker" className="w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0f0a2e]/90 via-[#0f0a2e]/70 to-[#3210FC]/60" />
+        </div>
+        <div className="relative max-w-4xl mx-auto px-4 text-center">
+          <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+            <p className="text-white/40 text-sm font-medium tracking-[0.3em] uppercase mb-6">Our Manifesto</p>
+            <blockquote className="text-2xl sm:text-3xl md:text-4xl font-light text-white leading-relaxed italic mb-8">
+              "We believe psychedelics are medicines, not crimes. That healing should be a right, not a privilege."
+            </blockquote>
+            <Link to={createPageUrl("About")} className="inline-flex items-center gap-2 text-white/60 hover:text-white text-sm font-medium tracking-wide transition-colors">
+              Read Our Manifesto <ArrowRight className="w-4 h-4" />
+            </Link>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ==================== DISTRICT WHAT? (GALLERY) ==================== */}
+      <section className="px-4 py-24 bg-white">
+        <div className="max-w-6xl mx-auto">
+          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-14">
+            <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-3">Inside The Community</p>
+            <h2 className="d216-heading text-4xl md:text-5xl font-bold text-gray-900">District What?</h2>
+            <p className="text-gray-500 mt-4 max-w-xl mx-auto">A membership driven psychedelic social club built on connection, celebration, and consciousness.</p>
+          </motion.div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+            {GALLERY_IMAGES.map((img, index) => (
+              <motion.div
+                key={img.src}
+                initial={{ opacity: 0, scale: 0.95 }}
+                whileInView={{ opacity: 1, scale: 1 }}
+                viewport={{ once: true }}
+                transition={{ delay: index * 0.06 }}
+                className={index === 0 || index === 5 ? "col-span-2 row-span-2" : ""}
+              >
+                <div className="relative overflow-hidden rounded-xl group h-full">
+                  <img src={img.src} alt={img.alt} className="w-full h-full object-cover min-h-[140px] sm:min-h-[180px] group-hover:scale-110 transition-transform duration-700" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  <div className="absolute bottom-3 left-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    <span className="text-white text-xs font-medium bg-black/30 backdrop-blur-sm px-2 py-1 rounded-lg">{img.alt}</span>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ==================== MEMBERSHIP TIERS ==================== */}
+      <section className="px-4 py-24 bg-gray-50/50">
+        <div className="max-w-6xl mx-auto">
+          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-14">
+            <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-3">Membership</p>
+            <h2 className="d216-heading text-4xl md:text-5xl font-bold text-gray-900">Find Your Tier</h2>
+            <p className="text-gray-500 mt-4 max-w-xl mx-auto">Every level unlocks increasingly deeper access to events, community, and our concierge wellness experience.</p>
+          </motion.div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {(plans.length > 0 ? plans : [
+              { name: 'Online', price_monthly: 10, description: 'Online Community, Curriculum, Concierge Discount', sort_order: 1 },
+              { name: 'TDH', price_monthly: 25, description: 'All Online + TDH Events, 6 Guest Passes/yr', sort_order: 2 },
+              { name: 'Marquee', price_monthly: 50, description: 'All TDH + Marquee Events, 8 Guest Passes/yr', sort_order: 3, is_popular: true },
+              { name: 'Business', price_monthly: 100, description: 'All Marquee + 12 Guest Passes, 3 Event Reps', sort_order: 4 },
+            ]).map((plan, index) => {
+              const tierKey = plan.name;
+              const color = TIER_COLORS[tierKey] || '#3210FC';
+              const tierImageMap = { Online: '/images/tier-online.jpg', TDH: '/images/tier-tdh.jpg', Marquee: '/images/tier-marquee.jpg', Business: '/images/tier-business.jpg' };
+              return (
+                <motion.div
+                  key={plan.name}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.1 }}
+                >
+                  <div className="relative bg-white rounded-2xl overflow-hidden border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-500 group h-full flex flex-col">
+                    {plan.is_popular && (
+                      <div className="absolute top-3 right-3 z-10">
+                        <Badge className="bg-gradient-to-r from-[#eab308] to-[#f59e0b] text-white text-[10px] border-0">Popular</Badge>
+                      </div>
+                    )}
+                    <div className="relative h-36 overflow-hidden">
+                      <img src={tierImageMap[tierKey] || tierImageMap.Online} alt={plan.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                      <div className="absolute bottom-3 left-4">
+                        <h3 className="d216-heading font-bold text-white text-xl">{plan.name}</h3>
+                      </div>
+                    </div>
+                    <div className="p-5 flex-1 flex flex-col">
+                      <div className="mb-4">
+                        <span className="text-3xl font-bold" style={{ color }}>${plan.monthly_price || plan.price_monthly || plan.price}</span>
+                        <span className="text-gray-400 text-sm">/mo</span>
+                      </div>
+                      <p className="text-gray-500 text-sm leading-relaxed flex-1">{plan.description}</p>
+                      <Link to={createPageUrl("Memberships")} className="mt-5 block">
+                        <button className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-all duration-300 hover:opacity-90" style={{ background: `linear-gradient(135deg, ${color}, ${color}cc)` }}>
+                          Join {plan.name}
+                        </button>
+                      </Link>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ==================== FIND YOUR PEOPLE ==================== */}
+      <section className="relative py-32 overflow-hidden">
+        <div className="absolute inset-0">
+          <img src="/images/gallery-outdoor.jpg" alt="Community Event" className="w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0f0a2e] via-[#0f0a2e]/70 to-[#3210FC]/40" />
+        </div>
+        <div className="relative max-w-3xl mx-auto px-4 text-center">
+          <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+            <h2 className="d216-heading text-4xl md:text-5xl font-bold text-white mb-6">Find Your People</h2>
+            <p className="text-white/70 text-lg mb-10 leading-relaxed">
+              Whether you're a first-time explorer or a seasoned psychonaut, there's a seat at our table for you.
+            </p>
+            <Link to={createPageUrl("Memberships")}>
+              <button className="bg-white text-[#3210FC] hover:bg-white/90 text-lg px-10 py-4 rounded-full font-semibold shadow-2xl shadow-black/20 hover:scale-[1.03] transition-all duration-300 inline-flex items-center gap-3 group">
+                BECOME A MEMBER
+                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              </button>
+            </Link>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ==================== DECRIMINALIZE NATURE ==================== */}
+      <section className="px-4 py-16 bg-white">
+        <div className="max-w-4xl mx-auto">
+          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+            <Card className="overflow-hidden border-0 shadow-lg rounded-2xl">
+              <div className="flex flex-col md:flex-row">
+                <div className="md:w-1/3 bg-gradient-to-br from-[#22c55e] to-[#16a34a] p-8 flex items-center justify-center">
+                  <div className="text-center">
+                    <span className="text-5xl">🌿</span>
+                    <h3 className="d216-heading text-2xl font-bold text-white mt-4">Decriminalize Nature</h3>
+                  </div>
+                </div>
+                <div className="md:w-2/3 p-8">
+                  <h3 className="d216-heading text-xl font-bold text-gray-900 mb-3">Santa Barbara Chapter</h3>
+                  <p className="text-gray-600 leading-relaxed mb-6">
+                    District 216 actively supports the decriminalization of entheogenic plants and fungi. Join the movement toward policy reform and plant medicine access.
+                  </p>
+                  <a href="https://www.decriminalizenature.org" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-[#22c55e] font-semibold hover:underline">
+                    Learn More <ExternalLink className="w-4 h-4" />
+                  </a>
+                </div>
+              </div>
+            </Card>
+          </motion.div>
+        </div>
+      </section>
 
       {/* ==================== CTA SECTION ==================== */}
       <section className="relative px-4 py-24 overflow-hidden">
@@ -451,29 +681,69 @@ export default function Home() {
       </section>
 
       {/* ==================== FOOTER ==================== */}
-      <footer className="px-4 py-12 bg-[#0f0a2e] border-t border-white/[0.04]">
+      <footer className="px-4 py-16 bg-[#0f0a2e] border-t border-white/[0.04]">
         <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
-            <div className="flex items-center gap-3">
-              <img 
-                src="/images/logo-icon.png"
-                alt="District 216"
-                className="h-7 w-7 opacity-60"
-              />
-              <span className="text-white/30 text-sm font-medium tracking-wide">District 216</span>
+          <div className="grid md:grid-cols-3 gap-12 mb-12">
+            {/* Brand */}
+            <div>
+              <div className="flex items-center gap-3 mb-4">
+                <img src="/images/logo-icon.png" alt="District 216" className="h-10 w-10 opacity-80" />
+                <span className="text-white/60 text-lg font-semibold tracking-wide">District 216</span>
+              </div>
+              <p className="text-white/30 text-sm leading-relaxed">
+                A Membership Driven Psychedelic Social Club for Thinkers, Creators & Trailblazers.
+              </p>
             </div>
-            <div className="flex flex-wrap justify-center gap-6">
-              {[
-                { label: "Home", url: createPageUrl("Home") },
-                { label: "Events", url: createPageUrl("Events") },
-                { label: "Videos", url: createPageUrl("Videos") },
-                { label: "Community", url: createPageUrl("Community") },
-                { label: "Profile", url: createPageUrl("Profile") },
-              ].map(link => (
-                <Link key={link.label} to={link.url} className="text-white/25 hover:text-white/60 text-sm transition-colors">
-                  {link.label}
-                </Link>
-              ))}
+
+            {/* Quick Links */}
+            <div>
+              <h4 className="text-white/50 font-semibold text-sm uppercase tracking-wider mb-4">Quick Links</h4>
+              <div className="space-y-2">
+                {[
+                  { label: "Events", url: createPageUrl("Events") },
+                  { label: "Videos", url: createPageUrl("Videos") },
+                  { label: "Community", url: createPageUrl("Community") },
+                  { label: "Memberships", url: createPageUrl("Memberships") },
+                  { label: "About", url: createPageUrl("About") },
+                  { label: "Concierge", url: createPageUrl("Concierge") },
+                ].map(link => (
+                  <Link key={link.label} to={link.url} className="block text-white/25 hover:text-white/60 text-sm transition-colors">
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            {/* Social & Contact */}
+            <div>
+              <h4 className="text-white/50 font-semibold text-sm uppercase tracking-wider mb-4">Connect</h4>
+              <div className="flex flex-wrap gap-3 mb-6">
+                {[
+                  { label: "Instagram", url: "https://instagram.com/district216official", icon: "📸" },
+                  { label: "Facebook", url: "https://facebook.com/district216", icon: "👤" },
+                  { label: "YouTube", url: "https://youtube.com/@district216official", icon: "▶️" },
+                  { label: "LinkedIn", url: "https://linkedin.com/company/district-216", icon: "💼" },
+                  { label: "TikTok", url: "https://tiktok.com/@district216", icon: "🎵" },
+                ].map(social => (
+                  <a key={social.label} href={social.url} target="_blank" rel="noopener noreferrer"
+                    className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-sm transition-all duration-300 hover:scale-110"
+                    title={social.label}>
+                    {social.icon}
+                  </a>
+                ))}
+              </div>
+              <a href="mailto:info@district216.com" className="text-white/25 hover:text-white/60 text-sm transition-colors">
+                info@district216.com
+              </a>
+            </div>
+          </div>
+
+          <div className="border-t border-white/[0.04] pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <span className="text-white/20 text-xs">© {new Date().getFullYear()} District 216. All rights reserved.</span>
+            <div className="flex gap-6">
+              <Link to={createPageUrl("About")} className="text-white/20 hover:text-white/40 text-xs transition-colors">Manifesto</Link>
+              <Link to={createPageUrl("About")} className="text-white/20 hover:text-white/40 text-xs transition-colors">Guidelines</Link>
+              <Link to={createPageUrl("About")} className="text-white/20 hover:text-white/40 text-xs transition-colors">FAQ</Link>
             </div>
           </div>
         </div>

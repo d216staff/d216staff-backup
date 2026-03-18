@@ -21,6 +21,8 @@ const Marketplace = lazy(() => import('./pages/Marketplace'));
 const MarqueeEvents = lazy(() => import('./pages/MarqueeEvents'));
 const MediaLibrary = lazy(() => import('./pages/MediaLibrary'));
 const Memberships = lazy(() => import('./pages/Memberships'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const EventDetail = lazy(() => import('./pages/EventDetail'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Roadmap = lazy(() => import('./pages/Roadmap'));
 const Shop = lazy(() => import('./pages/Shop'));
@@ -61,6 +63,8 @@ export const PAGES = {
     "MarqueeEvents": MarqueeEvents,
     "MediaLibrary": MediaLibrary,
     "Memberships": Memberships,
+    "Notifications": Notifications,
+    "EventDetail": EventDetail,
     "Profile": Profile,
     "Roadmap": Roadmap,
     "Shop": Shop,

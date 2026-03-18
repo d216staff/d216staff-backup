@@ -24,7 +24,7 @@ export default function NotificationBell({ user }) {
   });
 
   const markAsReadMutation = useMutation({
-    mutationFn: (id) => base44.entities.Notification.update(id, { read: true }),
+    mutationFn: (id) => base44.entities.Notification.update(id, { is_read: true }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
@@ -32,8 +32,8 @@ export default function NotificationBell({ user }) {
 
   const markAllAsReadMutation = useMutation({
     mutationFn: async () => {
-      const unread = notifications.filter(n => !n.read);
-      await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { read: true })));
+      const unread = notifications.filter(n => !n.is_read);
+      await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
@@ -47,7 +47,7 @@ export default function NotificationBell({ user }) {
     },
   });
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const unreadCount = notifications.filter(n => !n.is_read).length;
 
   const getIcon = (type) => {
     switch (type) {
@@ -149,7 +149,7 @@ export default function NotificationBell({ user }) {
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           className={`p-4 cursor-pointer transition-colors relative ${
-                            !notification.read 
+                            !notification.is_read 
                               ? 'bg-white/[0.04] hover:bg-white/[0.05]' 
                               : 'hover:bg-[#3210FC]/5'
                           }`}
@@ -157,14 +157,14 @@ export default function NotificationBell({ user }) {
                         >
                           <div className="flex gap-3">
                             <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                              !notification.read ? 'bg-[#3210FC]' : 'bg-[#3210FC]/30'
+                              !notification.is_read ? 'bg-[#3210FC]' : 'bg-[#3210FC]/30'
                             }`}>
                               <Icon className="w-5 h-5 text-white" />
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-start justify-between gap-2 mb-1">
                                 <h4 className={`text-sm font-medium ${
-                                  !notification.read ? 'text-white' : 'text-white/80'
+                                  !notification.is_read ? 'text-white' : 'text-white/80'
                                 }`}>
                                   {notification.title}
                                 </h4>
@@ -188,7 +188,7 @@ export default function NotificationBell({ user }) {
                               </p>
                             </div>
                           </div>
-                          {!notification.read && (
+                          {!notification.is_read && (
                             <div className="absolute left-2 top-1/2 -translate-y-1/2 w-2 h-2 bg-[#3210FC] rounded-full" />
                           )}
                         </motion.div>
