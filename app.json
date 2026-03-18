@@ -27,9 +27,7 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": [
-        "CAMERA"
-      ]
+      "permissions": ["CAMERA"]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -41,8 +39,21 @@
           "cameraPermission": "D216 uses the camera to scan QR codes for event check-in."
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#3210FC"
+        }
+      ],
       "expo-sharing",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.421332116936-v84hh9mj4dqad6qgsfdalagaq4k7hvrq"
+        }
+      ]
     ]
   }
 }

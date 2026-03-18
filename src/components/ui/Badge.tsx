@@ -3,20 +3,23 @@ import { View, Text, ViewStyle, TextStyle } from 'react-native';
 import { COLORS, RADIUS, SPACING } from '../../lib/theme';
 
 interface BadgeProps {
-  children: string;
+  children?: React.ReactNode;
   color?: string;
   textColor?: string;
+  label?: string;
   variant?: 'filled' | 'outline';
   style?: ViewStyle;
 }
 
 export function Badge({
   children,
+  label,
   color = COLORS.primary,
   textColor = COLORS.white,
   variant = 'filled',
   style,
 }: BadgeProps) {
+  const content = label || children;
   return (
     <View
       style={[
@@ -32,16 +35,20 @@ export function Badge({
         style,
       ]}
     >
-      <Text
-        style={{
-          fontSize: 11,
-          fontWeight: '600',
-          color: variant === 'filled' ? textColor : color,
-          textTransform: 'capitalize',
-        }}
-      >
-        {children}
-      </Text>
+      {typeof content === 'string' ? (
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: '600',
+            color: variant === 'filled' ? textColor : color,
+            textTransform: 'capitalize',
+          }}
+        >
+          {content}
+        </Text>
+      ) : (
+        content
+      )}
     </View>
   );
 }

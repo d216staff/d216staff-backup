@@ -12,7 +12,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../lib/AuthContext';
-import { COLORS, SPACING, RADIUS } from '../../lib/theme';
+import { useNotifications } from '../../hooks/useNotifications';
+import { COLORS, SPACING, RADIUS, SHADOWS, GLASS } from '../../lib/theme';
+import { LiquidGlass } from './LiquidGlass';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const MENU_WIDTH = Math.min(SCREEN_WIDTH * 0.82, 340);
@@ -76,93 +78,103 @@ export function AppHeader({ navigation }: AppHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const { user } = useAuth();
+  const { unreadCount } = useNotifications();
   const insets = useSafeAreaInsets();
 
   return (
     <>
-      <View style={[styles.header]}>
-        <View style={styles.headerInner}>
-          {/* Logo */}
-          <TouchableOpacity
-            onPress={() => navigateScreen(navigation, 'Home')}
-            style={styles.logoContainer}
-            activeOpacity={0.7}
-          >
-            <Image
-              source={require('../../../assets/logo-icon.png')}
-              style={{ width: 30, height: 30 }}
-              resizeMode="contain"
-            />
-            <Text style={styles.logoText}>DISTRICT <Text style={{ fontWeight: '900' }}>216</Text></Text>
-          </TouchableOpacity>
-
-          {/* Right actions */}
-          <View style={styles.headerActions}>
-            {/* Camera — quick access */}
+      <View style={[styles.headerFloat, { top: insets.top + 6 }]}>
+        <LiquidGlass
+          intensity={GLASS.blurIntensity}
+          borderRadius={RADIUS.pill}
+          glowColor={GLASS.glowColor}
+          style={[styles.headerPill, SHADOWS.glass] as any}
+        >
+          <View style={styles.headerInner}>
+            {/* Logo */}
             <TouchableOpacity
-              onPress={() => navigation.navigate('EventScanner')}
-              style={styles.headerBtn}
+              onPress={() => navigateScreen(navigation, 'Home')}
+              style={styles.logoContainer}
               activeOpacity={0.7}
             >
-              <Ionicons name="camera-outline" size={20} color="rgba(255,255,255,0.7)" />
+              <Image
+                source={require('../../../assets/logo-icon.png')}
+                style={{ width: 26, height: 26 }}
+                resizeMode="contain"
+              />
+              <Text style={styles.logoText}>DISTRICT<Text style={styles.logoBold}>216</Text></Text>
             </TouchableOpacity>
 
-            {/* QR Scanner — staff only */}
-            {isVolunteer(user) && (
+            {/* Right actions */}
+            <View style={styles.headerActions}>
+              {/* Dashboard — admin/manager only */}
+              {isManager(user) && (
+                <TouchableOpacity
+                  onPress={() => navigation.navigate(isAdmin(user) ? 'Admin' : 'StaffDashboard')}
+                  style={styles.headerBtn}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="grid-outline" size={19} color={COLORS.secondary} />
+                </TouchableOpacity>
+              )}
+
+              {/* QR Scanner — staff only */}
+              {isVolunteer(user) && (
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('EventScanner')}
+                  style={styles.headerBtn}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="scan-outline" size={19} color={COLORS.secondary} />
+                </TouchableOpacity>
+              )}
+
+              {/* Quick-Add FAB — manager+ */}
+              {isManager(user) && (
+                <TouchableOpacity
+                  onPress={() => setQuickAddOpen(true)}
+                  style={[styles.headerBtn, styles.quickAddBtn]}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="add" size={18} color={COLORS.white} />
+                </TouchableOpacity>
+              )}
+
+              {/* Notification Bell */}
+              {user && (
+                <TouchableOpacity
+                  onPress={() => navigation.navigate('Notifications')}
+                  style={styles.headerBtn}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="notifications-outline" size={19} color={COLORS.secondary} />
+                  {unreadCount > 0 && (
+                    <View style={{
+                      position: 'absolute', top: 0, right: 0,
+                      backgroundColor: COLORS.error, borderRadius: 8,
+                      minWidth: 16, height: 16,
+                      justifyContent: 'center', alignItems: 'center',
+                      paddingHorizontal: 3,
+                    }}>
+                      <Text style={{ color: '#fff', fontSize: 9, fontWeight: '800' }}>
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              )}
+
+              {/* Menu toggle */}
               <TouchableOpacity
-                onPress={() => navigation.navigate('EventScanner')}
+                onPress={() => setMenuOpen(true)}
                 style={styles.headerBtn}
                 activeOpacity={0.7}
               >
-                <Ionicons name="scan-outline" size={20} color={COLORS.secondary} />
+                <Ionicons name="menu" size={21} color="rgba(255,255,255,0.65)" />
               </TouchableOpacity>
-            )}
-
-            {/* Quick-Add FAB — manager+ */}
-            {isManager(user) && (
-              <TouchableOpacity
-                onPress={() => setQuickAddOpen(true)}
-                style={[styles.headerBtn, styles.quickAddBtn]}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="add" size={20} color={COLORS.white} />
-              </TouchableOpacity>
-            )}
-
-            {/* Members */}
-            <TouchableOpacity
-              onPress={() => navigateScreen(navigation, 'Memberships')}
-              style={styles.headerBtn}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="people-outline" size={20} color="rgba(255,255,255,0.7)" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => navigateScreen(navigation, 'Events')}
-              style={styles.headerBtn}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="calendar-outline" size={20} color="rgba(255,255,255,0.7)" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => navigateScreen(navigation, 'Profile')}
-              style={styles.headerBtn}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="person-outline" size={20} color="rgba(255,255,255,0.7)" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setMenuOpen(true)}
-              style={[styles.headerBtn, { marginLeft: 2 }]}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="menu" size={22} color="rgba(255,255,255,0.7)" />
-            </TouchableOpacity>
+            </View>
           </View>
-        </View>
+        </LiquidGlass>
       </View>
 
       <SideMenu
@@ -313,7 +325,7 @@ function SideMenu({ visible, onClose, navigation }: SideMenuProps) {
               style={{ width: 26, height: 26 }}
               resizeMode="contain"
             />
-            <Text style={styles.drawerTitle}>DISTRICT 216</Text>
+            <Text style={styles.drawerTitle}>DISTRICT<Text style={styles.drawerTitleBold}>216</Text></Text>
           </View>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
             <Ionicons name="close" size={22} color="rgba(255,255,255,0.5)" />
@@ -400,37 +412,38 @@ function SideMenu({ visible, onClose, navigation }: SideMenuProps) {
 
 /* ═══════════════════ Styles ═══════════════════ */
 const styles = StyleSheet.create({
-  // Header
-  header: {
-    backgroundColor: 'rgba(15, 10, 46, 0.92)',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
+  // Floating header pill
+  headerFloat: {
+    position: 'absolute',
+    left: GLASS.floatMargin,
+    right: GLASS.floatMargin,
+    zIndex: 90,
+  },
+  headerPill: {
+    // height set by inner content
   },
   headerInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 56,
+    height: GLASS.headerHeight,
     paddingHorizontal: SPACING.lg,
   },
   logoContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-  },
-  logoIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
   },
   logoText: {
     color: COLORS.white,
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 1.5,
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 2,
+  },
+  logoBold: {
+    fontWeight: '900',
+    fontSize: 16,
+    letterSpacing: 1,
   },
   headerActions: {
     flexDirection: 'row',
@@ -438,36 +451,32 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   headerBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: RADIUS.lg,
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quickAddBtn: {
     backgroundColor: COLORS.primary,
     borderRadius: RADIUS.full,
-    width: 32,
-    height: 32,
+    width: 30,
+    height: 30,
   },
 
   // Quick-add panel
   quickAddPanel: {
     position: 'absolute',
-    top: 60,
-    right: 16,
+    top: 70,
+    right: GLASS.floatMargin + 4,
     width: 200,
-    backgroundColor: 'rgba(15,10,46,0.98)',
-    borderRadius: RADIUS.xl,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
+    backgroundColor: 'rgba(15,10,46,0.95)',
+    borderRadius: RADIUS.pill,
+    borderWidth: 0.5,
+    borderColor: GLASS.glowColor,
     padding: SPACING.sm,
     zIndex: 100,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    elevation: 20,
+    ...SHADOWS.glass,
   },
   quickAddTitle: {
     color: COLORS.textMuted,
@@ -512,15 +521,11 @@ const styles = StyleSheet.create({
     top: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(15,10,46,0.98)',
-    borderLeftWidth: 1,
-    borderLeftColor: 'rgba(114,124,255,0.12)',
+    backgroundColor: 'rgba(15,10,46,0.92)',
+    borderLeftWidth: 0.5,
+    borderLeftColor: GLASS.glowColor,
     zIndex: 100,
-    shadowColor: '#000',
-    shadowOffset: { width: -10, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 30,
-    elevation: 20,
+    ...SHADOWS.glass,
   },
   drawerHeader: {
     flexDirection: 'row',
@@ -536,8 +541,13 @@ const styles = StyleSheet.create({
   },
   drawerTitle: {
     color: COLORS.white,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 2,
+  },
+  drawerTitleBold: {
+    fontWeight: '900',
+    fontSize: 16,
     letterSpacing: 1,
   },
   closeBtn: {

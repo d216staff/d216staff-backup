@@ -102,7 +102,7 @@ serve(async (req) => {
           user_email: email,
           title: 'RSVP Confirmed',
           message: `Your ticket for the event has been confirmed. PIN: ${pin}`,
-          type: 'rsvp_confirmation',
+          type: 'rsvp',
         });
       }
     }

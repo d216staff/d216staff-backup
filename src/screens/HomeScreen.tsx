@@ -17,18 +17,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { useAuth } from '../lib/AuthContext';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../lib/theme';
+import { COLORS, SPACING, RADIUS, SHADOWS, GLASS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Icon } from '../components/ui/Icon';
 import { LoadingScreen } from '../components/ui/Common';
+import { MercuryBlobs } from '../components/ui/MercuryBlobs';
 import { format } from 'date-fns';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
 /* ── bundled assets ───────────────────────────────── */
 const LOGO_ICON = require('../../assets/logo-icon.png');
-const HERO_BG = require('../../assets/hero-event-1.jpg');
+const HERO_EVENT_FALLBACK = require('../../assets/hero-event-1.jpg');
+const TIER_IMAGES: Record<string, any> = {
+  Online: require('../../assets/tier-online.jpg'),
+  TDH: require('../../assets/tier-tdh.jpg'),
+  Marquee: require('../../assets/tier-marquee.jpg'),
+  Business: require('../../assets/tier-business.jpg'),
+};
 
 const GALLERY_IMAGES = [
   require('../../assets/gallery-stage.jpg'),
@@ -69,8 +76,10 @@ function SectionHeader({ title, onPress, actionLabel = 'View All', style }: any)
   );
 }
 
+const SECTION_GAP = 40;
+
 function Divider() {
-  return <View style={{ height: 1, backgroundColor: 'rgba(50,16,252,0.15)', marginVertical: SPACING.xl, marginHorizontal: SPACING.lg }} />;
+  return <View style={{ height: SECTION_GAP }} />;
 }
 
 /* ══════════════════════════════════════════════════════
@@ -112,24 +121,22 @@ export default function HomeScreen({ navigation }: any) {
       <StatusBar barStyle="light-content" />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: GLASS.tabBarHeight + 80 }}
         showsVerticalScrollIndicator={false}
+        bounces={false}
+        alwaysBounceVertical={false}
+        overScrollMode="never"
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={handleRefresh} tintColor={COLORS.primary} />}
       >
 
         {/* ════════════════════════════════════════════
-            1. HERO — full-bleed photo with gradient
+            1. HERO — mercury blob background with gradient
            ════════════════════════════════════════════ */}
-        <ImageBackground
-          source={HERO_BG}
-          style={{ minHeight: 340 }}
-          imageStyle={{ resizeMode: 'cover' }}
-        >
-          <LinearGradient
-            colors={['rgba(13,6,40,0.55)', 'rgba(26,13,74,0.7)', 'rgba(13,6,40,0.92)']}
+        <MercuryBlobs minHeight={420}>
+          <View
             style={{
               flex: 1,
-              paddingTop: insets.top + 16,
+              paddingTop: insets.top + GLASS.headerHeight + GLASS.floatMargin + 12,
               paddingBottom: SPACING.xl,
               paddingHorizontal: SPACING.lg,
               alignItems: 'center',
@@ -168,10 +175,6 @@ export default function HomeScreen({ navigation }: any) {
               </Text>
             </TouchableOpacity>
 
-            <Text style={{ color: 'rgba(255,255,255,0.4)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>
-              Currently operating full-time in Santa Barbara, California
-            </Text>
-
             {user && (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12, backgroundColor: 'rgba(255,255,255,0.08)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20 }}>
                 {user.role === 'admin' && (
@@ -183,25 +186,19 @@ export default function HomeScreen({ navigation }: any) {
                 </Text>
               </View>
             )}
-          </LinearGradient>
-        </ImageBackground>
+          </View>
+        </MercuryBlobs>
 
         {/* ── QUICK ACTIONS GRID ───────────────────── */}
-        <View style={{ marginTop: -24, paddingHorizontal: SPACING.md, marginBottom: SPACING.lg }}>
+        <View style={{ marginTop: -24, paddingHorizontal: SPACING.lg, marginBottom: SECTION_GAP }}>
           <View
             style={{
               flexDirection: 'row',
               flexWrap: 'wrap',
-              backgroundColor: 'rgba(13, 6, 40, 0.92)',
-              borderRadius: RADIUS.xl,
-              borderWidth: 1,
-              borderColor: 'rgba(50, 16, 252, 0.2)',
-              padding: SPACING.sm,
-              ...SHADOWS.md,
             }}
           >
             {actions.map((item) => {
-              const colW = (SCREEN_W - SPACING.md * 2 - SPACING.sm * 2) / 4;
+              const colW = (SCREEN_W - SPACING.lg * 2) / 4;
               return (
                 <TouchableOpacity
                   key={item.title}
@@ -211,14 +208,14 @@ export default function HomeScreen({ navigation }: any) {
                 >
                   <View
                     style={{
-                      width: 42, height: 42, borderRadius: 12,
+                      width: 48, height: 48, borderRadius: 14,
                       backgroundColor: `${item.color}18`,
                       alignItems: 'center', justifyContent: 'center', marginBottom: 6,
                     }}
                   >
-                    <Icon name={item.icon} size={20} color={item.color} />
+                    <Icon name={item.icon} size={22} color={item.color} />
                   </View>
-                  <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 10, fontWeight: '600', textAlign: 'center' }}>
+                  <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '600', textAlign: 'center' }}>
                     {item.title}
                   </Text>
                 </TouchableOpacity>
@@ -230,7 +227,7 @@ export default function HomeScreen({ navigation }: any) {
         {/* ════════════════════════════════════════════
             2. UPCOMING EVENINGS AT THE DISTRICT HOUSE
            ════════════════════════════════════════════ */}
-        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: SPACING.lg }}>
+        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: 0 }}>
           <SectionHeader
             title="Upcoming Evenings at The District House"
             onPress={() => navigation.navigate('Events')}
@@ -240,7 +237,7 @@ export default function HomeScreen({ navigation }: any) {
             tdhEvents.map((event: any) => (
               <TouchableOpacity
                 key={event.id}
-                style={{ marginBottom: SPACING.sm }}
+                style={{ marginBottom: SPACING.md }}
                 activeOpacity={0.8}
                 onPress={() => navigation.navigate('EventDetail', { eventId: event.id })}
               >
@@ -301,7 +298,7 @@ export default function HomeScreen({ navigation }: any) {
             3. UPCOMING MARQUEE EVENT
            ════════════════════════════════════════════ */}
         {marqueeEvent ? (
-          <View style={{ paddingHorizontal: SPACING.lg, marginBottom: SPACING.lg }}>
+          <View style={{ paddingHorizontal: SPACING.lg, marginBottom: 0 }}>
             <SectionHeader title="Upcoming Marquee Event" />
             <TouchableOpacity
               activeOpacity={0.85}
@@ -322,12 +319,18 @@ export default function HomeScreen({ navigation }: any) {
                     </LinearGradient>
                   </ImageBackground>
                 ) : (
-                  <LinearGradient
-                    colors={['rgba(168,85,247,0.4)', 'rgba(13,6,40,0.95)']}
-                    style={{ height: 130, justifyContent: 'flex-end', padding: SPACING.lg }}
+                  <ImageBackground
+                    source={HERO_EVENT_FALLBACK}
+                    style={{ height: 200 }}
+                    imageStyle={{ borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl }}
                   >
-                    <Badge color={COLORS.purple}>Marquee Event</Badge>
-                  </LinearGradient>
+                    <LinearGradient
+                      colors={['transparent', 'rgba(13,6,40,0.98)']}
+                      style={{ flex: 1, justifyContent: 'flex-end', padding: SPACING.lg }}
+                    >
+                      <Badge color={COLORS.purple}>Marquee Event</Badge>
+                    </LinearGradient>
+                  </ImageBackground>
                 )}
 
                 <View style={{ backgroundColor: 'rgba(13,6,40,0.92)', padding: SPACING.lg }}>
@@ -374,7 +377,7 @@ export default function HomeScreen({ navigation }: any) {
            ════════════════════════════════════════════ */}
         <ImageBackground
           source={require('../../assets/gallery-speaker.jpg')}
-          style={{ marginBottom: 0 }}
+          style={{ marginBottom: 0, marginTop: SECTION_GAP }}
           imageStyle={{ resizeMode: 'cover' }}
         >
           <LinearGradient
@@ -406,7 +409,7 @@ export default function HomeScreen({ navigation }: any) {
             5. FROM THE JOURNAL
            ════════════════════════════════════════════ */}
         {articles.length > 0 && (
-          <View style={{ marginBottom: SPACING.lg }}>
+          <View style={{ marginBottom: 0 }}>
             <View style={{ paddingHorizontal: SPACING.lg }}>
               <SectionHeader title="From the Journal" onPress={() => navigation.navigate('Journal')} actionLabel="More" />
             </View>
@@ -461,34 +464,37 @@ export default function HomeScreen({ navigation }: any) {
         {/* ════════════════════════════════════════════
             6. DECRIMINALIZE NATURE SANTA BARBARA
            ════════════════════════════════════════════ */}
-        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: SPACING.lg }}>
+        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: 0 }}>
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => Linking.openURL('https://decriminalizenaturesantabarbara.org/')}
           >
-            <LinearGradient
-              colors={['rgba(34,197,94,0.2)', 'rgba(13,6,40,0.9)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={{
-                borderRadius: RADIUS.xl,
-                padding: SPACING.lg,
-                borderWidth: 1,
-                borderColor: 'rgba(34,197,94,0.3)',
-                alignItems: 'center',
-              }}
-            >
-              <Ionicons name="leaf-outline" size={24} color="#22c55e" style={{ marginBottom: SPACING.sm }} />
-              <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: '800', textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Decriminalize Nature{'\n'}Santa Barbara
-              </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, textAlign: 'center', marginTop: SPACING.sm }}>
-                Live in Santa Barbara? Make Your Voice Heard!
-              </Text>
-              <View style={{ marginTop: SPACING.md, borderWidth: 1, borderColor: '#22c55e', paddingHorizontal: 18, paddingVertical: 8, borderRadius: RADIUS.full }}>
-                <Text style={{ color: '#22c55e', fontSize: 12, fontWeight: '600' }}>Learn More</Text>
-              </View>
-            </LinearGradient>
+            <View style={{ borderRadius: RADIUS.xl, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(34,197,94,0.3)' }}>
+              <ImageBackground
+                source={require('../../assets/gallery-outdoor.jpg')}
+                style={{ width: '100%' }}
+                imageStyle={{ borderRadius: RADIUS.xl }}
+              >
+                <LinearGradient
+                  colors={['rgba(13,6,40,0.7)', 'rgba(34,197,94,0.25)', 'rgba(13,6,40,0.92)']}
+                  style={{
+                    padding: SPACING.xl,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons name="leaf-outline" size={28} color="#22c55e" style={{ marginBottom: SPACING.sm }} />
+                  <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: '800', textAlign: 'center', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                    Decriminalize Nature{'\n'}Santa Barbara
+                  </Text>
+                  <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, textAlign: 'center', marginTop: SPACING.sm }}>
+                    Live in Santa Barbara? Make Your Voice Heard!
+                  </Text>
+                  <View style={{ marginTop: SPACING.md, borderWidth: 1, borderColor: '#22c55e', paddingHorizontal: 18, paddingVertical: 8, borderRadius: RADIUS.full }}>
+                    <Text style={{ color: '#22c55e', fontSize: 12, fontWeight: '600' }}>Learn More</Text>
+                  </View>
+                </LinearGradient>
+              </ImageBackground>
+            </View>
           </TouchableOpacity>
         </View>
 
@@ -497,7 +503,7 @@ export default function HomeScreen({ navigation }: any) {
         {/* ════════════════════════════════════════════
             7. MEMBERSHIP PLANS — tier cards
            ════════════════════════════════════════════ */}
-        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: SPACING.lg }}>
+        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: 0 }}>
           <SectionHeader title="Membership Plans" />
           <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, marginBottom: SPACING.md, marginTop: -SPACING.sm }}>
             Choose the plan that fits your journey
@@ -517,18 +523,24 @@ export default function HomeScreen({ navigation }: any) {
                 borderWidth: 1,
                 borderColor: tier.color + '40',
                 borderRadius: RADIUS.xl,
-                padding: SPACING.lg,
+                overflow: 'hidden',
               }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tier.color, marginBottom: SPACING.sm }} />
-                <Text style={{ color: tier.color, fontSize: 16, fontWeight: '800' }}>{tier.name}</Text>
-                <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: '700', marginTop: 4 }}>{tier.price}</Text>
-                <View style={{ height: 1, backgroundColor: tier.color + '30', marginVertical: SPACING.md }} />
-                {tier.features.map((f, i) => (
-                  <View key={i} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
-                    <Icon name="check" size={12} color={tier.color} style={{ marginRight: 6 }} />
-                    <Text style={{ color: COLORS.textSecondary, fontSize: 11 }}>{f}</Text>
-                  </View>
-                ))}
+                <Image
+                  source={TIER_IMAGES[tier.name]}
+                  style={{ width: '100%', height: 90 }}
+                  resizeMode="cover"
+                />
+                <View style={{ padding: SPACING.lg }}>
+                  <Text style={{ color: tier.color, fontSize: 16, fontWeight: '800' }}>{tier.name}</Text>
+                  <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: '700', marginTop: 4 }}>{tier.price}</Text>
+                  <View style={{ height: 1, backgroundColor: tier.color + '30', marginVertical: SPACING.md }} />
+                  {tier.features.map((f, i) => (
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
+                      <Icon name="check" size={12} color={tier.color} style={{ marginRight: 6 }} />
+                      <Text style={{ color: COLORS.textSecondary, fontSize: 11 }}>{f}</Text>
+                    </View>
+                  ))}
+                </View>
               </View>
             ))}
           </ScrollView>
@@ -555,7 +567,7 @@ export default function HomeScreen({ navigation }: any) {
         {/* ════════════════════════════════════════════
             8. DISTRICT WHAT? — about + photo gallery
            ════════════════════════════════════════════ */}
-        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: SPACING.lg }}>
+        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: 0 }}>
           <SectionHeader title="District What?" onPress={() => navigation.navigate('About')} actionLabel="Learn More" />
 
           <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 14, fontWeight: '600', lineHeight: 22, marginBottom: SPACING.sm }}>
@@ -605,7 +617,7 @@ export default function HomeScreen({ navigation }: any) {
            ════════════════════════════════════════════ */}
         <ImageBackground
           source={require('../../assets/gallery-crowd.jpg')}
-          style={{ marginBottom: 0 }}
+          style={{ marginBottom: 0, marginTop: SECTION_GAP }}
           imageStyle={{ resizeMode: 'cover' }}
         >
           <LinearGradient
@@ -638,20 +650,33 @@ export default function HomeScreen({ navigation }: any) {
         {/* ════════════════════════════════════════════
             10. D216 NEWSLETTER
            ════════════════════════════════════════════ */}
-        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: SPACING.lg }}>
+        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: 0 }}>
           <SectionHeader title="D216 Newsletter" />
-          <Card style={{ padding: SPACING.lg }}>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, lineHeight: 19, marginBottom: SPACING.md }}>
-              Weekly events, updates, recaps & offers. Stay connected to the psychedelic ecosystem.
-            </Text>
-            <TouchableOpacity
-              style={{ backgroundColor: COLORS.primary, paddingVertical: 12, borderRadius: RADIUS.md, alignItems: 'center' }}
-              activeOpacity={0.8}
-              onPress={() => Linking.openURL('https://www.district216.com/#newsletter')}
+          <View style={{ borderRadius: RADIUS.xl, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.cardBorder }}>
+            <ImageBackground
+              source={require('../../assets/gallery-stage.jpg')}
+              style={{ height: 120 }}
             >
-              <Text style={{ color: COLORS.white, fontSize: 13, fontWeight: '700' }}>Subscribe on district216.com</Text>
-            </TouchableOpacity>
-          </Card>
+              <LinearGradient
+                colors={['transparent', 'rgba(13,6,40,0.98)']}
+                style={{ flex: 1, justifyContent: 'flex-end', padding: SPACING.lg }}
+              >
+                <Text style={{ color: COLORS.white, fontSize: 15, fontWeight: '700' }}>Stay Connected</Text>
+              </LinearGradient>
+            </ImageBackground>
+            <View style={{ backgroundColor: COLORS.cardBg, padding: SPACING.lg }}>
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13, lineHeight: 19, marginBottom: SPACING.md }}>
+                Weekly events, updates, recaps & offers. Stay connected to the psychedelic ecosystem.
+              </Text>
+              <TouchableOpacity
+                style={{ backgroundColor: COLORS.primary, paddingVertical: 12, borderRadius: RADIUS.md, alignItems: 'center' }}
+                activeOpacity={0.8}
+                onPress={() => Linking.openURL('https://www.district216.com/#newsletter')}
+              >
+                <Text style={{ color: COLORS.white, fontSize: 13, fontWeight: '700' }}>Subscribe on district216.com</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
 
         <Divider />

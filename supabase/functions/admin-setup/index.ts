@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
         console.log(`Created new auth user: ${email} (${userId})`);
       }
 
-      // Upsert into public.users as admin
+      // Upsert into public.profiles as admin
       const { data: existingRow } = await adminClient.from('users').select('id').eq('id', userId).maybeSingle();
       if (existingRow) {
         await adminClient.from('users').update({ role: 'admin', full_name: fullName }).eq('id', userId);

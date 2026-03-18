@@ -14,7 +14,7 @@ import { Icon } from '../components/ui/Icon';
 const STATUSES = ['active', 'inactive', 'cancelled', 'past_due'];
 const BILLING_CYCLES = ['monthly', 'yearly'];
 const TIERS = ['online', 'tdh', 'marquee', 'business'];
-const EMPTY_FORM = { user_email: '', user_name: '', plan_name: '', tier: '', status: 'active', billing_cycle: 'monthly', amount: '', start_date: '', end_date: '', auto_renew: true };
+const EMPTY_FORM = { user_email: '', membership_tier: '', status: 'active', billing_cycle: 'monthly', amount: '', start_date: '', end_date: '', auto_renew: true };
 
 export default function AdminSubscriptionsScreen({ navigation }: any) {
   const { user } = useAuth();
@@ -57,9 +57,7 @@ export default function AdminSubscriptionsScreen({ navigation }: any) {
     setEditingSub(sub);
     setForm({
       user_email: sub.user_email || '',
-      user_name: sub.user_name || '',
-      plan_name: sub.plan_name || '',
-      tier: sub.tier || '',
+      membership_tier: sub.membership_tier || '',
       status: sub.status || 'active',
       billing_cycle: sub.billing_cycle || 'monthly',
       amount: sub.amount ? String(sub.amount) : '',
@@ -75,7 +73,7 @@ export default function AdminSubscriptionsScreen({ navigation }: any) {
   const active = subscriptions.filter((s: any) => s.status === 'active');
   const inactive = subscriptions.filter((s: any) => s.status !== 'active');
   const filteredSubs = subscriptions.filter((s: any) =>
-    !searchQuery || s.user_email?.toLowerCase().includes(searchQuery.toLowerCase()) || s.plan_name?.toLowerCase().includes(searchQuery.toLowerCase()) || s.user_name?.toLowerCase().includes(searchQuery.toLowerCase())
+    !searchQuery || s.user_email?.toLowerCase().includes(searchQuery.toLowerCase()) || s.membership_tier?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const updateField = (key: string, val: any) => setForm((f) => ({ ...f, [key]: val }));
@@ -107,8 +105,8 @@ export default function AdminSubscriptionsScreen({ navigation }: any) {
             <TouchableOpacity onPress={() => openEdit(sub)} activeOpacity={0.7}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: COLORS.white, fontWeight: '600' }}>{sub.user_name || sub.user_email || 'Unknown'}</Text>
-                  <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginTop: 2 }}>{sub.plan_name || 'No plan'}</Text>
+                  <Text style={{ color: COLORS.white, fontWeight: '600' }}>{sub.user_email || 'Unknown'}</Text>
+                  <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginTop: 2 }}>{sub.membership_tier ? sub.membership_tier.toUpperCase() : 'No tier'}</Text>
                   {sub.amount && <Text style={{ color: COLORS.textMuted, fontSize: 11 }}>${sub.amount}/{sub.billing_cycle || 'mo'}</Text>}
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -143,15 +141,13 @@ export default function AdminSubscriptionsScreen({ navigation }: any) {
               </Text>
 
               <Input label="User Email *" value={form.user_email} onChangeText={(v: string) => updateField('user_email', v)} keyboardType="email-address" autoCapitalize="none" />
-              <Input label="User Name" value={form.user_name} onChangeText={(v: string) => updateField('user_name', v)} style={{ marginTop: SPACING.md }} />
-              <Input label="Plan Name" value={form.plan_name} onChangeText={(v: string) => updateField('plan_name', v)} style={{ marginTop: SPACING.md }} />
 
-              <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginTop: SPACING.md, marginBottom: SPACING.xs }}>Tier</Text>
+              <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginTop: SPACING.md, marginBottom: SPACING.xs }}>Membership Tier *</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {TIERS.map((tier) => (
-                  <TouchableOpacity key={tier} onPress={() => updateField('tier', tier)}
-                    style={{ paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.full, backgroundColor: form.tier === tier ? COLORS.primary : COLORS.cardBg, marginRight: SPACING.sm }}>
-                    <Text style={{ color: COLORS.white }}>{tier}</Text>
+                  <TouchableOpacity key={tier} onPress={() => updateField('membership_tier', tier)}
+                    style={{ paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.full, backgroundColor: form.membership_tier === tier ? COLORS.primary : COLORS.cardBg, marginRight: SPACING.sm }}>
+                    <Text style={{ color: COLORS.white, textTransform: 'uppercase' }}>{tier}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -191,6 +187,8 @@ export default function AdminSubscriptionsScreen({ navigation }: any) {
                 <Button title="Cancel" variant="outline" onPress={() => { setShowForm(false); setEditingSub(null); }} style={{ flex: 1 }} />
                 <Button title={editingSub ? 'Update' : 'Create'} onPress={() => {
                   if (!form.user_email) { Alert.alert('Error', 'User email required'); return; }
+                  if (!form.membership_tier) { Alert.alert('Error', 'Membership tier required'); return; }
+                  if (!form.amount) { Alert.alert('Error', 'Amount required'); return; }
                   saveMutation.mutate(form);
                 }} loading={saveMutation.isPending} style={{ flex: 1 }} />
               </View>

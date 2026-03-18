@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl, ImageBackground } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { useAuth } from '../lib/AuthContext';
@@ -83,9 +83,9 @@ export default function StaffDashboardScreen({ navigation }: any) {
 
       {/* Stats Row */}
       <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.xl }}>
-        <StatsCard title="Today" value={todayEvents.length} subtitle="events" color={COLORS.primary} />
-        <StatsCard title="This Week" value={thisWeekEvents.length} subtitle="events" color={COLORS.purple} />
-        <StatsCard title="Upcoming" value={upcomingEvents.length} subtitle="total" color={COLORS.blue} />
+        <StatsCard title="Today" value={todayEvents.length} subtitle="events" color={COLORS.primary} onPress={() => navigation.navigate('StaffEvents')} />
+        <StatsCard title="This Week" value={thisWeekEvents.length} subtitle="events" color={COLORS.purple} onPress={() => navigation.navigate('StaffEvents')} />
+        <StatsCard title="Upcoming" value={upcomingEvents.length} subtitle="total" color={COLORS.blue} onPress={() => navigation.navigate('StaffEvents')} />
       </View>
 
       {/* Tonight's Event */}
@@ -157,24 +157,45 @@ export default function StaffDashboardScreen({ navigation }: any) {
       <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginTop: SPACING.xl, marginBottom: SPACING.md }}>
         Upcoming Events
       </Text>
-      {upcomingEvents.slice(0, 5).map((event: any) => (
-        <Card key={event.id} style={{ marginBottom: SPACING.md }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: '600' }}>{event.title}</Text>
-              <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginTop: SPACING.xs }}>
-                {format(new Date(event.date), "MMM d, yyyy 'at' h:mm a")}
-              </Text>
+      {upcomingEvents.slice(0, 5).map((event: any) => {
+        const eventDate = new Date(event.date);
+        return (
+        <TouchableOpacity key={event.id} onPress={() => navigation.navigate('EventDetail', { event })} activeOpacity={0.8}>
+          <Card style={{ marginBottom: SPACING.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {/* Thumbnail with date overlay */}
+              <View style={{ width: 56, height: 56, borderRadius: RADIUS.sm, overflow: 'hidden', marginRight: SPACING.md, backgroundColor: COLORS.primary + '20' }}>
+                {event.image_url ? (
+                  <ImageBackground source={{ uri: event.image_url }} style={{ width: 56, height: 56, justifyContent: 'flex-end' }} resizeMode="cover">
+                    <View style={{ backgroundColor: 'rgba(0,0,0,0.45)', paddingVertical: 1, alignItems: 'center' }}>
+                      <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 9, fontWeight: '700' }}>{format(eventDate, 'MMM d')}</Text>
+                    </View>
+                  </ImageBackground>
+                ) : (
+                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: COLORS.primary, fontSize: 15, fontWeight: '800' }}>{format(eventDate, 'd')}</Text>
+                    <Text style={{ color: COLORS.textMuted, fontSize: 9, fontWeight: '600', textTransform: 'uppercase' }}>{format(eventDate, 'MMM')}</Text>
+                  </View>
+                )}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: COLORS.white, fontSize: 15, fontWeight: '600' }} numberOfLines={1}>{event.title}</Text>
+                <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginTop: 2 }}>
+                  {format(eventDate, "EEE, MMM d 'at' h:mm a")}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: SPACING.xs, alignItems: 'center' }}>
+                <Badge color={event.event_type === 'marquee' ? COLORS.purple : COLORS.primary}>
+                  {event.event_type?.replace('_', ' ')}
+                </Badge>
+                {event.is_tonight_list && <Badge color={COLORS.warning}>Active</Badge>}
+                <Icon name="forward" size={14} color={COLORS.textMuted} />
+              </View>
             </View>
-            <View style={{ flexDirection: 'row', gap: SPACING.xs }}>
-              <Badge color={event.event_type === 'marquee' ? COLORS.purple : COLORS.primary}>
-                {event.event_type?.replace('_', ' ')}
-              </Badge>
-              {event.is_tonight_list && <Badge color={COLORS.warning}>Active</Badge>}
-            </View>
-          </View>
-        </Card>
-      ))}
+          </Card>
+        </TouchableOpacity>
+        );
+      })}
     </ScrollView>
   );
 }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLORS } from '../../lib/theme';
+import { COLORS, GLASS } from '../../lib/theme';
 
 interface ScreenWrapperProps {
   children: React.ReactNode;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, Alert, Linking, Switch } from 'react-native';
+import { View, Text, ScrollView, Alert, Linking, Switch, ImageBackground } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
@@ -214,9 +214,24 @@ export default function GoogleCalendarScreen({ navigation }: any) {
           const isRSVPd = myRSVPs.some((r: any) => r.event_id === event.id);
           return (
             <Card key={event.id} style={{ marginBottom: SPACING.md, padding: SPACING.lg }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <View style={{ flex: 1, marginRight: SPACING.md }}>
-                  <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: '600' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {/* Thumbnail with date overlay */}
+                <View style={{ width: 56, height: 56, borderRadius: RADIUS.sm, overflow: 'hidden', marginRight: SPACING.md, backgroundColor: COLORS.primary + '20' }}>
+                  {event.image_url ? (
+                    <ImageBackground source={{ uri: event.image_url }} style={{ width: 56, height: 56, justifyContent: 'flex-end' }} resizeMode="cover">
+                      <View style={{ backgroundColor: 'rgba(0,0,0,0.45)', paddingVertical: 1, alignItems: 'center' }}>
+                        <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 9, fontWeight: '700' }}>{format(new Date(event.date), 'MMM d')}</Text>
+                      </View>
+                    </ImageBackground>
+                  ) : (
+                    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ color: COLORS.primary, fontSize: 15, fontWeight: '800' }}>{format(new Date(event.date), 'd')}</Text>
+                      <Text style={{ color: COLORS.textMuted, fontSize: 9, fontWeight: '600', textTransform: 'uppercase' }}>{format(new Date(event.date), 'MMM')}</Text>
+                    </View>
+                  )}
+                </View>
+                <View style={{ flex: 1, marginRight: SPACING.sm }}>
+                  <Text style={{ color: COLORS.white, fontSize: 15, fontWeight: '600' }} numberOfLines={1}>
                     {event.title}
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.xs }}>
@@ -228,9 +243,7 @@ export default function GoogleCalendarScreen({ navigation }: any) {
                   {event.location && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
                       <Icon name="location" size={12} color={COLORS.textMuted} style={{ marginRight: 3 }} />
-                      <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>
-                        {event.location}
-                      </Text>
+                      <Text style={{ color: COLORS.textMuted, fontSize: 12 }} numberOfLines={1}>{event.location}</Text>
                     </View>
                   )}
                   <View style={{ flexDirection: 'row', gap: SPACING.xs, marginTop: SPACING.sm }}>

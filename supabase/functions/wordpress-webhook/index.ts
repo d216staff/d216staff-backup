@@ -107,7 +107,7 @@ serve(async (req) => {
         user_email: email,
         title: 'Welcome to District 216!',
         message: `Your ${tier} membership has been activated.`,
-        type: 'welcome',
+        type: 'membership',
       });
     }
 

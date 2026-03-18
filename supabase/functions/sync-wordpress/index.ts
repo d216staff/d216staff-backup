@@ -202,6 +202,8 @@ Deno.serve(async (req) => {
     let synced = 0;
     let created = 0;
     let updated = 0;
+    let subsCreated = 0;
+    let subsUpdated = 0;
 
     for (const [email, member] of memberMap) {
       try {
@@ -210,7 +212,7 @@ Deno.serve(async (req) => {
         const { data: existingMember } = await admin
           .from('members')
           .select('id, guests_remaining')
-          .or(`email.eq.${email},created_by.eq.${email}`)
+          .or(`user_email.eq.${email},created_by.eq.${email}`)
           .maybeSingle();
 
         if (existingMember) {
@@ -225,7 +227,7 @@ Deno.serve(async (req) => {
           updated++;
         } else {
           await admin.from('members').insert({
-            email,
+            user_email: email,
             created_by: email,
             full_name: member.fullName,
             name: member.fullName,
@@ -240,7 +242,7 @@ Deno.serve(async (req) => {
           created++;
         }
 
-        // Also update users table if auth user exists
+        // Also update profiles table if auth user exists
         const { data: userRow } = await admin
           .from('users')
           .select('id')
@@ -249,7 +251,6 @@ Deno.serve(async (req) => {
         if (userRow) {
           await admin.from('users').update({
             full_name: member.fullName,
-            wordpress_id: member.wpId,
           }).eq('id', userRow.id);
         }
 
@@ -259,13 +260,75 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Sync WooCommerce subscriptions → subscriptions table
+    for (const sub of allSubscriptions) {
+      const billing = sub.billing || {};
+      const email = (billing.email || '')?.toLowerCase().trim();
+      if (!email) continue;
+
+      const productName = sub.line_items?.[0]?.name || '';
+      const tier = tierFromProduct(productName);
+      if (!tier) continue;  // skip if we can't determine the tier
+
+      // Determine billing cycle from billing_period or interval
+      const period = sub.billing_period || sub.billing_interval_unit || '';
+      const billingCycle = (period === 'year' || period === 'annually') ? 'yearly' : 'monthly';
+
+      // Get amount from total or line item
+      const amount = parseFloat(sub.total || sub.line_items?.[0]?.total || '0');
+
+      const wcSubId = String(sub.id);
+      const status = ['active', 'pending'].includes(sub.status) ? 'active' :
+                     sub.status === 'on-hold' ? 'pending' :
+                     sub.status === 'cancelled' ? 'cancelled' : 'expired';
+
+      try {
+        // Check if this WC subscription already exists
+        const { data: existingSub } = await admin
+          .from('subscriptions')
+          .select('id')
+          .eq('user_email', email)
+          .eq('membership_tier', tier)
+          .maybeSingle();
+
+        if (existingSub) {
+          await admin.from('subscriptions').update({
+            status,
+            billing_cycle: billingCycle,
+            amount,
+            start_date: sub.date_created || null,
+            end_date: sub.end_date || sub.next_payment_date || null,
+            auto_renew: sub.status === 'active',
+          }).eq('id', existingSub.id);
+          subsUpdated++;
+        } else {
+          await admin.from('subscriptions').insert({
+            user_email: email,
+            membership_tier: tier,
+            status,
+            billing_cycle: billingCycle,
+            amount,
+            start_date: sub.date_created || null,
+            end_date: sub.end_date || sub.next_payment_date || null,
+            auto_renew: sub.status === 'active',
+            created_by: email,
+          });
+          subsCreated++;
+        }
+      } catch (subErr: any) {
+        console.error(`Error syncing subscription for ${email}:`, subErr.message);
+      }
+    }
+
     return new Response(
       JSON.stringify({
         success: true, synced, created, updated,
+        subscriptions_created: subsCreated,
+        subscriptions_updated: subsUpdated,
         total_subscriptions: allSubscriptions.length,
         total_customers: allCustomers.length,
         unique_members: memberMap.size,
-        message: `Synced ${synced} members from WordPress (${created} created, ${updated} updated) — ${allSubscriptions.length} subscriptions + ${allCustomers.length} customers`,
+        message: `Synced ${synced} members (${created} new, ${updated} updated) and ${subsCreated + subsUpdated} subscriptions (${subsCreated} new, ${subsUpdated} updated) from WordPress`,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );

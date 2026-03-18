@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, ImageBackground, RefreshControl } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
@@ -97,49 +97,55 @@ export default function EventsScreen({ navigation }: any) {
       {displayEvents.length === 0 ? (
         <EmptyState title="No events found" subtitle="Try adjusting your filters" />
       ) : (
-        displayEvents.map((event: any) => (
+        displayEvents.map((event: any) => {
+          const eventDate = new Date(event.date);
+          return (
           <TouchableOpacity key={event.id} style={{ marginBottom: SPACING.md }} onPress={() => navigation.navigate('EventDetail', { event })} activeOpacity={0.7}>
             <Card variant={event.is_tonight_list ? 'highlighted' : 'default'}>
-              {event.image_url && (
-                <Image
-                  source={{ uri: event.image_url }}
-                  style={{ width: '100%', height: 160, borderRadius: RADIUS.md, marginBottom: SPACING.md }}
-                  resizeMode="cover"
-                />
-              )}
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <View style={{ flexDirection: 'row' }}>
+                {/* Thumbnail with date overlay */}
+                <View style={{ width: 76, height: 76, borderRadius: RADIUS.md, overflow: 'hidden', marginRight: SPACING.md, backgroundColor: COLORS.primary + '20' }}>
+                  {event.image_url ? (
+                    <ImageBackground source={{ uri: event.image_url }} style={{ width: 76, height: 76, justifyContent: 'flex-end' }} resizeMode="cover">
+                      <View style={{ backgroundColor: 'rgba(0,0,0,0.45)', paddingVertical: 2, alignItems: 'center' }}>
+                        <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 10, fontWeight: '700' }}>{format(eventDate, 'MMM d')}</Text>
+                      </View>
+                    </ImageBackground>
+                  ) : (
+                    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ color: COLORS.primary, fontSize: 18, fontWeight: '800' }}>{format(eventDate, 'd')}</Text>
+                      <Text style={{ color: COLORS.textMuted, fontSize: 10, fontWeight: '600', textTransform: 'uppercase' }}>{format(eventDate, 'MMM')}</Text>
+                    </View>
+                  )}
+                </View>
+                {/* Event info */}
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>{event.title}</Text>
+                  <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: 'bold' }} numberOfLines={2}>{event.title}</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.xs }}>
-                    <Icon name="calendar" size={13} color={COLORS.textSecondary} style={{ marginRight: 4 }} />
-                    <Text style={{ color: COLORS.textSecondary, fontSize: 13 }}>
-                      {format(new Date(event.date), "EEEE, MMM d, yyyy 'at' h:mm a")}
+                    <Icon name="calendar" size={12} color={COLORS.textSecondary} style={{ marginRight: 4 }} />
+                    <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>
+                      {format(eventDate, "EEE, MMM d 'at' h:mm a")}
                     </Text>
                   </View>
                   {event.location && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                      <Icon name="location" size={13} color={COLORS.textMuted} style={{ marginRight: 4 }} />
-                      <Text style={{ color: COLORS.textMuted, fontSize: 13 }}>
-                        {event.location}
-                      </Text>
+                      <Icon name="location" size={12} color={COLORS.textMuted} style={{ marginRight: 4 }} />
+                      <Text style={{ color: COLORS.textMuted, fontSize: 12 }} numberOfLines={1}>{event.location}</Text>
                     </View>
                   )}
+                  <View style={{ flexDirection: 'row', gap: SPACING.xs, marginTop: SPACING.sm, flexWrap: 'wrap' }}>
+                    <Badge color={event.event_type === 'marquee' ? COLORS.purple : event.event_type === 'online' ? COLORS.blue : COLORS.primary}>
+                      {event.event_type?.replace('_', ' ') || 'Event'}
+                    </Badge>
+                    {event.category && <Badge variant="outline" color={COLORS.primaryLight}>{event.category}</Badge>}
+                    {event.is_tonight_list && <Badge color={COLORS.warning}>Tonight's List</Badge>}
+                  </View>
                 </View>
-              </View>
-              <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md, flexWrap: 'wrap' }}>
-                <Badge color={event.event_type === 'marquee' ? COLORS.purple : event.event_type === 'online' ? COLORS.blue : COLORS.primary}>
-                  {event.event_type?.replace('_', ' ') || 'Event'}
-                </Badge>
-                {event.category && (
-                  <Badge variant="outline" color={COLORS.primaryLight}>
-                    {event.category}
-                  </Badge>
-                )}
-                {event.is_tonight_list && <Badge color={COLORS.warning}>Tonight's List</Badge>}
               </View>
             </Card>
           </TouchableOpacity>
-        ))
+          );
+        })
       )}
     </ScrollView>
   );

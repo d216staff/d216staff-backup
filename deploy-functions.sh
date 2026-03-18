@@ -41,6 +41,7 @@ FUNCTIONS=(
   eventbrite-webhook
   humanitix-webhook
   wordpress-webhook
+  concierge-chat
 )
 
 DEPLOYED=0

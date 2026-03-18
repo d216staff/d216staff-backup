@@ -1,7 +1,9 @@
-import React, { createContext, useState, useContext, useEffect, ReactNode } from 'react';
+import React, { createContext, useState, useContext, useEffect, useRef, ReactNode } from 'react';
 import * as WebBrowser from 'expo-web-browser';
-import { makeRedirectUri } from 'expo-auth-session';
+import * as Linking from 'expo-linking';
+import { GoogleSignin, isErrorWithCode, statusCodes } from '@react-native-google-signin/google-signin';
 import { supabase } from '../api/base44Client';
+import { GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID } from '../config';
 
 // Dismisses the web browser popup if left open
 WebBrowser.maybeCompleteAuthSession();
@@ -30,18 +32,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [authError, setAuthError] = useState<{ type: string; message: string } | null>(null);
+  const profileLoadingRef = useRef(false);
+
+  // Configure Google Sign-In once
+  useEffect(() => {
+    if (GOOGLE_WEB_CLIENT_ID) {
+      GoogleSignin.configure({
+        webClientId: GOOGLE_WEB_CLIENT_ID,
+        iosClientId: GOOGLE_IOS_CLIENT_ID || undefined,
+        offlineAccess: false,
+      });
+    }
+  }, []);
 
   useEffect(() => {
     initAuth();
 
     // Listen for auth state changes (sign in / sign out / token refresh)
+    // This is the SINGLE source of truth for auth state transitions
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
         if (session?.user) {
           await loadProfile(session.user);
+          setIsLoadingAuth(false);
         } else {
           setUser(null);
           setIsAuthenticated(false);
+          setIsLoadingAuth(false);
         }
       },
     );
@@ -63,8 +80,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const loadProfile = async (authUser: any) => {
+    // Guard against duplicate concurrent calls (e.g. signInWithIdToken + onAuthStateChange)
+    if (profileLoadingRef.current) return;
+    profileLoadingRef.current = true;
+
     try {
-      // Fetch profile from users table (matches web app)
+      // Fetch profile from users table
       const { data: profile, error } = await supabase
         .from('users')
         .select('*')
@@ -100,6 +121,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Still set basic auth info even if profile fetch fails
       setUser({ id: authUser.id, email: authUser.email, role: 'member' });
       setIsAuthenticated(true);
+    } finally {
+      profileLoadingRef.current = false;
     }
   };
 
@@ -123,45 +146,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const login = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
-    await checkAuth();
+    // Directly load profile instead of redundant checkAuth() which can hang
+    if (data.user) await loadProfile(data.user);
   };
 
   const signUp = async (email: string, password: string, fullName?: string) => {
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { full_name: fullName || '' } },
     });
     if (error) throw error;
-    await checkAuth();
+    // If sign-up auto-confirms (no email verification), load profile directly
+    if (data.user && data.session) await loadProfile(data.user);
   };
 
-  /** Google OAuth via system browser */
-  const signInWithGoogle = async () => {
-    const redirectUri = makeRedirectUri({ scheme: 'd216', path: 'auth/callback' });
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: redirectUri,
-        skipBrowserRedirect: true,
-      },
-    });
-    if (error) throw error;
-    if (!data?.url) throw new Error('No OAuth URL returned');
-
-    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUri);
-
-    if (result.type === 'success' && result.url) {
-      const url = result.url;
+  /** Extract auth tokens/code from a callback URL and set the session */
+  const handleAuthUrl = async (url: string): Promise<boolean> => {
+    try {
       // PKCE flow — code in query params
       const urlObj = new URL(url);
       const code = urlObj.searchParams.get('code');
       if (code) {
         const { error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
         if (exchangeErr) throw exchangeErr;
-        return;
+        return true;
       }
       // Implicit flow fallback — tokens in hash fragment
       const hashParams = new URLSearchParams(url.split('#')[1] || '');
@@ -170,13 +181,94 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (access_token && refresh_token) {
         const { error: sessionErr } = await supabase.auth.setSession({ access_token, refresh_token });
         if (sessionErr) throw sessionErr;
+        return true;
       }
+    } catch (e) {
+      console.error('handleAuthUrl error:', e);
+    }
+    return false;
+  };
+
+  // Listen for deep-link auth callbacks (handles redirect from browser)
+  useEffect(() => {
+    const handleUrl = ({ url }: { url: string }) => {
+      if (url && url.includes('auth/callback')) {
+        handleAuthUrl(url);
+      }
+    };
+
+    // Check if the app was opened via a deep link
+    Linking.getInitialURL().then((url) => {
+      if (url && url.includes('auth/callback')) {
+        handleAuthUrl(url);
+      }
+    });
+
+    // Listen for incoming deep links while app is running
+    const sub = Linking.addEventListener('url', handleUrl);
+    return () => sub.remove();
+  }, []);
+
+  /** Google Sign-In — native sheet if configured, browser fallback */
+  const signInWithGoogle = async () => {
+    setIsLoadingAuth(true);
+
+    // Try native Google Sign-In first (requires GOOGLE_WEB_CLIENT_ID)
+    if (GOOGLE_WEB_CLIENT_ID) {
+      try {
+        await GoogleSignin.hasPlayServices();
+        const response = await GoogleSignin.signIn();
+        const idToken = response.data?.idToken;
+        if (!idToken) throw new Error('No ID token from Google');
+
+        const { error } = await supabase.auth.signInWithIdToken({
+          provider: 'google',
+          token: idToken,
+        });
+        if (error) throw error;
+        // onAuthStateChange listener will call loadProfile & set isAuthenticated
+        return;
+      } catch (err: any) {
+        if (isErrorWithCode(err) && err.code === statusCodes.SIGN_IN_CANCELLED) {
+          setIsLoadingAuth(false);
+          throw new Error('Sign in was cancelled');
+        }
+        // Fall through to browser-based approach on other errors
+        console.warn('Native Google Sign-In failed, trying browser:', err.message);
+      }
+    }
+
+    // Browser-based fallback
+    const redirectUri = Linking.createURL('auth/callback');
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: redirectUri,
+        skipBrowserRedirect: true,
+      },
+    });
+    if (error) {
+      setIsLoadingAuth(false);
+      throw error;
+    }
+    if (!data?.url) {
+      setIsLoadingAuth(false);
+      throw new Error('No OAuth URL returned');
+    }
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUri);
+
+    if (result.type === 'success' && result.url) {
+      await handleAuthUrl(result.url);
+    } else if (result.type === 'cancel') {
+      setIsLoadingAuth(false);
+      throw new Error('Sign in was cancelled');
     }
   };
 
   /** Send magic link (passwordless) sign-in email */
   const sendMagicLink = async (email: string) => {
-    const redirectUri = makeRedirectUri({ scheme: 'd216', path: 'auth/callback' });
+    const redirectUri = Linking.createURL('auth/callback');
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: redirectUri },
@@ -186,7 +278,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** Send password reset email */
   const resetPassword = async (email: string) => {
-    const redirectUri = makeRedirectUri({ scheme: 'd216', path: 'auth/callback' });
+    const redirectUri = Linking.createURL('auth/callback');
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: redirectUri,
     });

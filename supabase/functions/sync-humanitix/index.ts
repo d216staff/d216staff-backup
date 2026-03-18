@@ -25,93 +25,158 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
 
-    const { event_id } = await req.json();
+    const body = await req.json().catch(() => ({}));
     const HX_KEY = Deno.env.get('HUMANITIX_API_KEY') || '';
 
-    const { data: event, error: eventErr } = await supabase
-      .from('events')
-      .select('*')
-      .eq('id', event_id)
-      .single();
-    if (eventErr || !event) {
-      return new Response(JSON.stringify({ error: 'Event not found' }), {
-        status: 404,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    if (!HX_KEY) {
+      return new Response(
+        JSON.stringify({ error: 'HUMANITIX_API_KEY not configured. Set it in Supabase secrets.' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
     }
 
-    if (!event.humanitix_id) {
-      return new Response(JSON.stringify({ error: 'No Humanitix ID linked to this event' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
+    // If no event_id provided, sync ALL events that have a humanitix_id
+    let events: any[] = [];
+    let eventsImported = 0;
 
-    // Fetch orders from Humanitix
-    const resp = await fetch(
-      `https://api.humanitix.com/v1/events/${event.humanitix_id}/orders`,
-      { headers: { 'x-api-key': HX_KEY } },
-    );
+    if (body.event_id) {
+      const { data: event, error: eventErr } = await supabase
+        .from('events')
+        .select('*')
+        .eq('id', body.event_id)
+        .single();
+      if (eventErr || !event) {
+        return new Response(JSON.stringify({ error: 'Event not found' }), {
+          status: 404,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      events = [event];
+    } else {
+      const { data: allEvents } = await supabase
+        .from('events')
+        .select('*')
+        .not('humanitix_id', 'is', null);
+      events = allEvents || [];
 
-    let orders: any[] = [];
-    if (resp.ok) {
-      const body = await resp.json();
-      orders = body.orders || body.data || [];
-    }
-
-    let created = 0;
-    let updated = 0;
-
-    for (const order of orders) {
-      const tickets = order.tickets || order.items || [order];
-      for (const ticket of tickets) {
-        const email =
-          (ticket.email || ticket.buyer_email || order.email || order.buyer?.email || '')
-            .toLowerCase();
-        if (!email) continue;
-
-        const name =
-          ticket.name ||
-          ticket.buyer_name ||
-          `${order.buyer?.first_name || ''} ${order.buyer?.last_name || ''}`.trim() ||
-          email;
-
-        const { data: existing } = await supabase
-          .from('rsvps')
-          .select('id')
-          .eq('event_id', event_id)
-          .eq('user_email', email)
-          .maybeSingle();
-
-        if (existing) {
-          await supabase
-            .from('rsvps')
-            .update({ user_name: name, status: 'going' })
-            .eq('id', existing.id);
-          updated++;
-        } else {
-          await supabase.from('rsvps').insert({
-            event_id,
-            user_email: email,
-            user_name: name,
-            status: 'going',
-            source: 'humanitix',
-            check_in_code: generateCheckInCode(),
-            pin: generatePin(),
-            rsvp_date: order.created_at || new Date().toISOString(),
-          });
-          created++;
+      // If no linked events exist, try to import events from Humanitix
+      if (events.length === 0) {
+        const orgResp = await fetch(
+          'https://api.humanitix.com/v1/events',
+          { headers: { 'x-api-key': HX_KEY } },
+        );
+        if (orgResp.ok) {
+          const orgBody = await orgResp.json();
+          const hxEvents = orgBody.events || orgBody.data || [];
+          for (const hxe of hxEvents) {
+            const title = hxe.name || hxe.title || 'Untitled';
+            const hxId = hxe.id || hxe._id;
+            if (!hxId) continue;
+            const { data: existing } = await supabase
+              .from('events')
+              .select('id')
+              .eq('humanitix_id', String(hxId))
+              .maybeSingle();
+            if (!existing) {
+              const { data: inserted } = await supabase.from('events').insert({
+                title,
+                description: hxe.description || '',
+                date: hxe.startDate || hxe.start_date || new Date().toISOString(),
+                end_date: hxe.endDate || hxe.end_date || null,
+                image_url: hxe.bannerImage || hxe.image_url || null,
+                humanitix_id: String(hxId),
+                status: 'published',
+                source: 'humanitix',
+              }).select().single();
+              if (inserted) { events.push(inserted); eventsImported++; }
+            } else {
+              const { data: ev } = await supabase.from('events').select('*').eq('id', existing.id).single();
+              if (ev) events.push(ev);
+            }
+          }
         }
       }
     }
 
-    await supabase
-      .from('events')
-      .update({ last_sync: new Date().toISOString() })
-      .eq('id', event_id);
+    if (events.length === 0) {
+      return new Response(
+        JSON.stringify({ success: true, message: 'No events found on Humanitix. Check your API key.', synced: 0 }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
+
+    let totalCreated = 0;
+    let totalUpdated = 0;
+    let totalSynced = 0;
+
+    for (const event of events) {
+      if (!event.humanitix_id) continue;
+
+      // Fetch orders from Humanitix
+      const resp = await fetch(
+        `https://api.humanitix.com/v1/events/${event.humanitix_id}/orders`,
+        { headers: { 'x-api-key': HX_KEY } },
+      );
+
+      let orders: any[] = [];
+      if (resp.ok) {
+        const respBody = await resp.json();
+        orders = respBody.orders || respBody.data || [];
+      }
+
+      for (const order of orders) {
+        const tickets = order.tickets || order.items || [order];
+        for (const ticket of tickets) {
+          const email =
+            (ticket.email || ticket.buyer_email || order.email || order.buyer?.email || '')
+              .toLowerCase();
+          if (!email) continue;
+
+          const name =
+            ticket.name ||
+            ticket.buyer_name ||
+            `${order.buyer?.first_name || ''} ${order.buyer?.last_name || ''}`.trim() ||
+            email;
+
+          const { data: existing } = await supabase
+            .from('rsvps')
+            .select('id')
+            .eq('event_id', event.id)
+            .eq('user_email', email)
+            .maybeSingle();
+
+          if (existing) {
+            await supabase
+              .from('rsvps')
+              .update({ user_name: name, status: 'going' })
+              .eq('id', existing.id);
+            totalUpdated++;
+          } else {
+            await supabase.from('rsvps').insert({
+              event_id: event.id,
+              user_email: email,
+              user_name: name,
+              status: 'going',
+              source: 'humanitix',
+              check_in_code: generateCheckInCode(),
+              pin: generatePin(),
+              rsvp_date: order.created_at || new Date().toISOString(),
+            });
+            totalCreated++;
+          }
+        }
+      }
+
+      await supabase
+        .from('events')
+        .update({ humanitix_last_sync: new Date().toISOString() })
+        .eq('id', event.id);
+
+      totalSynced += orders.length;
+    }
 
     return new Response(
-      JSON.stringify({ success: true, synced: orders.length, created, updated }),
+      JSON.stringify({ success: true, events_processed: events.length, events_imported: eventsImported, synced: totalSynced, created: totalCreated, updated: totalUpdated }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
     );
   } catch (err: any) {

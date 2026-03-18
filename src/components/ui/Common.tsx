@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, ViewStyle } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../../lib/theme';
+import { COLORS, RADIUS, SPACING, GLASS } from '../../lib/theme';
 import { Icon } from './Icon';
 
 // ScreenWrapper
@@ -17,7 +17,7 @@ export function ScreenScroll({ children, style }: { children: React.ReactNode; s
   return (
     <ScrollView
       style={[{ flex: 1, backgroundColor: COLORS.background }, style]}
-      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}
+      contentContainerStyle={{ padding: SPACING.lg, paddingBottom: GLASS.tabBarHeight + 80 }}
       showsVerticalScrollIndicator={false}
     >
       {children}

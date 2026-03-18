@@ -23,14 +23,18 @@ serve(async (req) => {
 
     let recipientEmails: string[] = emails || [];
 
-    // If no explicit emails, fetch from volunteers table
+    // If no explicit emails, fetch from volunteer_assignments + shifts
     if (!recipientEmails.length) {
-      let query = supabase.from('volunteers').select('name, email, role');
-      if (event_id) query = query.eq('event_id', event_id);
-      if (role_name) query = query.eq('role', role_name);
+      let query = supabase
+        .from('volunteer_assignments')
+        .select('volunteer_email, volunteer_name, shift:volunteer_shifts(event_id, role_id)');
       if (status) query = query.eq('status', status);
       const { data: vols } = await query;
-      recipientEmails = [...new Set((vols || []).map((v: any) => v.email).filter(Boolean))];
+      // Filter by event_id or role_name if provided (via the joined shift)
+      let filtered = vols || [];
+      if (event_id) filtered = filtered.filter((v: any) => v.shift?.event_id === event_id);
+      if (role_name) filtered = filtered.filter((v: any) => v.shift?.role_id === role_name);
+      recipientEmails = [...new Set(filtered.map((v: any) => v.volunteer_email).filter(Boolean))];
     }
 
     // Deduplicate
@@ -80,7 +84,7 @@ serve(async (req) => {
         user_email: email,
         title: subject || 'Volunteer Message',
         message: body || '',
-        type: 'volunteer_message',
+        type: 'volunteer',
       });
     }
 

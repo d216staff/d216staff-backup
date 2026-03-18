@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
         status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    // Ensure user has a row in public.users; auto-create if missing
+    // Ensure user has a row in public.profiles; auto-create if missing
     let { data: userProfile } = await admin.from('users').select('role').eq('id', authUser.id).maybeSingle();
     if (!userProfile) {
       const { count } = await admin.from('users').select('id', { count: 'exact', head: true }).eq('role', 'admin');
@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
         const { data: existingMember } = await admin
           .from('members')
           .select('id')
-          .or(`email.eq.${email},created_by.eq.${email}`)
+          .or(`user_email.eq.${email},created_by.eq.${email}`)
           .maybeSingle();
 
         const memberData = {
@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
           updated++;
         } else {
           await admin.from('members').insert({
-            email: email,
+            user_email: email,
             created_by: email,
             ...memberData,
             joined_date: cm.created_at || new Date().toISOString(),
@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
           created++;
         }
 
-        // Update users table if the auth user exists
+        // Update profiles table if the auth user exists
         const { data: userRow } = await admin
           .from('users')
           .select('id')
@@ -175,7 +175,6 @@ Deno.serve(async (req) => {
         if (userRow) {
           await admin.from('users').update({
             full_name: fullName,
-            circle_so_id: String(cm.id),
           }).eq('id', userRow.id);
         }
 

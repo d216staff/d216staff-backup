@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, RefreshControl, ActivityIndicator } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
@@ -13,7 +13,7 @@ import { Icon } from '../components/ui/Icon';
 import { format } from 'date-fns';
 
 export default function ProfileScreen({ navigation }: any) {
-  const { user, isAuthenticated, logout, login, signUp, signInWithGoogle, sendMagicLink, resetPassword } = useAuth();
+  const { user, isAuthenticated, isLoadingAuth, logout, login, signUp, signInWithGoogle, sendMagicLink, resetPassword } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -21,6 +21,9 @@ export default function ProfileScreen({ navigation }: any) {
   const [signUpName, setSignUpName] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
+
+  // Combine local + global loading state
+  const loading = authLoading || isLoadingAuth;
 
   const { data: member, refetch: refetchMember, isRefetching } = useQuery({
     queryKey: ['my-member', user?.email],
@@ -107,6 +110,19 @@ export default function ProfileScreen({ navigation }: any) {
         style={{ flex: 1, backgroundColor: COLORS.background }}
         contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100, justifyContent: 'center' }}
       >
+        {/* Loading overlay when profile is being fetched after sign-in */}
+        {isLoadingAuth && (
+          <View style={{
+            alignItems: 'center', marginBottom: SPACING.lg,
+            padding: SPACING.lg, backgroundColor: COLORS.cardBg, borderRadius: RADIUS.md,
+          }}>
+            <ActivityIndicator size="large" color={COLORS.primary} />
+            <Text style={{ color: COLORS.white, marginTop: SPACING.md, fontSize: 15 }}>
+              Signing you in...
+            </Text>
+          </View>
+        )}
+
         <View style={{ alignItems: 'center', marginBottom: SPACING.xl }}>
           <Text style={{ color: COLORS.white, fontSize: 28, fontWeight: 'bold' }}>
             {isSignUp ? 'Create Account' : 'Sign In'}
@@ -131,10 +147,10 @@ export default function ProfileScreen({ navigation }: any) {
           style={{
             flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
             backgroundColor: '#fff', borderRadius: RADIUS.md, paddingVertical: 14, gap: 10,
-            marginBottom: SPACING.md, opacity: authLoading ? 0.6 : 1,
+            marginBottom: SPACING.md, opacity: loading ? 0.6 : 1,
           }}
           onPress={handleGoogle}
-          disabled={authLoading}
+          disabled={loading}
         >
           <Text style={{ fontSize: 18 }}>G</Text>
           <Text style={{ color: '#333', fontSize: 15, fontWeight: '600' }}>Continue with Google</Text>
@@ -187,11 +203,11 @@ export default function ProfileScreen({ navigation }: any) {
         )}
 
         <Button
-          title={authLoading ? 'Please wait...' : isSignUp ? 'Create Account' : 'Sign In'}
+          title={loading ? 'Please wait...' : isSignUp ? 'Create Account' : 'Sign In'}
           onPress={handleAuth}
           fullWidth
           size="lg"
-          disabled={authLoading}
+          disabled={loading}
         />
 
         {/* Magic link option */}
@@ -202,7 +218,7 @@ export default function ProfileScreen({ navigation }: any) {
               borderWidth: 1, borderColor: COLORS.cardBorder, borderRadius: RADIUS.md,
             }}
             onPress={handleMagicLink}
-            disabled={authLoading}
+            disabled={loading}
           >
             <Text style={{ color: COLORS.textSecondary, fontSize: 13 }}>
               <Icon name="email" size={13} color={COLORS.textSecondary} /> Send me a magic link instead

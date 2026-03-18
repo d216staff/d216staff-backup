@@ -87,7 +87,7 @@ serve(async (req) => {
           user_email: holder.email,
           title: 'Ticket Confirmed',
           message: `Your ticket has been confirmed. PIN: ${pin}`,
-          type: 'rsvp_confirmation',
+          type: 'rsvp',
         });
       }
     }

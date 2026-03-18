@@ -13,33 +13,56 @@ export default function StaffSyncScreen({ navigation }: any) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
+  const showSyncResult = (title: string, result: any) => {
+    const data = result?.data || result || {};
+    if (data.error) {
+      Alert.alert(`${title} Failed`, data.error);
+      return;
+    }
+    const parts: string[] = [];
+    if (data.message) parts.push(data.message);
+    // Flat stats
+    if (typeof data.synced === 'number') parts.push(`Synced: ${data.synced}`);
+    if (typeof data.created === 'number') parts.push(`Created: ${data.created}`);
+    if (typeof data.updated === 'number') parts.push(`Updated: ${data.updated}`);
+    if (typeof data.events_processed === 'number') parts.push(`Events processed: ${data.events_processed}`);
+    if (typeof data.events_imported === 'number') parts.push(`Events imported: ${data.events_imported}`);
+    if (typeof data.total === 'number') parts.push(`Total: ${data.total}`);
+    // Nested stats (Circle sync: members, posts, events)
+    if (data.members) parts.push(`\nMembers: ${data.members.created || 0} new, ${data.members.updated || 0} updated (${data.members.total || 0} total)`);
+    if (data.posts) parts.push(`Posts→Articles: ${data.posts.created || 0} new, ${data.posts.updated || 0} updated`);
+    if (data.events) parts.push(`Events: ${data.events.created || 0} new, ${data.events.updated || 0} updated`);
+    queryClient.invalidateQueries();
+    Alert.alert(`${title}`, parts.length ? parts.join('\n') : 'Sync completed successfully');
+  };
+
   const syncWordPressMutation = useMutation({
     mutationFn: () => base44.functions.invoke('syncWordPress', {}),
-    onSuccess: () => { queryClient.invalidateQueries(); Alert.alert('WordPress sync completed!'); },
+    onSuccess: (result) => showSyncResult('WordPress Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncCircleMutation = useMutation({
     mutationFn: () => base44.functions.invoke('syncCircleSo', {}),
-    onSuccess: () => { queryClient.invalidateQueries(); Alert.alert('Circle.so sync completed!'); },
+    onSuccess: (result) => showSyncResult('Circle.so Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncEventbriteMutation = useMutation({
     mutationFn: () => base44.functions.invoke('syncEventbrite', {}),
-    onSuccess: () => { queryClient.invalidateQueries(); Alert.alert('Eventbrite sync completed!'); },
+    onSuccess: (result) => showSyncResult('Eventbrite Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncHumanitixMutation = useMutation({
     mutationFn: () => base44.functions.invoke('syncHumanitix', {}),
-    onSuccess: () => { queryClient.invalidateQueries(); Alert.alert('Humanitix sync completed!'); },
+    onSuccess: (result) => showSyncResult('Humanitix Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncScheduledMutation = useMutation({
     mutationFn: () => base44.functions.invoke('scheduledSyncCircle', {}),
-    onSuccess: () => { queryClient.invalidateQueries(); Alert.alert('Scheduled Circle sync completed!'); },
+    onSuccess: (result) => showSyncResult('Circle Scheduled Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 

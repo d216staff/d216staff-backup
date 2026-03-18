@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, StyleSheet } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { base44 } from '../api/base44Client';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
@@ -17,6 +18,9 @@ export default function StaffCheckInScreen({ navigation }: any) {
   const [searchQuery, setSearchQuery] = useState('');
   const [checkInMethod, setCheckInMethod] = useState('search');
   const [pinInput, setPinInput] = useState('');
+  const [permission, requestPermission] = useCameraPermissions();
+  const [scanned, setScanned] = useState(false);
+  const [scanResult, setScanResult] = useState<any>(null);
 
   const { data: tonightEvent } = useQuery({
     queryKey: ['tonight-event'],
@@ -106,7 +110,7 @@ export default function StaffCheckInScreen({ navigation }: any) {
         user_email: rsvp.user_email,
         user_name: rsvp.user_name,
         check_in_time: new Date().toISOString(),
-        check_in_method: checkInMethod === 'pin' ? 'manual' : 'manual',
+        check_in_method: checkInMethod === 'qr' ? 'qr' : 'manual',
       });
     },
     onSuccess: () => {
@@ -426,13 +430,156 @@ export default function StaffCheckInScreen({ navigation }: any) {
 
       {checkInMethod === 'qr' && (
         <View style={{ marginTop: SPACING.lg }}>
-          <Card style={{ padding: SPACING.xl, alignItems: 'center' }}>
-            <Icon name="camera" size={48} color={COLORS.white} style={{ marginBottom: SPACING.md }} />
-            <Text style={{ color: COLORS.white, fontSize: 22, fontWeight: 'bold', marginBottom: SPACING.sm }}>QR Code Scanner</Text>
-            <Text style={{ color: COLORS.textSecondary, textAlign: 'center' }}>
-              QR code scanning uses the device camera to scan RSVPs
-            </Text>
-          </Card>
+          {!permission?.granted ? (
+            <Card style={{ padding: SPACING.xl, alignItems: 'center' }}>
+              <Icon name="camera" size={48} color={COLORS.white} style={{ marginBottom: SPACING.md }} />
+              <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold', marginBottom: SPACING.sm }}>Camera Access Needed</Text>
+              <Text style={{ color: COLORS.textSecondary, textAlign: 'center', marginBottom: SPACING.lg }}>
+                Grant camera permission to scan QR codes for check-in
+              </Text>
+              <Button title="Allow Camera" onPress={requestPermission} />
+            </Card>
+          ) : scanResult ? (
+            <Card style={{ padding: SPACING.xl, alignItems: 'center' }}>
+              <View style={{
+                width: 64, height: 64, borderRadius: 32,
+                backgroundColor: scanResult.error ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)',
+                alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.md,
+              }}>
+                <Icon name={scanResult.error ? 'close-circle' : 'checkmark-circle'} size={40}
+                  color={scanResult.error ? '#EF4444' : COLORS.success} />
+              </View>
+              <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold', marginBottom: SPACING.sm, textAlign: 'center' }}>
+                {scanResult.error ? 'Not Found' : `${scanResult.name}`}
+              </Text>
+              <Text style={{ color: COLORS.textSecondary, fontSize: 14, textAlign: 'center', marginBottom: SPACING.sm }}>
+                {scanResult.error || `${scanResult.type} — ${scanResult.email}`}
+              </Text>
+              {!scanResult.error && scanResult.alreadyCheckedIn && (
+                <Badge label="Already Checked In" color={COLORS.blue} style={{ marginBottom: SPACING.md }} />
+              )}
+              {!scanResult.error && !scanResult.alreadyCheckedIn && (
+                <Button
+                  title="Check In"
+                  onPress={() => {
+                    scanResult.checkIn();
+                    setScanResult(null);
+                    setScanned(false);
+                  }}
+                  style={{ marginBottom: SPACING.md, width: '100%' }}
+                />
+              )}
+              <Button
+                title="Scan Again"
+                variant="outline"
+                onPress={() => { setScanResult(null); setScanned(false); }}
+                style={{ width: '100%' }}
+              />
+            </Card>
+          ) : (
+            <View>
+              <View style={{
+                borderRadius: RADIUS.lg, overflow: 'hidden',
+                height: 320, marginBottom: SPACING.md,
+              }}>
+                <CameraView
+                  style={{ flex: 1 }}
+                  facing="back"
+                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                  onBarcodeScanned={scanned ? undefined : ({ data }) => {
+                    setScanned(true);
+                    // QR data expected: email or JSON { email, name }
+                    let email = '';
+                    let name = '';
+                    try {
+                      const parsed = JSON.parse(data);
+                      email = (parsed.email || '').toLowerCase().trim();
+                      name = parsed.name || '';
+                    } catch {
+                      email = data.toLowerCase().trim();
+                    }
+
+                    if (!email) {
+                      setScanResult({ error: 'Invalid QR code — no email found' });
+                      return;
+                    }
+
+                    // Search across all lists
+                    const volunteer = volunteers.find((v: any) => (v.email || '').toLowerCase() === email);
+                    if (volunteer) {
+                      setScanResult({
+                        name: volunteer.name, email: volunteer.email, type: 'Volunteer',
+                        alreadyCheckedIn: volunteer.status === 'checked_in',
+                        checkIn: () => checkInVolunteerMutation.mutate({ id: volunteer.id }),
+                      });
+                      return;
+                    }
+
+                    const comp = comps.find((c: any) => (c.email || '').toLowerCase() === email);
+                    if (comp) {
+                      setScanResult({
+                        name: comp.name, email: comp.email, type: 'Comp',
+                        alreadyCheckedIn: comp.status === 'checked_in',
+                        checkIn: () => checkInCompMutation.mutate({ id: comp.id }),
+                      });
+                      return;
+                    }
+
+                    const vendor = vendorCheckIns.find((v: any) => (v.contact_person || '').toLowerCase() === email || (v.vendor_email || '').toLowerCase() === email);
+                    if (vendor) {
+                      setScanResult({
+                        name: vendor.vendor_name, email: vendor.contact_person, type: 'Vendor',
+                        alreadyCheckedIn: vendor.status === 'checked_in' || vendor.status === 'setup_complete',
+                        checkIn: () => checkInVendorMutation.mutate({ id: vendor.id }),
+                      });
+                      return;
+                    }
+
+                    const rsvp = rsvps.find((r: any) => (r.user_email || '').toLowerCase() === email);
+                    if (rsvp) {
+                      const alreadyIn = eventCheckIns.some((c: any) => c.user_email === rsvp.user_email);
+                      const member = getMemberForEmail(rsvp.user_email);
+                      setScanResult({
+                        name: rsvp.user_name || name, email: rsvp.user_email,
+                        type: member?.membership_tier ? 'Member' : 'Guest',
+                        alreadyCheckedIn: alreadyIn,
+                        checkIn: () => checkInRSVPMutation.mutate(rsvp),
+                      });
+                      return;
+                    }
+
+                    // Not on any list — check if they're a member at all
+                    const memberRecord = allMembers.find((m: any) => (m.created_by || '').toLowerCase() === email || (m.email || '').toLowerCase() === email);
+                    if (memberRecord) {
+                      const alreadyIn = eventCheckIns.some((c: any) => (c.user_email || '').toLowerCase() === email);
+                      setScanResult({
+                        name: memberRecord.full_name || memberRecord.name || name || email,
+                        email,
+                        type: memberRecord.membership_tier ? 'Member' : 'Walk-in',
+                        alreadyCheckedIn: alreadyIn,
+                        checkIn: () => checkInRSVPMutation.mutate({ user_email: email, user_name: memberRecord.full_name || memberRecord.name || email }),
+                      });
+                      return;
+                    }
+
+                    setScanResult({ error: `No RSVP or record found for ${email}` });
+                  }}
+                />
+                {/* Scanner overlay */}
+                <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                  <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                    <View style={{
+                      width: 220, height: 220, borderWidth: 2, borderColor: COLORS.primary,
+                      borderRadius: RADIUS.md, backgroundColor: 'transparent',
+                    }} />
+                  </View>
+                </View>
+              </View>
+              <Text style={{ color: COLORS.textSecondary, fontSize: 13, textAlign: 'center' }}>
+                Point camera at a guest's QR code to check them in
+              </Text>
+            </View>
+          )}
         </View>
       )}
     </ScrollView>

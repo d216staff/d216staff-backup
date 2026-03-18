@@ -71,6 +71,7 @@ export const RADIUS = {
   md: 8,
   lg: 12,
   xl: 16,
+  pill: 28,
   full: 999,
 };
 
@@ -96,4 +97,21 @@ export const SHADOWS = {
     shadowRadius: 8,
     elevation: 8,
   },
+  glass: {
+    shadowColor: '#3210FC',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 12,
+  },
+};
+
+/** Spacing used by floating pill bars from screen edges */
+export const GLASS = {
+  headerHeight: 52,
+  tabBarHeight: 58,
+  floatMargin: 12,
+  blurIntensity: 40,
+  glowColor: 'rgba(114,124,255,0.22)',
+  glowColorSubtle: 'rgba(255,255,255,0.12)',
 };

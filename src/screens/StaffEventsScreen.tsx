@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Modal } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, Image, ImageBackground } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '../api/base44Client';
 import { useAuth } from '../lib/AuthContext';
@@ -292,28 +292,38 @@ export default function StaffEventsScreen({ navigation, route }: any) {
 }
 
 function EventCard({ event, onEdit, onDelete, onSetTonight, onSyncEB, onSyncHX, past }: any) {
+  const eventDate = new Date(event.date);
   return (
     <Card style={{ marginBottom: SPACING.md, padding: SPACING.md, opacity: past ? 0.7 : 1 }}>
       <TouchableOpacity onPress={onEdit} activeOpacity={0.7}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+          {/* Thumbnail with date overlay */}
+          <View style={{ width: 64, height: 64, borderRadius: RADIUS.sm, overflow: 'hidden', marginRight: SPACING.md, backgroundColor: COLORS.primary + '20' }}>
+            {event.image_url ? (
+              <ImageBackground source={{ uri: event.image_url }} style={{ width: 64, height: 64, justifyContent: 'flex-end' }} resizeMode="cover">
+                <View style={{ backgroundColor: 'rgba(0,0,0,0.45)', paddingVertical: 1, alignItems: 'center' }}>
+                  <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 9, fontWeight: '700' }}>{format(eventDate, 'MMM d')}</Text>
+                </View>
+              </ImageBackground>
+            ) : (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: COLORS.primary, fontSize: 16, fontWeight: '800' }}>{format(eventDate, 'd')}</Text>
+                <Text style={{ color: COLORS.textMuted, fontSize: 9, fontWeight: '600', textTransform: 'uppercase' }}>{format(eventDate, 'MMM')}</Text>
+              </View>
+            )}
+          </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: COLORS.white, fontSize: 17, fontWeight: 'bold' }}>{event.title}</Text>
+            <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: 'bold' }} numberOfLines={2}>{event.title}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.xs }}>
               <Icon name="calendar" size={12} color={COLORS.textSecondary} style={{ marginRight: 4 }} />
               <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>
-                {format(new Date(event.date), "MMM d, yyyy 'at' h:mm a")}
+                {format(eventDate, "MMM d, yyyy 'at' h:mm a")}
               </Text>
             </View>
             {event.location && (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
                 <Icon name="location" size={12} color={COLORS.textMuted} style={{ marginRight: 4 }} />
-                <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>{event.location}</Text>
-              </View>
-            )}
-            {event.capacity && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                <Icon name="people" size={12} color={COLORS.textMuted} style={{ marginRight: 4 }} />
-                <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>Cap: {event.capacity}</Text>
+                <Text style={{ color: COLORS.textMuted, fontSize: 12 }} numberOfLines={1}>{event.location}</Text>
               </View>
             )}
             <View style={{ flexDirection: 'row', gap: SPACING.xs, marginTop: SPACING.sm, flexWrap: 'wrap' }}>

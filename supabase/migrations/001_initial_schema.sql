@@ -2,9 +2,9 @@
 -- Run this in the Supabase SQL Editor (Dashboard → SQL Editor → New Query)
 
 -- ============================================================
--- PROFILES (linked to Supabase Auth)
+-- USERS (linked to Supabase Auth)
 -- ============================================================
-CREATE TABLE IF NOT EXISTS profiles (
+CREATE TABLE IF NOT EXISTS users (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email text,
   full_name text,
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS profiles (
 CREATE OR REPLACE FUNCTION handle_new_user()
 RETURNS trigger AS $$
 BEGIN
-  INSERT INTO profiles (id, email, full_name, role)
+  INSERT INTO users (id, email, full_name, role)
   VALUES (
     NEW.id,
     NEW.email,
@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS events (
   humanitix_id text,
   ticket_url text,
   last_sync timestamptz,
+  eventbrite_last_sync timestamptz,
+  humanitix_last_sync timestamptz,
   created_by text,
   created_date timestamptz DEFAULT now()
 );
@@ -72,11 +74,16 @@ CREATE TABLE IF NOT EXISTS members (
   bio text,
   interests text[],
   avatar_url text,
+  profile_photo_url text,
   joined_date timestamptz,
   guests_remaining int DEFAULT 0,
   annual_guest_allowance int DEFAULT 0,
   wordpress_id text,
   circle_id text,
+  circle_so_id text,
+  last_sync_date timestamptz,
+  assessment_data jsonb,
+  assessment_completed boolean DEFAULT false,
   created_by text,
   created_date timestamptz DEFAULT now()
 );
@@ -225,6 +232,8 @@ CREATE TABLE IF NOT EXISTS notifications (
   message text,
   type text,
   is_read boolean DEFAULT false,
+  action_url text,
+  related_id text,
   created_by text,
   created_date timestamptz DEFAULT now()
 );
@@ -368,9 +377,9 @@ CREATE TABLE IF NOT EXISTS videos (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   title text,
   description text,
-  url text,
-  thumbnail text,
-  speaker text,
+  video_url text,
+  thumbnail_url text,
+  speaker_name text,
   duration_minutes int,
   category text,             -- interview, workshop, panel, marquee_event, district_house
   event_date timestamptz,
@@ -444,6 +453,67 @@ CREATE TABLE IF NOT EXISTS cart_items (
 );
 
 -- ============================================================
+-- SUBSCRIPTION PLANS
+-- ============================================================
+CREATE TABLE IF NOT EXISTS subscription_plans (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text,
+  tier text,                 -- online, tdh, marquee, business
+  price numeric(10,2),
+  billing_cycle text,        -- monthly, yearly
+  description text,
+  features jsonb,
+  is_active boolean DEFAULT true,
+  created_by text,
+  created_date timestamptz DEFAULT now()
+);
+
+-- ============================================================
+-- PRODUCTS
+-- ============================================================
+CREATE TABLE IF NOT EXISTS products (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text,
+  description text,
+  price numeric(10,2),
+  image_url text,
+  category text,
+  in_stock boolean DEFAULT true,
+  quantity int DEFAULT 0,
+  created_by text,
+  created_date timestamptz DEFAULT now()
+);
+
+-- ============================================================
+-- GALLERY PHOTOS
+-- ============================================================
+CREATE TABLE IF NOT EXISTS gallery_photos (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  title text,
+  description text,
+  image_url text,
+  event_id uuid REFERENCES events(id) ON DELETE SET NULL,
+  photographer text,
+  tags text[],
+  created_by text,
+  created_date timestamptz DEFAULT now()
+);
+
+-- ============================================================
+-- PROFILE UPDATES
+-- ============================================================
+CREATE TABLE IF NOT EXISTS profile_updates (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_email text,
+  field_name text,
+  old_value text,
+  new_value text,
+  status text DEFAULT 'pending',  -- pending, approved, rejected
+  created_by text,
+  created_date timestamptz DEFAULT now()
+);
+
+-- ============================================================
 -- INDEXES for common queries
 -- ============================================================
 CREATE INDEX IF NOT EXISTS idx_events_date ON events(date);
@@ -466,7 +536,7 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_email);
 -- ============================================================
 -- ROW LEVEL SECURITY
 -- ============================================================
-ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE rsvps ENABLE ROW LEVEL SECURITY;
@@ -492,6 +562,10 @@ ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE addresses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE payment_methods ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cart_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE subscription_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gallery_photos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE profile_updates ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies: Authenticated users have full access
 -- (Matches Base44 behavior where any logged-in user can CRUD)
@@ -503,12 +577,13 @@ DECLARE
 BEGIN
   FOR tbl IN
     SELECT unnest(ARRAY[
-      'profiles','events','members','rsvps','event_check_ins',
+      'users','events','members','rsvps','event_check_ins',
       'volunteers','comps','guest_entries','vendors','vendor_check_ins',
       'event_checklist_tasks','notifications','app_settings',
       'volunteer_roles','volunteer_shifts','volunteer_assignments',
       'venues','articles','chat_messages','media_files','orders',
-      'videos','subscriptions','addresses','payment_methods','cart_items'
+      'videos','subscriptions','addresses','payment_methods','cart_items',
+      'subscription_plans','products','gallery_photos','profile_updates'
     ])
   LOOP
     EXECUTE format('
@@ -527,7 +602,7 @@ DECLARE
   tbl text;
 BEGIN
   FOR tbl IN
-    SELECT unnest(ARRAY['events','articles','videos','vendors','venues'])
+    SELECT unnest(ARRAY['events','articles','videos','vendors','venues','products','gallery_photos','subscription_plans'])
   LOOP
     EXECUTE format('
       CREATE POLICY "Allow public read" ON %I FOR SELECT TO anon USING (true);

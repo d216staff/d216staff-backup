@@ -12,6 +12,7 @@ export const supabase: SupabaseClient = createClient(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      flowType: 'pkce',
     },
   }
 );
@@ -29,6 +30,9 @@ const TABLE_MAP: Record<string, string> = {
   Vendor: 'vendors',
   EventChecklistTask: 'event_checklist_tasks',
   Notification: 'notifications',
+  NotificationPreference: 'notification_preferences',
+  NotificationTemplate: 'notification_templates',
+  PushToken: 'push_tokens',
   AppSettings: 'app_settings',
   VolunteerRole: 'volunteer_roles',
   VolunteerShift: 'volunteer_shifts',
@@ -36,6 +40,7 @@ const TABLE_MAP: Record<string, string> = {
   Venue: 'venues',
   Article: 'articles',
   ChatMessage: 'chat_messages',
+  MessageThread: 'message_threads',
   MediaFile: 'media_files',
   Order: 'orders',
   Video: 'videos',
@@ -47,7 +52,7 @@ const TABLE_MAP: Record<string, string> = {
   Product: 'products',
   GalleryPhoto: 'gallery_photos',
   ProfileUpdate: 'profile_updates',
-  User: 'profiles',
+  User: 'users',
 };
 
 // ── Edge-function name mapping (camelCase → kebab-case) ──
@@ -62,6 +67,8 @@ const FN_MAP: Record<string, string> = {
   sendVolunteerReminders: 'send-volunteer-reminders',
   sendEventReminders: 'send-event-reminders',
   processPayment: 'process-payment',
+  conciergeChat: 'concierge-chat',
+  sendPushNotification: 'send-push-notification',
 };
 
 // ── Sort-string parser ───────────────────────────────────────
@@ -191,7 +198,7 @@ export const base44 = {
       }
       // Merge profile data (role, full_name, etc.)
       const { data: profile } = await supabase
-        .from('profiles')
+        .from('users')
         .select('*')
         .eq('id', user.id)
         .single();

@@ -1,18 +1,20 @@
 import React from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, Platform } from 'react-native';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { View, Text } from 'react-native';
+import { NavigationContainer, DefaultTheme, useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
+import * as Linking from 'expo-linking';
 import { queryClient } from './src/lib/queryClient';
 import { AuthProvider, useAuth } from './src/lib/AuthContext';
 import { COLORS } from './src/lib/theme';
+import { GLASS } from './src/lib/theme';
 import { AppHeader } from './src/components/ui/AppHeader';
-
-import { Ionicons } from '@expo/vector-icons';
+import { FloatingTabBar } from './src/components/ui/FloatingTabBar';
+import { usePushNotifications } from './src/hooks/usePushNotifications';
 
 // Tab screens
 import HomeScreen from './src/screens/HomeScreen';
@@ -34,6 +36,10 @@ import MarketplaceScreen from './src/screens/MarketplaceScreen';
 import MediaLibraryScreen from './src/screens/MediaLibraryScreen';
 import CheckoutScreen from './src/screens/CheckoutScreen';
 import EventDetailScreen from './src/screens/EventDetailScreen';
+import ChatThreadScreen from './src/screens/ChatThreadScreen';
+import ThreadBubblesScreen from './src/screens/ThreadBubblesScreen';
+import VideoPlayerScreen from './src/screens/VideoPlayerScreen';
+import NotificationsScreen from './src/screens/NotificationsScreen';
 
 // Staff screens
 import StaffDashboardScreen from './src/screens/StaffDashboardScreen';
@@ -61,6 +67,27 @@ import GoogleCalendarScreen from './src/screens/GoogleCalendarScreen';
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
+// Deep linking configuration
+const linking = {
+  prefixes: [Linking.createURL('/'), 'd216://'],
+  config: {
+    screens: {
+      MainTabs: {
+        screens: {
+          Home: 'home',
+          Events: 'events',
+          Videos: 'videos',
+          Community: 'community',
+          Profile: 'profile',
+        },
+      },
+      EventDetail: 'event/:id',
+      Notifications: 'notifications',
+      // Auth callback is handled by Linking listener in AuthContext, not navigation
+    },
+  },
+};
+
 const D216Theme = {
   ...DefaultTheme,
   dark: true,
@@ -75,105 +102,65 @@ const D216Theme = {
   },
 };
 
-// Tab icons using vector glyphs
-type IoniconsName = keyof typeof Ionicons.glyphMap;
-
-const TAB_ICONS: Record<string, { active: IoniconsName; inactive: IoniconsName }> = {
-  Home: { active: 'home', inactive: 'home-outline' },
-  Events: { active: 'calendar', inactive: 'calendar-outline' },
-  Videos: { active: 'videocam', inactive: 'videocam-outline' },
-  Community: { active: 'chatbubbles', inactive: 'chatbubbles-outline' },
-  Profile: { active: 'person', inactive: 'person-outline' },
-};
-
-function TabIcon({ label, focused, color }: { label: string; focused: boolean; color: string }) {
-  const icon = TAB_ICONS[label];
-  const name = focused ? icon?.active : icon?.inactive;
-  return (
-    <Ionicons name={name || 'ellipse-outline'} size={22} color={color} />
-  );
-}
-
 /**
- * HOC that wraps any screen component with safe area top padding + AppHeader.
+ * HOC that wraps any screen component with the floating AppHeader.
+ * Content starts at the top and scrolls underneath the glass header.
  * Components are memoized to prevent unnecessary re-renders.
  */
-const safeAreaCache = new Map<React.ComponentType<any>, React.ComponentType<any>>();
+const safeAreaCache = new Map<string, React.ComponentType<any>>();
 
-function withSafeArea(ScreenComponent: React.ComponentType<any>) {
-  if (safeAreaCache.has(ScreenComponent)) return safeAreaCache.get(ScreenComponent)!;
+function withSafeArea(ScreenComponent: React.ComponentType<any>, opts?: { fullBleed?: boolean }) {
+  const key = (ScreenComponent.displayName || ScreenComponent.name || 'S') + (opts?.fullBleed ? '_fb' : '');
+  if (safeAreaCache.has(key)) return safeAreaCache.get(key)!;
 
   function SafeScreen(props: any) {
     const insets = useSafeAreaInsets();
+    const topPad = insets.top + GLASS.headerHeight + GLASS.floatMargin + 4;
     return (
-      <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: COLORS.background }}>
+      <View style={{ flex: 1, backgroundColor: COLORS.background, paddingTop: opts?.fullBleed ? 0 : topPad }}>
+        <ScreenComponent {...props} contentTopPadding={topPad} />
         <AppHeader navigation={props.navigation} />
-        <ScreenComponent {...props} />
       </View>
     );
   }
   SafeScreen.displayName = `SafeArea(${ScreenComponent.displayName || ScreenComponent.name || 'Screen'})`;
-  safeAreaCache.set(ScreenComponent, SafeScreen);
+  safeAreaCache.set(key, SafeScreen);
   return SafeScreen;
 }
 
 function MainTabs() {
   return (
     <Tab.Navigator
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarStyle: {
-          backgroundColor: 'rgba(32, 18, 77, 0.98)',
-          borderTopColor: COLORS.cardBorder,
-          borderTopWidth: 1,
-          height: Platform.OS === 'ios' ? 88 : 64,
-          paddingBottom: Platform.OS === 'ios' ? 28 : 8,
-          paddingTop: 8,
-          position: 'absolute',
-          elevation: 0,
-        },
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.textMuted,
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-        },
+        tabBarStyle: { position: 'absolute' },
       }}
     >
       <Tab.Screen
         name="Home"
-        component={withSafeArea(HomeScreen)}
-        options={{
-          tabBarIcon: ({ focused, color }) => <TabIcon label="Home" focused={focused} color={color} />,
-        }}
+        component={withSafeArea(HomeScreen, { fullBleed: true })}
+        options={{ tabBarLabel: 'Home' }}
       />
       <Tab.Screen
         name="Events"
         component={withSafeArea(EventsScreen)}
-        options={{
-          tabBarIcon: ({ focused, color }) => <TabIcon label="Events" focused={focused} color={color} />,
-        }}
+        options={{ tabBarLabel: 'Events' }}
       />
       <Tab.Screen
         name="Videos"
         component={withSafeArea(VideosScreen)}
-        options={{
-          tabBarIcon: ({ focused, color }) => <TabIcon label="Videos" focused={focused} color={color} />,
-        }}
+        options={{ tabBarLabel: 'Videos' }}
       />
       <Tab.Screen
         name="Community"
         component={withSafeArea(CommunityScreen)}
-        options={{
-          tabBarIcon: ({ focused, color }) => <TabIcon label="Community" focused={focused} color={color} />,
-        }}
+        options={{ tabBarLabel: 'Community' }}
       />
       <Tab.Screen
         name="Profile"
         component={withSafeArea(ProfileScreen)}
-        options={{
-          tabBarIcon: ({ focused, color }) => <TabIcon label="Profile" focused={focused} color={color} />,
-        }}
+        options={{ tabBarLabel: 'Profile' }}
       />
     </Tab.Navigator>
   );
@@ -186,6 +173,9 @@ const stackScreenOptions = {
 };
 
 function AppNavigator() {
+  const navigation = useNavigation();
+  usePushNotifications(navigation);
+
   return (
     <Stack.Navigator screenOptions={stackScreenOptions}>
       {/* Main tab navigator */}
@@ -205,6 +195,10 @@ function AppNavigator() {
       <Stack.Screen name="MediaLibrary" component={withSafeArea(MediaLibraryScreen)} />
       <Stack.Screen name="Checkout" component={withSafeArea(CheckoutScreen)} />
       <Stack.Screen name="EventDetail" component={withSafeArea(EventDetailScreen)} />
+      <Stack.Screen name="ChatThread" component={withSafeArea(ChatThreadScreen)} />
+      <Stack.Screen name="ThreadBubbles" component={withSafeArea(ThreadBubblesScreen)} />
+      <Stack.Screen name="VideoPlayer" component={VideoPlayerScreen} />
+      <Stack.Screen name="Notifications" component={withSafeArea(NotificationsScreen)} />
 
       {/* Staff screens */}
       <Stack.Screen name="StaffDashboard" component={withSafeArea(StaffDashboardScreen)} />
@@ -237,7 +231,7 @@ export default function App() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <NavigationContainer theme={D216Theme}>
+          <NavigationContainer theme={D216Theme} linking={linking}>
             <StatusBar style="light" />
             <AppNavigator />
           </NavigationContainer>
