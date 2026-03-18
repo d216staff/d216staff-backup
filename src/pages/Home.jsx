@@ -140,7 +140,7 @@ export default function Home() {
   const isAdmin = user?.role === 'admin';
 
   return (
-    <div className="pb-8">
+    <div className="d216-page-bottom">
       {/* ==================== HERO SECTION ==================== */}
       <div className="relative min-h-[100svh] flex flex-col items-center justify-center px-4 overflow-hidden -mt-[72px]" style={{ paddingTop: 'max(72px, env(safe-area-inset-top, 0px) + 72px)', paddingBottom: '4rem' }}>
         {/* Admin Edit Button */}
@@ -255,7 +255,7 @@ export default function Home() {
             backgroundImage: 'radial-gradient(circle at 20% 50%, rgba(255,255,255,0.1), transparent 50%), radial-gradient(circle at 80% 50%, rgba(114,124,255,0.2), transparent 50%)'
           }} />
           
-          <div className="relative max-w-5xl mx-auto px-4">
+          <div className="relative max-w-6xl mx-auto px-4">
             <motion.div
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -310,8 +310,8 @@ export default function Home() {
       )}
 
       {/* ==================== MISSION & VISION ==================== */}
-      <section className="px-4 py-24 bg-white">
-        <div className="max-w-6xl mx-auto">
+      <section className="px-4 lg:px-8 py-24 bg-white">
+        <div className="max-w-7xl mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -346,9 +346,9 @@ export default function Home() {
       </section>
 
       {/* ==================== QUICK STATS ==================== */}
-      <section className="px-4 py-20 bg-gradient-to-b from-white to-gray-50/80">
-        <div className="max-w-5xl mx-auto">
-          <div className="grid grid-cols-3 gap-4 sm:gap-8">
+      <section className="px-4 lg:px-8 py-20 bg-gradient-to-b from-white to-gray-50/80">
+        <div className="max-w-7xl mx-auto">
+          <div className="grid grid-cols-3 gap-4 sm:gap-8 lg:gap-10">
             {[
               { icon: PlayCircle, value: String(recentVideos.length || 0), label: "Videos", color: "#3210FC" },
               { icon: Calendar, value: String(upcomingEvents.length), label: "Upcoming Events", color: "#a855f7" },
@@ -377,13 +377,13 @@ export default function Home() {
       </section>
 
       {/* ==================== QUICK ACTIONS ==================== */}
-      <section className="px-4 py-16 bg-gray-50/50">
-        <div className="max-w-4xl mx-auto">
+      <section className="px-4 lg:px-8 py-16 bg-gray-50/50">
+        <div className="max-w-7xl mx-auto">
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-10">
             <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Explore</p>
             <h2 className="d216-heading text-3xl font-bold text-gray-900">Quick Access</h2>
           </motion.div>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-4">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-4 lg:gap-6">
             {QUICK_ACTIONS.map((action, index) => {
               const actionColors = [
                 { from: '#3210FC', to: '#727CFF' },
@@ -420,7 +420,7 @@ export default function Home() {
       {/* ==================== UPCOMING EVENTS ==================== */}
       {upcomingEvents.length > 0 && (
         <section className="px-4 py-24 bg-gray-50/50">
-          <div className="max-w-6xl mx-auto">
+          <div className="max-w-7xl mx-auto">
             <div className="flex justify-between items-end mb-12">
               <div>
                 <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">What's Coming</p>
@@ -438,8 +438,7 @@ export default function Home() {
               </Link>
             </div>
             
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {upcomingEvents.slice(0, 3).map((event, index) => (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-6">
                 <motion.div
                   key={event.id}
                   initial={{ opacity: 0, y: 25 }}
@@ -495,7 +494,7 @@ export default function Home() {
       {/* ==================== JOURNAL / ARTICLES ==================== */}
       {latestArticles.length > 0 && (
         <section className="px-4 py-24 bg-white">
-          <div className="max-w-6xl mx-auto">
+          <div className="max-w-7xl mx-auto">
             <div className="flex justify-between items-end mb-12">
               <div>
                 <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Latest Stories</p>
@@ -513,8 +512,7 @@ export default function Home() {
               </Link>
             </div>
             
-            <div className="grid md:grid-cols-3 gap-6">
-              {latestArticles.map((article, index) => (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <motion.div
                   key={article.id}
                   initial={{ opacity: 0, y: 25 }}
@@ -573,9 +571,8 @@ export default function Home() {
 
       {/* ==================== DISTRICT WHAT? (GALLERY) ==================== */}
       <section className="px-4 py-24 bg-white">
-        <div className="max-w-6xl mx-auto">
-          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-14">
-            <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-3">Inside The Community</p>
+        <div className="max-w-7xl mx-auto">
+          <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-10">
             <h2 className="d216-heading text-4xl md:text-5xl font-bold text-gray-900">District What?</h2>
             <p className="text-gray-500 mt-4 max-w-xl mx-auto">A membership driven psychedelic social club built on connection, celebration, and consciousness.</p>
           </motion.div>
@@ -605,9 +602,8 @@ export default function Home() {
 
       {/* ==================== MEMBERSHIP TIERS ==================== */}
       <section className="px-4 py-24 bg-gray-50/50">
-        <div className="max-w-6xl mx-auto">
-          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-14">
-            <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-3">Membership</p>
+        <div className="max-w-7xl mx-auto">
+          <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-10">
             <h2 className="d216-heading text-4xl md:text-5xl font-bold text-gray-900">Find Your Tier</h2>
             <p className="text-gray-500 mt-4 max-w-xl mx-auto">Every level unlocks increasingly deeper access to events, community, and our concierge wellness experience.</p>
           </motion.div>
@@ -686,10 +682,10 @@ export default function Home() {
       </section>
 
       {/* ==================== DECRIMINALIZE NATURE ==================== */}
-      <section className="px-4 py-16 bg-white">
-        <div className="max-w-4xl mx-auto">
-          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-            <Card className="overflow-hidden border-0 shadow-lg rounded-2xl">
+      <section className="px-4 lg:px-8 py-16 bg-white">
+        <div className="max-w-7xl mx-auto">
+          <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+            <Card className="overflow-hidden rounded-2xl border-0 shadow-lg">
               <div className="flex flex-col md:flex-row">
                 <div className="md:w-1/3 bg-gradient-to-br from-[#22c55e] to-[#16a34a] p-8 flex items-center justify-center">
                   <div className="text-center">
@@ -747,9 +743,9 @@ export default function Home() {
       </section>
 
       {/* ==================== FOOTER ==================== */}
-      <footer className="px-4 py-16 bg-[#0f0a2e] border-t border-white/[0.04]">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid md:grid-cols-3 gap-12 mb-12">
+      <footer className="px-4 lg:px-8 py-16 bg-[#0f0a2e] border-t border-white/[0.04]">
+        <div className="max-w-7xl mx-auto">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-12 mb-12">
             {/* Brand */}
             <div>
               <div className="flex items-center gap-3 mb-4">

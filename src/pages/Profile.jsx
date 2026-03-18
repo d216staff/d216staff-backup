@@ -565,9 +565,9 @@ export default function Profile() {
   ];
 
   return (
-    <div className="pb-6">
+    <div className="d216-page-bottom">
       {/* Profile Header */}
-      <div className="px-4 pt-8 pb-6 max-w-4xl mx-auto">
+      <div className="px-4 lg:px-8 pt-8 pb-6 max-w-6xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -620,7 +620,7 @@ export default function Profile() {
       </div>
 
       {/* Tab Navigation */}
-      <div className="px-4 mb-6 max-w-4xl mx-auto">
+      <div className="px-4 lg:px-8 mb-6 max-w-6xl mx-auto">
         <div className="flex overflow-x-auto gap-1.5 pb-2">
           {tabs.map((tab) => (
             <button
@@ -640,12 +640,12 @@ export default function Profile() {
       </div>
 
       {/* Tab Content */}
-      <div className="px-4 max-w-4xl mx-auto">
+      <div className="px-4 lg:px-8 max-w-6xl mx-auto">
         {/* Dashboard Tab */}
         {activeTab === "dashboard" && (
           <div className="space-y-5">
             {/* Stats */}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 lg:grid-cols-6 gap-3">
               <div className="d216-glass rounded-2xl p-4 text-center">
                 <div className="w-10 h-10 rounded-xl bg-[#3210FC]/15 flex items-center justify-center mx-auto mb-2">
                   <Calendar className="w-5 h-5 text-[#3210FC]" />
@@ -830,7 +830,7 @@ export default function Profile() {
             </Button>
             
             {galleryPhotos.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                 {galleryPhotos.map((photo) => (
                   <Card key={photo.id} className="d216-glass rounded-2xl overflow-hidden group relative">
                     <img 

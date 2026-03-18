@@ -42,9 +42,9 @@ export default function Memberships() {
   }
 
   return (
-    <div className="pb-6">
+    <div className="d216-page-bottom">
       {/* Header */}
-      <div className="px-4 pt-8 pb-8 text-center max-w-7xl mx-auto">
+      <div className="px-4 lg:px-8 pt-8 pb-8 text-center max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -63,7 +63,7 @@ export default function Memberships() {
       </div>
 
       {/* Membership Cards */}
-      <div className="px-4 mb-12 max-w-7xl mx-auto grid md:grid-cols-2 xl:grid-cols-4 gap-5">
+      <div className="px-4 lg:px-8 mb-12 max-w-7xl mx-auto grid md:grid-cols-2 xl:grid-cols-4 gap-5">
         {plans.map((plan, index) => {
           const tierColors = { online: '#22c55e', tdh: '#3b82f6', marquee: '#a855f7', business: '#f97316' };
           const tierKey = (plan.tier_id || plan.name || '').toLowerCase();
@@ -184,7 +184,7 @@ export default function Memberships() {
 
       {/* Plan Comparison */}
       {plans.length > 0 && (
-        <div className="px-4 mb-8 max-w-7xl mx-auto">
+        <div className="px-4 lg:px-8 mb-8 max-w-7xl mx-auto">
           <div className="text-center mb-6">
             <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Compare</p>
             <h2 className="d216-heading text-2xl font-bold text-white">Plan Comparison</h2>

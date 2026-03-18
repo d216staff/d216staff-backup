@@ -168,9 +168,9 @@ export default function MediaLibrary() {
   };
 
   return (
-    <div className="min-h-screen pb-6">
+    <div className="min-h-screen d216-page-bottom">
       {/* Header */}
-      <div className="px-4 pt-8 pb-6">
+      <div className="px-4 lg:px-8 pt-8 pb-6">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-4">
@@ -194,7 +194,7 @@ export default function MediaLibrary() {
         </div>
       </div>
 
-      <div className="px-4 py-6">
+      <div className="px-4 lg:px-8 py-6">
         <div className="max-w-7xl mx-auto">
           {/* Search */}
           <div className="mb-6">
@@ -251,7 +251,7 @@ export default function MediaLibrary() {
           </Tabs>
 
           {/* Media Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
             <AnimatePresence mode="popLayout">
               {filteredMedia.map((media, index) => {
                 const IconComponent = getFileIcon(media.file_type);

@@ -111,7 +111,7 @@ export default function Notifications() {
   };
 
   return (
-    <div className="pb-8 max-w-3xl mx-auto">
+    <div className="d216-page-bottom d216-content-narrow mx-auto">
       {/* Header */}
       <div className="px-4 pt-6 pb-4 flex items-center justify-between">
         <div>

@@ -206,8 +206,8 @@ export default function Admin() {
   ];
 
   return (
-    <div className="py-12 px-4">
-      <div className="max-w-6xl mx-auto">
+    <div className="py-12 px-4 lg:px-8 d216-page-bottom">
+      <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
           <motion.div

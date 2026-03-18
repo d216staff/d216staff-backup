@@ -319,3 +319,190 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(50, 16, 252, 0.6);
 }
+
+/* ============================================
+   RESPONSIVE DESIGN SYSTEM
+   Breakpoints:
+     Mobile:  < 640px   (native-app-like)
+     Tablet:  640-1023px (2-col, wider padding)
+     Desktop: ≥ 1024px  (sidebar nav, multi-col)
+   ============================================ */
+
+/* Page container — adapts padding and max-width per breakpoint */
+.d216-page {
+  padding-left: 1rem;
+  padding-right: 1rem;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+@media (min-width: 640px) {
+  .d216-page {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+    max-width: 100%;
+  }
+}
+@media (min-width: 1024px) {
+  .d216-page {
+    padding-left: 2rem;
+    padding-right: 2rem;
+    max-width: 1400px;
+  }
+}
+
+/* Page header — larger type and more space on desktop */
+.d216-page-header {
+  padding-top: 2rem;
+  padding-bottom: 1.5rem;
+}
+@media (min-width: 1024px) {
+  .d216-page-header {
+    padding-top: 2.5rem;
+    padding-bottom: 2rem;
+  }
+}
+
+/* Responsive grid — auto-adapts columns per breakpoint */
+.d216-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 640px) {
+  .d216-grid { grid-template-columns: repeat(2, 1fr); gap: 1.25rem; }
+}
+@media (min-width: 1024px) {
+  .d216-grid { grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+}
+@media (min-width: 1280px) {
+  .d216-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* Variant grids */
+.d216-grid-2 {
+  display: grid; gap: 1rem; grid-template-columns: 1fr;
+}
+@media (min-width: 640px) {
+  .d216-grid-2 { grid-template-columns: repeat(2, 1fr); gap: 1.25rem; }
+}
+
+.d216-grid-4 {
+  display: grid; gap: 1rem; grid-template-columns: 1fr;
+}
+@media (min-width: 640px) {
+  .d216-grid-4 { grid-template-columns: repeat(2, 1fr); gap: 1.25rem; }
+}
+@media (min-width: 1024px) {
+  .d216-grid-4 { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 1280px) {
+  .d216-grid-4 { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* Desktop sidebar layout helper (content area when sidebar present) */
+.d216-with-sidebar {
+  width: 100%;
+}
+@media (min-width: 1024px) {
+  .d216-with-sidebar {
+    margin-left: 260px;
+    width: calc(100% - 260px);
+  }
+}
+
+/* Two-pane layout: main + sidebar at desktop */
+.d216-split {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+@media (min-width: 1024px) {
+  .d216-split {
+    flex-direction: row;
+    gap: 2rem;
+  }
+  .d216-split-main { flex: 1; min-width: 0; }
+  .d216-split-aside { width: 340px; flex-shrink: 0; }
+}
+
+/* Chat/single-column pages — centered but wider on desktop */
+.d216-content-narrow {
+  width: 100%;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+@media (min-width: 640px) {
+  .d216-content-narrow { max-width: 640px; }
+}
+@media (min-width: 1024px) {
+  .d216-content-narrow { max-width: 720px; }
+}
+
+/* Hero section that goes full-bleed on mobile, contained on desktop */
+.d216-hero {
+  width: 100%;
+  position: relative;
+}
+@media (min-width: 1024px) {
+  .d216-hero {
+    border-radius: 1.5rem;
+    overflow: hidden;
+  }
+}
+
+/* Desktop nav sidebar (hidden on mobile/tablet) */
+.d216-sidebar-nav {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .d216-sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 72px; /* below header */
+    left: 0;
+    bottom: 0;
+    width: 260px;
+    z-index: 40;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: rgba(15, 10, 46, 0.6);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-right: 1px solid rgba(114, 124, 255, 0.1);
+  }
+}
+
+/* Bottom nav — visible on mobile/tablet, hidden on desktop */
+.d216-bottom-nav {
+  display: block;
+}
+@media (min-width: 1024px) {
+  .d216-bottom-nav {
+    display: none;
+  }
+}
+
+/* Main content area shifts right when sidebar is present */
+.d216-main {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+}
+@media (min-width: 1024px) {
+  .d216-main {
+    margin-left: 260px;
+  }
+}
+
+/* Bottom padding: mobile needs room for bottom nav, desktop doesn't */
+.d216-page-bottom {
+  padding-bottom: 6rem; /* space for bottom nav */
+}
+@media (min-width: 1024px) {
+  .d216-page-bottom {
+    padding-bottom: 2rem;
+  }
+}

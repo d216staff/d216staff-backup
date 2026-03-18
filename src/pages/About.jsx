@@ -71,7 +71,7 @@ export default function About() {
   ];
 
   return (
-    <div className="pb-6">
+    <div className="d216-page-bottom">
       {/* Hero Section */}
       <div className="relative h-80 md:h-96 overflow-hidden mb-12">
         <img 
@@ -90,8 +90,8 @@ export default function About() {
       </div>
 
       {/* Mission & Vision */}
-      <section className="px-4 mb-16">
-        <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-6">
+      <section className="px-4 lg:px-8 mb-16">
+        <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-6">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -131,7 +131,7 @@ export default function About() {
       <section className="relative py-16 px-4 mb-16 overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-[#3210FC]/20 to-[#727CFF]/10" />
         <div className="absolute inset-0 bg-[#0f0a2e]/40" />
-        <div className="relative max-w-4xl mx-auto">
+        <div className="relative max-w-6xl mx-auto">
           <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.2em] uppercase text-center mb-3">The Why</p>
           <h2 className="d216-heading text-3xl md:text-4xl font-bold text-white text-center mb-10">
             WHY DISTRICT216?
@@ -168,8 +168,8 @@ export default function About() {
       </section>
 
       {/* Manifesto */}
-      <section className="px-4 mb-16">
-        <div className="max-w-4xl mx-auto">
+      <section className="px-4 lg:px-8 mb-16">
+        <div className="max-w-6xl mx-auto">
           <div className="text-center mb-10">
             <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.2em] uppercase mb-3">Our Guiding Principles</p>
             <h2 className="d216-heading text-3xl md:text-4xl font-bold text-white mb-4">
@@ -187,7 +187,7 @@ export default function About() {
             </p>
           </div>
             
-          <div className="space-y-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {manifestoPoints.map((point, index) => (
               <motion.div
                 key={index}

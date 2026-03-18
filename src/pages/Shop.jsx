@@ -212,9 +212,9 @@ export default function Shop() {
   };
 
   return (
-    <div className="pb-6">
+    <div className="d216-page-bottom">
       {/* Header */}
-      <div className="px-4 pt-8 pb-6">
+      <div className="px-4 lg:px-8 pt-8 pb-6">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
@@ -244,7 +244,7 @@ export default function Shop() {
         </div>
       </div>
 
-      <div className="px-4 py-6 max-w-7xl mx-auto">
+      <div className="px-4 lg:px-8 py-6 max-w-7xl mx-auto">
         {/* Search */}
         <div className="mb-6">
           <div className="relative">

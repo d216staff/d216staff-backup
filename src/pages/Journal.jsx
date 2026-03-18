@@ -227,9 +227,9 @@ export default function Journal() {
   };
 
   return (
-    <div className="pb-6">
+    <div className="d216-page-bottom">
       {/* Header */}
-      <div className="px-4 pt-8 pb-6 max-w-7xl mx-auto">
+      <div className="px-4 lg:px-8 pt-8 pb-6 max-w-7xl mx-auto">
         <div className="flex justify-between items-start">
           <div>
             <motion.div
@@ -281,7 +281,7 @@ export default function Journal() {
       </div>
 
       {/* Articles Grid */}
-      <div className="px-4 max-w-7xl mx-auto grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="px-4 lg:px-8 max-w-7xl mx-auto grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
         {filteredArticles.map((article, index) => (
           <motion.div
             key={article.id}

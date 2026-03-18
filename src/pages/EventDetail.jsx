@@ -99,9 +99,9 @@ export default function EventDetail() {
   };
 
   return (
-    <div className="pb-8 max-w-4xl mx-auto">
+    <div className="d216-page-bottom max-w-5xl mx-auto">
       {/* Back button */}
-      <div className="px-4 pt-4">
+      <div className="px-4 lg:px-8 pt-4">
         <Button variant="ghost" onClick={() => navigate(-1)} className="text-white/50 hover:text-white -ml-2">
           <ArrowLeft className="w-4 h-4 mr-2" /> Back
         </Button>

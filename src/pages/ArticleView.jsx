@@ -49,8 +49,8 @@ export default function ArticleView() {
   };
 
   return (
-    <div className="pb-6">
-      <div className="px-4 pt-6">
+    <div className="d216-page-bottom">
+      <div className="px-4 lg:px-8 pt-6">
         <Button
           variant="ghost"
           onClick={() => navigate(createPageUrl("Journal"))}
@@ -71,7 +71,7 @@ export default function ArticleView() {
           </div>
         )}
 
-        <div className="max-w-3xl mx-auto">
+        <div className="max-w-3xl mx-auto lg:max-w-4xl">
           <div className="mb-6">
             {article.category && (
               <Badge className={`${categoryColors[article.category]} text-white border-0 mb-4`}>

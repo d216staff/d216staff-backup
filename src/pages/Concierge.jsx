@@ -60,7 +60,7 @@ export default function Concierge() {
   ];
 
   return (
-    <div className="pb-6 max-w-4xl mx-auto">
+    <div className="d216-page-bottom d216-content-narrow mx-auto">
       {/* Tab Navigation */}
       <div className="px-4 pt-4 pb-2">
         <div className="flex bg-white/5 rounded-xl p-1 border border-white/10">
@@ -98,7 +98,7 @@ export default function Concierge() {
                     Ask me anything about District 216 — events, memberships, psychedelic wellness, or your JourneyŌM experience.
                   </p>
 
-                  <div className="grid grid-cols-2 gap-3 max-w-md mx-auto">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-lg mx-auto">
                     {QUICK_PROMPTS.map((qp, i) => (
                       <button
                         key={i}

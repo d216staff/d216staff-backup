@@ -119,7 +119,7 @@ export default function Community() {
   return (
     <div className="flex flex-col h-[calc(100vh-10rem)]">
       {/* Header */}
-      <div className="px-4 md:px-8 pt-8 pb-4 flex-shrink-0 max-w-4xl mx-auto w-full">
+      <div className="px-4 md:px-6 lg:px-8 pt-8 pb-4 flex-shrink-0 max-w-5xl mx-auto w-full">
         <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Connect</p>
         <h1 className="d216-heading text-3xl font-bold text-white mb-1 flex items-center gap-3">
           <MessageCircle className="w-8 h-8 text-[#3210FC]" />
@@ -131,7 +131,7 @@ export default function Community() {
       </div>
 
       {/* Channel Selector */}
-      <div className="px-4 mb-4 flex-shrink-0 overflow-x-auto max-w-4xl mx-auto">
+      <div className="px-4 mb-4 flex-shrink-0 overflow-x-auto max-w-5xl mx-auto">
         <Tabs value={selectedChannel} onValueChange={setSelectedChannel}>
           <TabsList className="bg-white/[0.04] border border-white/[0.06] w-full justify-start rounded-xl p-1">
             {channels.map(channel => (
@@ -149,7 +149,7 @@ export default function Community() {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 space-y-2.5 mb-4 max-w-4xl mx-auto w-full">
+      <div className="flex-1 overflow-y-auto px-4 space-y-2.5 mb-4 max-w-5xl mx-auto w-full">
         {messages.map((message, index) => (
           <motion.div
             key={message.id}
@@ -203,7 +203,7 @@ export default function Community() {
       </div>
 
       {/* Message Input */}
-      <div className="px-4 pb-4 flex-shrink-0 max-w-4xl mx-auto w-full">
+      <div className="px-4 pb-4 flex-shrink-0 max-w-5xl mx-auto w-full">
         <div className="flex gap-2">
           <Input
             placeholder="Type your message..."

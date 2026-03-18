@@ -277,9 +277,9 @@ export default function Videos() {
   };
 
   return (
-    <div className="pb-8">
+    <div className="d216-page-bottom">
       {/* Header */}
-      <div className="px-4 md:px-8 pt-8 pb-6">
+      <div className="px-4 md:px-6 lg:px-8 pt-8 pb-6">
         <div className="flex justify-between items-start max-w-7xl mx-auto">
           <div>
             <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Watch</p>
@@ -546,7 +546,7 @@ export default function Videos() {
       )}
 
       {/* Video Grid */}
-      <div className="px-4 max-w-7xl mx-auto grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="px-4 max-w-7xl mx-auto grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {filteredVideos.slice(activeVideo ? 0 : 1).map((video, index) => (
           <motion.div
             key={video.id}

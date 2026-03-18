@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X, ShoppingCart, Grid3x3, Sparkles, ChevronRight } from "lucide-react";
+import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X, ShoppingCart, Grid3x3, Sparkles, ChevronRight, BookOpen, ShoppingBag, Info, Bell, LayoutDashboard, Users, Settings, ListChecks, ClipboardList, Store, Map, Clapperboard, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
@@ -18,6 +18,22 @@ const navigationItems = [
   { title: "Videos", url: createPageUrl("Videos"), icon: PlayCircle },
   { title: "Community", url: createPageUrl("Community"), icon: MessageCircle },
   { title: "Profile", url: createPageUrl("Profile"), icon: User },
+];
+
+const sidebarMainItems = [
+  { title: "Home", url: createPageUrl("Home"), icon: Home },
+  { title: "Events", url: createPageUrl("Events"), icon: Calendar },
+  { title: "Marquee Events", url: createPageUrl("MarqueeEvents"), icon: Sparkles },
+  { title: "Videos", url: createPageUrl("Videos"), icon: Clapperboard },
+  { title: "Community", url: createPageUrl("Community"), icon: MessageCircle },
+  { title: "Concierge", url: createPageUrl("Concierge"), icon: MessageCircle },
+];
+
+const sidebarExploreItems = [
+  { title: "Memberships", url: createPageUrl("Memberships"), icon: Users },
+  { title: "Journal", url: createPageUrl("Journal"), icon: BookOpen },
+  { title: "Shop", url: createPageUrl("Shop"), icon: ShoppingBag },
+  { title: "About D216", url: createPageUrl("About"), icon: Info },
 ];
 
 const menuItems = [
@@ -53,7 +69,7 @@ export default function Layout({ children, currentPageName }) {
   const isVolunteerUp = checkIsVolunteer(user);
 
   return (
-    <div className="min-h-screen bg-[#0f0a2e] pb-24">
+    <div className="min-h-screen bg-[#0f0a2e] d216-page-bottom">
       {/* Cosmic Background */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
         <div className="absolute inset-0 bg-[#0f0a2e]" />
@@ -275,13 +291,110 @@ export default function Layout({ children, currentPageName }) {
         )}
       </AnimatePresence>
 
+      {/* Desktop Sidebar Navigation */}
+      <aside className="d216-sidebar-nav">
+        <nav className="flex-1 py-4 px-3 overflow-y-auto">
+          <div className="space-y-0.5">
+            {sidebarMainItems.map((item) => {
+              const isActive = location.pathname === item.url;
+              return (
+                <Link
+                  key={item.title}
+                  to={item.url}
+                  className={`flex items-center gap-3 text-[14px] px-3 py-2.5 rounded-xl transition-all duration-200 group ${
+                    isActive
+                      ? 'bg-[#3210FC]/15 text-white font-medium'
+                      : 'text-white/60 hover:text-white hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <item.icon className={`w-[18px] h-[18px] flex-shrink-0 ${isActive ? 'text-[#3210FC]' : 'text-white/40 group-hover:text-white/70'}`} />
+                  <span className="truncate">{item.title}</span>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="my-4 mx-3">
+            <div className="d216-divider" />
+          </div>
+
+          <p className="text-[#727CFF]/50 text-[10px] uppercase tracking-[0.15em] font-medium px-3 mb-2">Explore</p>
+          <div className="space-y-0.5">
+            {sidebarExploreItems.map((item) => {
+              const isActive = location.pathname === item.url;
+              return (
+                <Link
+                  key={item.title}
+                  to={item.url}
+                  className={`flex items-center gap-3 text-[13px] px-3 py-2.5 rounded-xl transition-all duration-200 group ${
+                    isActive
+                      ? 'bg-[#3210FC]/15 text-white font-medium'
+                      : 'text-white/50 hover:text-white hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <item.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-[#3210FC]' : 'text-white/30 group-hover:text-white/60'}`} />
+                  <span className="truncate">{item.title}</span>
+                </Link>
+              );
+            })}
+          </div>
+
+          {isVolunteerUp && (
+            <>
+              <div className="my-4 mx-3">
+                <div className="d216-divider" />
+              </div>
+              <p className="text-[#727CFF]/50 text-[10px] uppercase tracking-[0.15em] font-medium px-3 mb-2">
+                {isAdmin ? 'Admin' : isManagerUp ? 'Staff' : 'Volunteer'}
+              </p>
+              <div className="space-y-0.5">
+                {[
+                  isAdmin && { title: "Admin", url: createPageUrl("Admin"), icon: LayoutDashboard },
+                  isManagerUp && { title: "Staff Dashboard", url: createPageUrl("StaffDashboard"), icon: LayoutDashboard },
+                  isVolunteerUp && { title: "Tonight's List", url: createPageUrl("StaffTonightList"), icon: ListChecks },
+                  isVolunteerUp && { title: "Check-In", url: createPageUrl("StaffCheckIn"), icon: ClipboardList },
+                  isManagerUp && { title: "Manage Events", url: createPageUrl("StaffEvents"), icon: Calendar },
+                  isManagerUp && { title: "Vendors", url: createPageUrl("StaffVendors"), icon: Store },
+                  isAdmin && { title: "Members", url: createPageUrl("StaffMembers"), icon: Users },
+                  isAdmin && { title: "Media Library", url: createPageUrl("MediaLibrary"), icon: ImageIcon },
+                  isAdmin && { title: "Sync", url: createPageUrl("StaffSync"), icon: Settings },
+                  isAdmin && { title: "Roadmap", url: createPageUrl("Roadmap"), icon: Map },
+                ].filter(Boolean).map((item) => (
+                  <Link
+                    key={item.title}
+                    to={item.url}
+                    className={`flex items-center gap-3 text-[13px] px-3 py-2 rounded-xl transition-all duration-200 group ${
+                      location.pathname === item.url
+                        ? 'bg-[#3210FC]/15 text-white font-medium'
+                        : 'text-[#727CFF]/60 hover:text-white hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <item.icon className={`w-4 h-4 flex-shrink-0 ${location.pathname === item.url ? 'text-[#3210FC]' : 'text-[#727CFF]/40'}`} />
+                    <span className="truncate">{item.title}</span>
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
+        </nav>
+
+        <div className="p-3 border-t border-white/[0.06]">
+          <Link to={createPageUrl("Profile")}>
+            <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/60 hover:text-white hover:bg-white/[0.06] transition-all">
+              <User className="w-[18px] h-[18px]" />
+              <span className="text-[13px] truncate">{user?.full_name || 'Profile'}</span>
+            </div>
+          </Link>
+        </div>
+      </aside>
+
       {/* Main Content */}
-      <main className="relative z-[1] min-h-screen">
+      <main className="d216-main">
         {children}
       </main>
 
-      {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50"
+      {/* Bottom Navigation — mobile/tablet only */}
+      <nav className="d216-bottom-nav fixed bottom-0 left-0 right-0 z-50"
         style={{
           backdropFilter: 'blur(40px)',
           WebkitBackdropFilter: 'blur(40px)',

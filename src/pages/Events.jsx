@@ -124,7 +124,7 @@ export default function Events() {
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-8 pt-8">
+    <div className="min-h-screen p-4 md:p-6 lg:p-8 pt-8 d216-page-bottom">
       <div className="max-w-7xl mx-auto">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-10">
@@ -204,7 +204,7 @@ export default function Events() {
                 <p className="text-white/30 text-[15px]">No upcoming events {searchTerm || categoryFilter !== "all" ? 'matching your filters' : ''}</p>
               </div>
             ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                 {upcomingEvents.map((event, i) => (
                   <EventCard key={event.id} event={event} index={i} user={user}
                     userRsvp={allRsvps.find(r => r.event_id === event.id)}
@@ -224,7 +224,7 @@ export default function Events() {
                 <p className="text-white/30 text-[15px]">You haven't RSVP'd to any events yet</p>
               </div>
             ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                 {myEvents.map((event, i) => (
                   <EventCard key={event.id} event={event} index={i} user={user}
                     userRsvp={allRsvps.find(r => r.event_id === event.id)}
@@ -244,7 +244,7 @@ export default function Events() {
                 <p className="text-white/30 text-[15px]">No past events</p>
               </div>
             ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                 {pastEvents.map((event, i) => (
                   <EventCard key={event.id} event={event}
                     user={user}

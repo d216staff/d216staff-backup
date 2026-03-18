@@ -371,7 +371,7 @@ export default function Checkout() {
   }
 
   return (
-    <div className="min-h-screen py-12 px-4">
+    <div className="min-h-screen py-12 px-4 lg:px-8 d216-page-bottom">
       <div className="max-w-5xl mx-auto">
         {/* Header */}
         <div className="mb-8">
