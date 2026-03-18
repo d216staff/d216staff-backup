@@ -29,9 +29,9 @@ export default function MediaLibrary() {
 
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
+  const { data: user, isLoading: isLoadingUser } = useQuery({
     queryKey: ['user'],
-    queryFn: () => base44.auth.me(),
+    queryFn: () => base44.auth.me().catch(() => null),
   });
 
   const { data: mediaFiles, isLoading } = useQuery({
@@ -63,6 +63,14 @@ export default function MediaLibrary() {
       toast.success('Media deleted successfully');
     },
   });
+
+  if (isLoadingUser) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-[#3210FC]/30 border-t-[#3210FC] rounded-full animate-spin"></div>
+      </div>
+    );
+  }
 
   if (!hasRole(user, 'admin')) {
     return (
