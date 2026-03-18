@@ -16,6 +16,11 @@ export const AuthProvider = ({ children }) => {
     // Check current session on mount
     checkSession();
 
+    // Safety timeout: if auth takes more than 5 seconds, stop loading
+    const timeout = setTimeout(() => {
+      setIsLoadingAuth(false);
+    }, 5000);
+
     // Listen for auth state changes (login, logout, token refresh)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
@@ -28,7 +33,10 @@ export const AuthProvider = ({ children }) => {
       }
     );
 
-    return () => subscription.unsubscribe();
+    return () => {
+      clearTimeout(timeout);
+      subscription.unsubscribe();
+    };
   }, []);
 
   const checkSession = async () => {

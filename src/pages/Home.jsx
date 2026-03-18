@@ -163,6 +163,31 @@ export default function Home() {
           }} />
         </div>
 
+        {/* Mercury-style animated gradient orbs */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+          <div className="absolute top-1/4 left-1/4 w-[300px] h-[300px] md:w-[500px] md:h-[500px] rounded-full opacity-[0.12]"
+            style={{ 
+              background: 'radial-gradient(circle, #3210FC 0%, #727CFF 40%, transparent 70%)',
+              animation: 'mercury-float 20s ease-in-out infinite',
+              filter: 'blur(60px)'
+            }} 
+          />
+          <div className="absolute bottom-1/3 right-1/4 w-[250px] h-[250px] md:w-[400px] md:h-[400px] rounded-full opacity-[0.10]"
+            style={{ 
+              background: 'radial-gradient(circle, #727CFF 0%, #a78bfa 40%, transparent 70%)',
+              animation: 'mercury-float-alt 25s ease-in-out infinite',
+              filter: 'blur(50px)'
+            }} 
+          />
+          <div className="absolute top-1/2 right-1/3 w-[200px] h-[200px] md:w-[300px] md:h-[300px] rounded-full opacity-[0.08]"
+            style={{ 
+              background: 'radial-gradient(circle, #a855f7 0%, #3210FC 50%, transparent 70%)',
+              animation: 'mercury-float 18s ease-in-out infinite reverse',
+              filter: 'blur(40px)'
+            }} 
+          />
+        </div>
+
         {/* Hero Content */}
         <div className="relative z-10 w-full max-w-5xl mx-auto text-center">
           <motion.div
@@ -325,9 +350,9 @@ export default function Home() {
         <div className="max-w-5xl mx-auto">
           <div className="grid grid-cols-3 gap-4 sm:gap-8">
             {[
-              { icon: PlayCircle, value: String(recentVideos.length || 0), label: "Videos" },
-              { icon: Calendar, value: String(upcomingEvents.length), label: "Upcoming Events" },
-              { icon: Users, value: String(latestArticles.length || 0), label: "Articles" },
+              { icon: PlayCircle, value: String(recentVideos.length || 0), label: "Videos", color: "#3210FC" },
+              { icon: Calendar, value: String(upcomingEvents.length), label: "Upcoming Events", color: "#a855f7" },
+              { icon: Users, value: String(latestArticles.length || 0), label: "Articles", color: "#22c55e" },
             ].map((stat, index) => (
               <motion.div
                 key={stat.label}
@@ -336,9 +361,13 @@ export default function Home() {
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.1 }}
               >
-                <div className="text-center p-6 sm:p-8 rounded-2xl border border-gray-100 bg-white hover:shadow-xl hover:shadow-[#3210FC]/5 transition-all duration-500 group">
-                  <stat.icon className="w-10 h-10 sm:w-12 sm:h-12 text-[#3210FC] mx-auto mb-4 group-hover:scale-110 transition-transform duration-300" />
-                  <div className="d216-heading text-4xl sm:text-5xl font-bold text-[#3210FC] mb-1">{stat.value}</div>
+                <div className="text-center p-6 sm:p-8 rounded-2xl border border-gray-100 bg-white hover:shadow-xl hover:shadow-[#3210FC]/8 transition-all duration-500 group hover:-translate-y-1">
+                  <div className="w-14 h-14 rounded-[14px] flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300"
+                    style={{ background: `${stat.color}12` }}
+                  >
+                    <stat.icon className="w-7 h-7" style={{ color: stat.color }} />
+                  </div>
+                  <div className="d216-heading text-4xl sm:text-5xl font-bold mb-1" style={{ color: stat.color }}>{stat.value}</div>
                   <div className="text-sm text-gray-500 font-medium">{stat.label}</div>
                 </div>
               </motion.div>
@@ -355,22 +384,35 @@ export default function Home() {
             <h2 className="d216-heading text-3xl font-bold text-gray-900">Quick Access</h2>
           </motion.div>
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-4">
-            {QUICK_ACTIONS.map((action, index) => (
-              <motion.div
-                key={action.label}
-                initial={{ opacity: 0, scale: 0.9 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.05 }}
-              >
-                <Link to={action.url} className="flex flex-col items-center gap-2 p-4 rounded-2xl bg-white border border-gray-100 hover:shadow-lg hover:shadow-[#3210FC]/5 hover:-translate-y-1 transition-all duration-300 group">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#3210FC]/10 to-[#727CFF]/10 flex items-center justify-center group-hover:from-[#3210FC] group-hover:to-[#727CFF] transition-all duration-300">
-                    <action.icon className="w-6 h-6 text-[#3210FC] group-hover:text-white transition-colors duration-300" />
-                  </div>
-                  <span className="text-xs font-medium text-gray-600 group-hover:text-[#3210FC] transition-colors">{action.label}</span>
-                </Link>
-              </motion.div>
-            ))}
+            {QUICK_ACTIONS.map((action, index) => {
+              const actionColors = [
+                { from: '#3210FC', to: '#727CFF' },
+                { from: '#a855f7', to: '#c084fc' },
+                { from: '#06b6d4', to: '#22d3ee' },
+                { from: '#f59e0b', to: '#fbbf24' },
+                { from: '#ec4899', to: '#f472b6' },
+                { from: '#22c55e', to: '#4ade80' },
+              ];
+              const color = actionColors[index % actionColors.length];
+              return (
+                <motion.div
+                  key={action.label}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  whileInView={{ opacity: 1, scale: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.05 }}
+                >
+                  <Link to={action.url} className="flex flex-col items-center gap-2.5 p-4 rounded-2xl bg-white border border-gray-100 hover:shadow-xl hover:shadow-[#3210FC]/8 hover:-translate-y-1.5 transition-all duration-300 group">
+                    <div className="w-14 h-14 rounded-[14px] flex items-center justify-center transition-all duration-300 group-hover:scale-105"
+                      style={{ background: `linear-gradient(135deg, ${color.from}15, ${color.to}10)` }}
+                    >
+                      <action.icon className="w-6 h-6 transition-colors duration-300" style={{ color: color.from }} />
+                    </div>
+                    <span className="text-xs font-semibold text-gray-600 group-hover:text-[#3210FC] transition-colors">{action.label}</span>
+                  </Link>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -383,7 +425,9 @@ export default function Home() {
               <div>
                 <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">What's Coming</p>
                 <h2 className="d216-heading text-4xl font-bold text-gray-900 flex items-center gap-3">
-                  <Calendar className="w-8 h-8 text-[#3210FC]" />
+                  <div className="w-10 h-10 rounded-xl bg-[#3210FC]/10 flex items-center justify-center">
+                    <Calendar className="w-5 h-5 text-[#3210FC]" />
+                  </div>
                   Upcoming Events
                 </h2>
               </div>
@@ -404,22 +448,37 @@ export default function Home() {
                   transition={{ delay: index * 0.1 }}
                 >
                   <Link to={createPageUrl(`EventDetail?id=${event.id}`)}>
-                    <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 hover:shadow-xl hover:shadow-[#3210FC]/5 transition-all duration-500 group hover:-translate-y-1">
-                      {event.image_url && (
-                        <div className="relative h-52 overflow-hidden">
+                    <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 hover:shadow-xl hover:shadow-[#3210FC]/8 transition-all duration-500 group hover:-translate-y-1.5">
+                      <div className="relative h-52 overflow-hidden">
+                        {event.image_url ? (
                           <img src={event.image_url} alt={event.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-[#3210FC]/20 to-[#727CFF]/10" />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                        
+                        {/* Floating date pill */}
+                        <div className="absolute top-3 left-3 bg-white rounded-xl px-3 py-2 text-center shadow-lg">
+                          <div className="text-[#3210FC] font-bold text-lg leading-none">{format(new Date(event.date), "d")}</div>
+                          <div className="text-gray-500 text-[10px] font-semibold uppercase tracking-wider">{format(new Date(event.date), "MMM")}</div>
                         </div>
-                      )}
+
+                        {/* Type badge */}
+                        <div className="absolute bottom-3 left-3">
+                          <span className="bg-white/90 backdrop-blur-sm text-[#3210FC] text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
+                            {event.event_type === 'marquee' ? 'Marquee' : event.event_type === 'online' ? 'Online' : 'TDH'}
+                          </span>
+                        </div>
+                      </div>
                       <div className="p-5">
                         <h3 className="d216-heading font-bold text-gray-900 text-lg mb-3 line-clamp-2 group-hover:text-[#3210FC] transition-colors">{event.title}</h3>
                         <div className="flex items-center gap-2 text-sm text-gray-500">
-                          <Clock className="w-3.5 h-3.5" />
-                          {format(new Date(event.date), "MMM d, yyyy \u00B7 h:mm a")}
+                          <Clock className="w-3.5 h-3.5 text-[#3210FC]/60" />
+                          {format(new Date(event.date), "EEE, MMM d · h:mm a")}
                         </div>
                         {event.location && (
                           <div className="flex items-center gap-2 text-sm text-gray-400 mt-1.5">
-                            <MapPin className="w-3.5 h-3.5" />
+                            <MapPin className="w-3.5 h-3.5 text-[#3210FC]/40" />
                             <span className="truncate">{event.location}</span>
                           </div>
                         )}
@@ -441,7 +500,9 @@ export default function Home() {
               <div>
                 <p className="text-[#3210FC]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">Latest Stories</p>
                 <h2 className="d216-heading text-4xl font-bold text-gray-900 flex items-center gap-3">
-                  <BookOpen className="w-8 h-8 text-[#3210FC]" />
+                  <div className="w-10 h-10 rounded-xl bg-[#3210FC]/10 flex items-center justify-center">
+                    <BookOpen className="w-5 h-5 text-[#3210FC]" />
+                  </div>
                   From The Journal
                 </h2>
               </div>
@@ -462,20 +523,25 @@ export default function Home() {
                   transition={{ delay: index * 0.1 }}
                 >
                   <Link to={createPageUrl(`ArticleView?id=${article.id}`)}>
-                    <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 hover:shadow-xl hover:shadow-[#3210FC]/5 transition-all duration-500 h-full group hover:-translate-y-1">
-                      {article.cover_image_url && (
-                        <div className="relative h-44 overflow-hidden">
+                    <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 hover:shadow-xl hover:shadow-[#3210FC]/8 transition-all duration-500 h-full group hover:-translate-y-1.5">
+                      <div className="relative h-44 overflow-hidden">
+                        {article.cover_image_url ? (
                           <img src={article.cover_image_url} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-                        </div>
-                      )}
-                      <div className="p-7">
-                        <h3 className="d216-heading font-bold text-gray-900 text-lg mb-3 line-clamp-2 group-hover:text-[#3210FC] transition-colors">{article.title}</h3>
-                        <p className="text-gray-500 text-sm line-clamp-3 mb-5 leading-relaxed">{article.excerpt}</p>
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-[#3210FC]/15 to-[#727CFF]/10 flex items-center justify-center">
+                            <BookOpen className="w-10 h-10 text-[#3210FC]/30" />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
+                      </div>
+                      <div className="p-6">
                         {article.published_date && (
-                          <div className="text-xs text-gray-400 font-medium">
+                          <div className="text-[10px] text-[#3210FC]/60 font-semibold uppercase tracking-wider mb-2">
                             {format(new Date(article.published_date), "MMM d, yyyy")}
                           </div>
                         )}
+                        <h3 className="d216-heading font-bold text-gray-900 text-lg mb-3 line-clamp-2 group-hover:text-[#3210FC] transition-colors">{article.title}</h3>
+                        <p className="text-gray-500 text-sm line-clamp-3 leading-relaxed">{article.excerpt}</p>
                       </div>
                     </div>
                   </Link>

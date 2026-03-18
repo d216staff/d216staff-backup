@@ -5,7 +5,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Search, PlayCircle, Clock, Shield, Plus, Edit, Trash2, X, ChevronLeft, ChevronRight, Eye } from "lucide-react";
@@ -310,20 +309,84 @@ export default function Videos() {
 
       {/* Category Filter */}
       <div className="px-4 mb-6 overflow-x-auto max-w-7xl mx-auto">
-        <Tabs value={selectedCategory} onValueChange={setSelectedCategory}>
-          <TabsList className="bg-white/[0.04] border border-white/[0.06] w-full justify-start rounded-xl p-1">
-            {['all', 'interview', 'workshop', 'panel', 'marquee_event', 'district_house'].map(cat => (
-              <TabsTrigger 
-                key={cat} 
-                value={cat} 
-                className="text-xs rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/40 capitalize"
+        <div className="flex flex-wrap gap-2">
+          {['all', 'interview', 'workshop', 'panel', 'marquee_event', 'district_house'].map(cat => {
+            const isActive = selectedCategory === cat;
+            const label = cat === 'all' ? 'All' : cat === 'marquee_event' ? 'Marquee' : cat === 'district_house' ? 'District House' : cat.charAt(0).toUpperCase() + cat.slice(1) + 's';
+            return (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`d216-pill ${isActive ? 'd216-pill-active' : 'd216-pill-inactive'}`}
               >
-                {cat === 'all' ? 'All' : cat === 'marquee_event' ? 'Marquee' : cat === 'district_house' ? 'District House' : cat + 's'}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+                {label}
+              </button>
+            );
+          })}
+        </div>
       </div>
+
+      {/* Featured Video Hero (first video when no active player) */}
+      {!activeVideo && filteredVideos.length > 0 && (
+        <div className="px-4 mb-6 max-w-7xl mx-auto">
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <div
+              className="relative rounded-2xl overflow-hidden cursor-pointer group"
+              style={{ background: 'rgba(50, 16, 252, 0.1)', border: '1px solid rgba(50, 16, 252, 0.3)' }}
+              onClick={() => setActiveVideo(filteredVideos[0])}
+            >
+              <div className="relative aspect-video max-h-[400px] overflow-hidden">
+                {filteredVideos[0].thumbnail_url ? (
+                  <img src={filteredVideos[0].thumbnail_url} alt={filteredVideos[0].title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-[#3210FC] to-[#727CFF]" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0d0628]/95 via-[#0d0628]/30 to-transparent" />
+                
+                {/* Play button overlay */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="d216-play-overlay group-hover:bg-[#3210FC]/80 transition-all">
+                    <PlayCircle className="w-8 h-8 text-white" />
+                  </div>
+                </div>
+
+                {/* Duration badge */}
+                {filteredVideos[0].duration_minutes && (
+                  <div className="absolute bottom-4 right-4 bg-black/70 backdrop-blur-sm text-white text-xs px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-medium">
+                    <Clock className="w-3 h-3" />
+                    {filteredVideos[0].duration_minutes} min
+                  </div>
+                )}
+
+                {/* Category badge */}
+                {filteredVideos[0].category && (
+                  <div className="absolute top-4 left-4">
+                    <span className={`d216-badge-${filteredVideos[0].category.replace('_event', '')} text-[10px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full`}>
+                      {filteredVideos[0].category.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-5">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-[10px] text-[#727CFF] font-semibold uppercase tracking-wider">Featured</span>
+                </div>
+                <h2 className="d216-heading text-xl font-bold text-white mb-1.5 line-clamp-2 group-hover:text-[#727CFF] transition-colors">{filteredVideos[0].title}</h2>
+                {filteredVideos[0].speaker_name && (
+                  <p className="text-sm text-[#727CFF]/60">{filteredVideos[0].speaker_name}</p>
+                )}
+                {filteredVideos[0].description && (
+                  <p className="text-sm text-white/30 mt-2 line-clamp-2">{filteredVideos[0].description}</p>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
 
       {/* Inline Video Player */}
       <AnimatePresence>
@@ -404,7 +467,7 @@ export default function Videos() {
 
       {/* Video Grid */}
       <div className="px-4 max-w-7xl mx-auto grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredVideos.map((video, index) => (
+        {filteredVideos.slice(activeVideo ? 0 : 1).map((video, index) => (
           <motion.div
             key={video.id}
             initial={{ opacity: 0, y: 20 }}
@@ -412,9 +475,14 @@ export default function Videos() {
             transition={{ delay: index * 0.05 }}
           >
             <div
-              className={`d216-card-hover overflow-hidden rounded-2xl border bg-white/[0.03] backdrop-blur-sm group cursor-pointer transition-all ${
-                activeVideo?.id === video.id ? 'border-[#3210FC] ring-1 ring-[#3210FC]/30' : 'border-white/[0.08]'
+              className={`d216-card-hover overflow-hidden rounded-2xl group cursor-pointer transition-all ${
+                activeVideo?.id === video.id ? 'ring-2 ring-[#3210FC] shadow-lg shadow-[#3210FC]/20' : ''
               }`}
+              style={{
+                background: 'rgba(50, 16, 252, 0.1)',
+                border: `1px solid ${activeVideo?.id === video.id ? 'rgba(50, 16, 252, 0.6)' : 'rgba(50, 16, 252, 0.3)'}`,
+                borderRadius: 12,
+              }}
               onClick={() => setActiveVideo(video)}
             >
               <div className="flex gap-3 p-3">
@@ -429,12 +497,12 @@ export default function Videos() {
                     )}
                     {/* Play overlay on hover */}
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <div className="w-10 h-10 rounded-full bg-[#3210FC] flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full bg-[#3210FC]/80 backdrop-blur-sm flex items-center justify-center">
                         <PlayCircle className="w-5 h-5 text-white" />
                       </div>
                     </div>
                     {video.duration_minutes && (
-                      <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded-md flex items-center gap-1 font-medium">
+                      <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[10px] px-1.5 py-0.5 rounded-md flex items-center gap-1 font-medium backdrop-blur-sm">
                         <Clock className="w-2.5 h-2.5" />
                         {video.duration_minutes}min
                       </div>
@@ -445,9 +513,13 @@ export default function Videos() {
                 <div className="flex-1 min-w-0">
                   <h3 className="d216-heading font-semibold text-white text-sm mb-1 line-clamp-2 group-hover:text-[#727CFF] transition-colors">{video.title}</h3>
                   {video.speaker_name && (
-                    <p className="text-xs text-[#727CFF]/60 mb-2">{video.speaker_name}</p>
+                    <p className="text-xs text-[#727CFF]/60 mb-1.5">{video.speaker_name}</p>
                   )}
-                  <p className="text-xs text-white/40 line-clamp-2 leading-relaxed">{video.description}</p>
+                  {video.category && (
+                    <span className={`d216-badge-${video.category.replace('_event', '').replace('_house', '')} text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full inline-block`}>
+                      {video.category.replace(/_/g, ' ')}
+                    </span>
+                  )}
                 </div>
 
                 {isAdmin && (

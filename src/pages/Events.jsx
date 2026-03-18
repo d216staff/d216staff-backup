@@ -159,10 +159,8 @@ export default function Events() {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setCategoryFilter("all")}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
-                categoryFilter === "all" 
-                  ? "bg-[#3210FC] text-white shadow-lg shadow-[#3210FC]/20" 
-                  : "bg-white/[0.04] text-white/50 hover:text-white/80 hover:bg-white/[0.08] border border-white/[0.06]"
+              className={`d216-pill ${
+                categoryFilter === "all" ? "d216-pill-active" : "d216-pill-inactive"
               }`}
             >
               All
@@ -171,10 +169,8 @@ export default function Events() {
               <button
                 key={cat}
                 onClick={() => setCategoryFilter(cat)}
-                className={`px-4 py-2 rounded-xl text-sm font-medium capitalize transition-all duration-200 ${
-                  categoryFilter === cat 
-                    ? "bg-[#3210FC] text-white shadow-lg shadow-[#3210FC]/20" 
-                    : "bg-white/[0.04] text-white/50 hover:text-white/80 hover:bg-white/[0.08] border border-white/[0.06]"
+                className={`d216-pill capitalize ${
+                  categoryFilter === cat ? "d216-pill-active" : "d216-pill-inactive"
                 }`}
               >
                 {cat}
@@ -185,16 +181,16 @@ export default function Events() {
 
         {/* Tabs */}
         <Tabs defaultValue="upcoming" className="space-y-8">
-          <TabsList className="bg-white/[0.04] border border-white/[0.06] rounded-xl p-1">
-            <TabsTrigger value="upcoming" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/50">
+          <TabsList className="bg-white/[0.04] border border-white/[0.06] rounded-full p-1.5">
+            <TabsTrigger value="upcoming" className="rounded-full data-[state=active]:bg-[#3210FC] data-[state=active]:text-white data-[state=active]:shadow-lg data-[state=active]:shadow-[#3210FC]/20 text-white/50 px-5">
               Upcoming ({upcomingEvents.length})
             </TabsTrigger>
             {user && (
-              <TabsTrigger value="my-events" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/50">
+              <TabsTrigger value="my-events" className="rounded-full data-[state=active]:bg-[#3210FC] data-[state=active]:text-white data-[state=active]:shadow-lg data-[state=active]:shadow-[#3210FC]/20 text-white/50 px-5">
                 My Events ({myEvents.length})
               </TabsTrigger>
             )}
-            <TabsTrigger value="past" className="rounded-lg data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/50">
+            <TabsTrigger value="past" className="rounded-full data-[state=active]:bg-[#3210FC] data-[state=active]:text-white data-[state=active]:shadow-lg data-[state=active]:shadow-[#3210FC]/20 text-white/50 px-5">
               Past ({pastEvents.length})
             </TabsTrigger>
           </TabsList>

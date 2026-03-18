@@ -80,11 +80,13 @@ export default function Layout({ children, currentPageName }) {
       </div>
 
       {/* Top Header */}
-      <header className="sticky top-0 z-50 border-b border-white/[0.06]"
+      <header className="sticky top-0 z-50"
         style={{
-          backdropFilter: 'blur(24px)',
-          WebkitBackdropFilter: 'blur(24px)',
-          background: 'rgba(15, 10, 46, 0.85)',
+          backdropFilter: 'blur(40px)',
+          WebkitBackdropFilter: 'blur(40px)',
+          background: 'rgba(15, 10, 46, 0.82)',
+          borderBottom: '1px solid rgba(114, 124, 255, 0.12)',
+          boxShadow: '0 4px 24px rgba(0, 0, 0, 0.2)',
         }}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -279,11 +281,13 @@ export default function Layout({ children, currentPageName }) {
       </main>
 
       {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/[0.06]"
+      <nav className="fixed bottom-0 left-0 right-0 z-50"
         style={{
-          backdropFilter: 'blur(24px)',
-          WebkitBackdropFilter: 'blur(24px)',
-          background: 'rgba(15, 10, 46, 0.92)',
+          backdropFilter: 'blur(40px)',
+          WebkitBackdropFilter: 'blur(40px)',
+          background: 'rgba(15, 10, 46, 0.88)',
+          borderTop: '1px solid rgba(114, 124, 255, 0.12)',
+          boxShadow: '0 -4px 24px rgba(0, 0, 0, 0.2)',
         }}
       >
         <div className="max-w-lg mx-auto flex justify-around items-center h-[72px] px-2">
@@ -295,21 +299,21 @@ export default function Layout({ children, currentPageName }) {
                 to={item.url}
                 className="flex flex-col items-center gap-1.5 min-w-0 flex-1 py-2 group"
               >
-                <div className={`relative p-2 rounded-xl transition-all duration-300 ${
+                <div className={`relative p-2.5 rounded-2xl transition-all duration-300 ${
                   isActive 
-                    ? "bg-white/[0.05]" 
+                    ? "bg-[#3210FC]/15" 
                     : "group-hover:bg-white/[0.06]"
                 }`}>
                   <item.icon className={`w-5 h-5 transition-all duration-300 ${
                     isActive 
-                      ? "text-[#3210FC] drop-shadow-[0_0_8px_rgba(50,16,252,0.6)]" 
+                      ? "text-[#3210FC] drop-shadow-[0_0_12px_rgba(50,16,252,0.7)]" 
                       : "text-white/40 group-hover:text-white/70"
                   }`} />
                   {isActive && (
-                    <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#3210FC]" />
+                    <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-5 h-1 rounded-full bg-[#3210FC] shadow-lg shadow-[#3210FC]/50" />
                   )}
                 </div>
-                <span className={`text-[10px] font-medium tracking-wide transition-all duration-300 ${
+                <span className={`text-[10px] font-semibold tracking-wide transition-all duration-300 ${
                   isActive 
                     ? "text-[#3210FC]" 
                     : "text-white/35 group-hover:text-white/60"
