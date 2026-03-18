@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, PlayCircle, Clock, Shield, Plus, Edit, Trash2, X, ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { Search, PlayCircle, Clock, Shield, Plus, Edit, Trash2, X, ChevronLeft, ChevronRight, Eye, User, Film } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
@@ -263,6 +263,19 @@ export default function Videos() {
     );
   }
 
+  // Category label helper
+  const getCategoryLabel = (cat) => {
+    const labels = {
+      all: 'All',
+      interview: 'Interviews',
+      workshop: 'Workshops',
+      panel: 'Panels',
+      marquee_event: 'Marquee Events',
+      district_house: 'District House',
+    };
+    return labels[cat] || cat;
+  };
+
   return (
     <div className="pb-8">
       {/* Header */}
@@ -277,6 +290,12 @@ export default function Videos() {
             <p className="text-white/40 text-[15px]">
               Explore dozens of full length interviews, presentations and discussion panels from both our evenings at The District House and our Marquee Events.
             </p>
+            <div className="flex items-center gap-3 mt-2">
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#727CFF]/50 bg-[#3210FC]/10 px-2.5 py-1 rounded-full">
+                <Film className="w-3 h-3" />
+                {filteredVideos.length} video{filteredVideos.length !== 1 ? 's' : ''}
+              </span>
+            </div>
           </div>
           {isAdmin && (
             <Button
@@ -294,35 +313,32 @@ export default function Videos() {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="px-4 mb-4 max-w-7xl mx-auto">
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-4 h-4 text-white/25" />
-          <Input
-            placeholder="Search videos..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-11 h-12 bg-white/[0.04] border-white/[0.06] text-white placeholder:text-white/25 rounded-xl"
-          />
-        </div>
-      </div>
-
-      {/* Category Filter */}
-      <div className="px-4 mb-6 overflow-x-auto max-w-7xl mx-auto">
-        <div className="flex flex-wrap gap-2">
-          {['all', 'interview', 'workshop', 'panel', 'marquee_event', 'district_house'].map(cat => {
-            const isActive = selectedCategory === cat;
-            const label = cat === 'all' ? 'All' : cat === 'marquee_event' ? 'Marquee' : cat === 'district_house' ? 'District House' : cat.charAt(0).toUpperCase() + cat.slice(1) + 's';
-            return (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`d216-pill ${isActive ? 'd216-pill-active' : 'd216-pill-inactive'}`}
-              >
-                {label}
-              </button>
-            );
-          })}
+      {/* Search + Filters row */}
+      <div className="px-4 mb-6 max-w-7xl mx-auto">
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#727CFF]/40" />
+            <Input
+              placeholder="Search videos or speakers..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-11 h-11 bg-[#3210FC]/[0.08] border-[#3210FC]/20 focus:border-[#3210FC]/50 text-white placeholder:text-white/25 rounded-full"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {['all', 'interview', 'workshop', 'panel', 'marquee_event', 'district_house'].map(cat => {
+              const isActive = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`d216-pill ${isActive ? 'd216-pill-active' : 'd216-pill-inactive'}`}
+                >
+                  {getCategoryLabel(cat)}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -364,8 +380,8 @@ export default function Videos() {
                 {/* Category badge */}
                 {filteredVideos[0].category && (
                   <div className="absolute top-4 left-4">
-                    <span className={`d216-badge-${filteredVideos[0].category.replace('_event', '')} text-[10px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full`}>
-                      {filteredVideos[0].category.replace(/_/g, ' ')}
+                    <span className={`d216-badge-${filteredVideos[0].category} text-[10px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full`}>
+                      {getCategoryLabel(filteredVideos[0].category)}
                     </span>
                   </div>
                 )}
@@ -376,9 +392,20 @@ export default function Videos() {
                   <span className="text-[10px] text-[#727CFF] font-semibold uppercase tracking-wider">Featured</span>
                 </div>
                 <h2 className="d216-heading text-xl font-bold text-white mb-1.5 line-clamp-2 group-hover:text-[#727CFF] transition-colors">{filteredVideos[0].title}</h2>
-                {filteredVideos[0].speaker_name && (
-                  <p className="text-sm text-[#727CFF]/60">{filteredVideos[0].speaker_name}</p>
-                )}
+                <div className="flex items-center gap-3 text-sm text-white/40 mt-1">
+                  {filteredVideos[0].speaker_name && (
+                    <span className="flex items-center gap-1.5 text-[#727CFF]/60">
+                      <User className="w-3.5 h-3.5" />
+                      {filteredVideos[0].speaker_name}
+                    </span>
+                  )}
+                  {filteredVideos[0].duration_minutes && (
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {filteredVideos[0].duration_minutes} min
+                    </span>
+                  )}
+                </div>
                 {filteredVideos[0].description && (
                   <p className="text-sm text-white/30 mt-2 line-clamp-2">{filteredVideos[0].description}</p>
                 )}
@@ -388,7 +415,7 @@ export default function Videos() {
         </div>
       )}
 
-      {/* Inline Video Player */}
+      {/* Inline Video Player + Up Next */}
       <AnimatePresence>
         {activeVideo && extractYouTubeId(activeVideo.video_url) && (
           <motion.div
@@ -398,65 +425,109 @@ export default function Videos() {
             exit={{ opacity: 0, y: -10 }}
             className="px-4 mb-6 max-w-7xl mx-auto"
           >
-            <div className="rounded-2xl overflow-hidden border border-white/[0.08] bg-black">
-              {/* Player */}
-              <div className="relative w-full" style={{ paddingTop: '56.25%' }}>
-                <iframe
-                  className="absolute inset-0 w-full h-full"
-                  src={`https://www.youtube.com/embed/${extractYouTubeId(activeVideo.video_url)}?autoplay=1&rel=0&modestbranding=1`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  title={activeVideo.title}
-                />
-              </div>
-
-              {/* Video Info Bar */}
-              <div className="p-4 bg-white/[0.03]">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <h2 className="d216-heading text-lg font-bold text-white mb-1 line-clamp-2">{activeVideo.title}</h2>
-                    <div className="flex items-center gap-3 text-xs text-white/40">
-                      {activeVideo.speaker_name && (
-                        <span className="text-[#727CFF]/70">{activeVideo.speaker_name}</span>
-                      )}
-                      {activeVideo.category && (
-                        <span className="bg-[#3210FC]/20 text-[#727CFF] px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider">
-                          {activeVideo.category.replace(/_/g, ' ')}
-                        </span>
-                      )}
-                      {activeVideo.duration_minutes && (
-                        <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{activeVideo.duration_minutes}min</span>
-                      )}
-                      {activeVideo.views > 0 && (
-                        <span className="flex items-center gap-1"><Eye className="w-3 h-3" />{activeVideo.views.toLocaleString()}</span>
-                      )}
-                    </div>
-                    {activeVideo.description && (
-                      <p className="text-xs text-white/30 mt-2 line-clamp-2">{activeVideo.description}</p>
-                    )}
+            <div className="flex flex-col lg:flex-row gap-4">
+              {/* Player Column */}
+              <div className="flex-1 min-w-0">
+                <div className="rounded-2xl overflow-hidden border border-white/[0.08] bg-black">
+                  <div className="relative w-full" style={{ paddingTop: '56.25%' }}>
+                    <iframe
+                      className="absolute inset-0 w-full h-full"
+                      src={`https://www.youtube.com/embed/${extractYouTubeId(activeVideo.video_url)}?autoplay=1&rel=0&modestbranding=1`}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      title={activeVideo.title}
+                    />
                   </div>
 
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <button
-                      onClick={() => prevVideo && setActiveVideo(prevVideo)}
-                      disabled={!prevVideo}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] disabled:opacity-20 transition-all"
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-                    <button
-                      onClick={() => nextVideo && setActiveVideo(nextVideo)}
-                      disabled={!nextVideo}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] disabled:opacity-20 transition-all"
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                    <button
-                      onClick={() => setActiveVideo(null)}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] transition-all"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
+                  {/* Video Info Bar */}
+                  <div className="p-4 bg-white/[0.03]">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1 min-w-0">
+                        <h2 className="d216-heading text-lg font-bold text-white mb-1 line-clamp-2">{activeVideo.title}</h2>
+                        <div className="flex items-center gap-3 text-xs text-white/40 flex-wrap">
+                          {activeVideo.speaker_name && (
+                            <span className="flex items-center gap-1 text-[#727CFF]/70">
+                              <User className="w-3 h-3" />
+                              {activeVideo.speaker_name}
+                            </span>
+                          )}
+                          {activeVideo.category && (
+                            <span className={`d216-badge-${activeVideo.category} text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full`}>
+                              {getCategoryLabel(activeVideo.category)}
+                            </span>
+                          )}
+                          {activeVideo.duration_minutes && (
+                            <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{activeVideo.duration_minutes} min</span>
+                          )}
+                          {activeVideo.views > 0 && (
+                            <span className="flex items-center gap-1"><Eye className="w-3 h-3" />{activeVideo.views.toLocaleString()}</span>
+                          )}
+                        </div>
+                        {activeVideo.description && (
+                          <p className="text-xs text-white/30 mt-2 line-clamp-3">{activeVideo.description}</p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        <button
+                          onClick={() => prevVideo && setActiveVideo(prevVideo)}
+                          disabled={!prevVideo}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] disabled:opacity-20 transition-all"
+                        >
+                          <ChevronLeft className="w-5 h-5" />
+                        </button>
+                        <button
+                          onClick={() => nextVideo && setActiveVideo(nextVideo)}
+                          disabled={!nextVideo}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] disabled:opacity-20 transition-all"
+                        >
+                          <ChevronRight className="w-5 h-5" />
+                        </button>
+                        <button
+                          onClick={() => setActiveVideo(null)}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/[0.06] transition-all"
+                        >
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Up Next Sidebar (desktop only) */}
+              <div className="hidden lg:block w-80 flex-shrink-0">
+                <div className="rounded-2xl overflow-hidden" style={{ background: 'rgba(50, 16, 252, 0.08)', border: '1px solid rgba(50, 16, 252, 0.2)' }}>
+                  <div className="px-4 py-3 border-b border-white/[0.06]">
+                    <p className="text-xs font-semibold text-[#727CFF]/60 uppercase tracking-wider">Up Next</p>
+                  </div>
+                  <div className="max-h-[400px] overflow-y-auto">
+                    {filteredVideos.filter(v => v.id !== activeVideo.id).slice(0, 8).map((video) => (
+                      <div
+                        key={video.id}
+                        className="flex gap-3 p-3 cursor-pointer hover:bg-white/[0.04] transition-colors border-b border-white/[0.04] last:border-b-0"
+                        onClick={() => setActiveVideo(video)}
+                      >
+                        <div className="relative w-24 h-16 rounded-lg overflow-hidden flex-shrink-0">
+                          {video.thumbnail_url ? (
+                            <img src={video.thumbnail_url} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-[#3210FC] to-[#727CFF]" />
+                          )}
+                          {video.duration_minutes && (
+                            <div className="absolute bottom-1 right-1 bg-black/80 text-white text-[9px] px-1 py-0.5 rounded font-medium">
+                              {video.duration_minutes}m
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-semibold text-white line-clamp-2 leading-tight">{video.title}</p>
+                          {video.speaker_name && (
+                            <p className="text-[10px] text-[#727CFF]/50 mt-1">{video.speaker_name}</p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -464,6 +535,15 @@ export default function Videos() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Section Label */}
+      {filteredVideos.length > 0 && (
+        <div className="px-4 max-w-7xl mx-auto mb-3">
+          <p className="text-xs font-semibold text-[#727CFF]/50 uppercase tracking-wider">
+            {activeVideo ? 'All Videos' : 'More Videos'}
+          </p>
+        </div>
+      )}
 
       {/* Video Grid */}
       <div className="px-4 max-w-7xl mx-auto grid md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -516,8 +596,8 @@ export default function Videos() {
                     <p className="text-xs text-[#727CFF]/60 mb-1.5">{video.speaker_name}</p>
                   )}
                   {video.category && (
-                    <span className={`d216-badge-${video.category.replace('_event', '').replace('_house', '')} text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full inline-block`}>
-                      {video.category.replace(/_/g, ' ')}
+                    <span className={`d216-badge-${video.category} text-[9px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full inline-block`}>
+                      {getCategoryLabel(video.category)}
                     </span>
                   )}
                 </div>
