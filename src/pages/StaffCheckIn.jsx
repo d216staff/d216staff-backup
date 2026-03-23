@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import EventsSectionTabs from "../components/staff/EventsSectionTabs";
 
 export default function StaffCheckIn() {
   const navigate = useNavigate();
@@ -28,7 +29,7 @@ export default function StaffCheckIn() {
     queryFn: async () => {
       const user = await base44.auth.me();
       if (!user || !hasRole(user, 'volunteer')) {
-        navigate(createPageUrl("Home"));
+        navigate(createPageUrl("StaffDashboard"));
         return null;
       }
       return user;
@@ -272,15 +273,8 @@ export default function StaffCheckIn() {
   return (
     <div className="min-h-screen pt-20 p-4 md:p-6">
       <div className="max-w-6xl mx-auto">
+        <EventsSectionTabs />
         <div className="mb-8">
-          <Button
-            variant="ghost"
-            onClick={() => navigate(createPageUrl("StaffDashboard"))}
-            className="text-[#727CFF] hover:text-white mb-4"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
-          </Button>
           <div className="flex items-center gap-4 mb-4">
             <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
               <CheckCircle className="w-7 h-7 text-[#727CFF]" />

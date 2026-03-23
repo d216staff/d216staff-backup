@@ -86,7 +86,7 @@ export default function EventCheckInAdmin() {
           <h1 className="text-2xl font-bold text-white mb-2">Staff Access Required</h1>
           <p className="text-[#727CFF] mb-6">You need manager or admin privileges to access event check-in management.</p>
           <Button 
-            onClick={() => navigate(createPageUrl("Home"))}
+            onClick={() => navigate(createPageUrl("StaffDashboard"))}
             className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
           >
             Go Home

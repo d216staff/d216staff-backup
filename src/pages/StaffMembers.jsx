@@ -20,11 +20,19 @@ import {
 import {
   ArrowLeft, Search, Users, RefreshCw,
   Mail, Calendar, Gift, ShoppingCart,
-  CheckCircle, Loader2, User, Shield, Plus, Edit, Trash2
+  CheckCircle, Loader2, User, Shield, Plus, Edit, Trash2,
+  UserPlus, QrCode, Ticket
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { format } from "date-fns";
+
+const GUEST_LIMITS = {
+  online: 0,
+  tdh: 6,
+  marquee: 12,
+  business: 24,
+};
 
 export default function StaffMembers() {
   const navigate = useNavigate();
@@ -35,6 +43,11 @@ export default function StaffMembers() {
   const [syncingCircle, setSyncingCircle] = useState(false);
   const [showMemberDialog, setShowMemberDialog] = useState(false);
   const [editingMember, setEditingMember] = useState(null);
+  const [showGuestDialog, setShowGuestDialog] = useState(false);
+  const [showCompDialog, setShowCompDialog] = useState(false);
+  const [selectedMember, setSelectedMember] = useState(null);
+  const [guestForm, setGuestForm] = useState({ guest_name: "", notes: "" });
+  const [compForm, setCompForm] = useState({ name: "", num_tickets: 1, reason: "VIP", notes: "" });
   const [memberForm, setMemberForm] = useState({
     membership_tier: "online",
     bio: "",
@@ -47,7 +60,7 @@ export default function StaffMembers() {
     queryFn: async () => {
       const user = await base44.auth.me();
       if (!user || !hasRole(user, 'admin')) {
-        navigate(createPageUrl("Home"));
+        navigate(createPageUrl("StaffDashboard"));
         return null;
       }
       return user;
@@ -64,6 +77,78 @@ export default function StaffMembers() {
     queryKey: ['all-users'],
     queryFn: () => base44.entities.User.list(),
     enabled: !!user,
+  });
+
+  const { data: tonightEvent } = useQuery({
+    queryKey: ['tonight-event'],
+    queryFn: async () => {
+      const markedEvents = await base44.entities.Event.filter({ is_tonight_list: true });
+      return markedEvents[0] || null;
+    },
+    enabled: !!user,
+  });
+
+  const { data: eventCheckIns = [] } = useQuery({
+    queryKey: ['event-check-ins', tonightEvent?.id],
+    queryFn: () => base44.entities.EventCheckIn.filter({ event_id: tonightEvent.id }),
+    enabled: !!tonightEvent,
+  });
+
+  const addGuestMutation = useMutation({
+    mutationFn: async ({ member, guestData }) => {
+      const limit = GUEST_LIMITS[member.membership_tier] || 0;
+      const used = member.guests_used_this_year || 0;
+      if (used >= limit) {
+        throw new Error(`Guest limit reached (${used}/${limit} for ${member.membership_tier} tier)`);
+      }
+      await base44.entities.GuestEntry.create({
+        event_id: tonightEvent.id,
+        member_email: member.email,
+        guest_name: guestData.guest_name,
+        notes: guestData.notes,
+      });
+      await base44.entities.Member.update(member.id, {
+        guests_used_this_year: used + 1,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-members'] });
+      queryClient.invalidateQueries({ queryKey: ['tonight-guests'] });
+      setShowGuestDialog(false);
+      setGuestForm({ guest_name: "", notes: "" });
+      toast.success('Guest added successfully');
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const addCompMutation = useMutation({
+    mutationFn: (data) => base44.entities.Comp.create({
+      ...data,
+      event_id: tonightEvent.id,
+      status: 'pending',
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tonight-comps'] });
+      setShowCompDialog(false);
+      setCompForm({ name: "", num_tickets: 1, reason: "VIP", notes: "" });
+      toast.success('Comp added successfully');
+    },
+    onError: (error) => toast.error(`Failed to add comp: ${error.message}`),
+  });
+
+  const checkInMemberMutation = useMutation({
+    mutationFn: (member) => base44.entities.EventCheckIn.create({
+      event_id: tonightEvent.id,
+      user_email: member.email,
+      user_name: member.full_name,
+      check_in_time: new Date().toISOString(),
+      check_in_method: 'manual',
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      toast.success('Member checked in');
+    },
+    onError: (error) => toast.error(`Check-in failed: ${error.message}`),
   });
 
   const syncWooCommerceMutation = useMutation({
@@ -256,274 +341,211 @@ export default function StaffMembers() {
   return (
     <div className="min-h-screen pt-20 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
-        <div className="mb-8">
-          <Button
-            variant="ghost"
-            onClick={() => navigate(createPageUrl("StaffDashboard"))}
-            className="text-[#727CFF] hover:text-white mb-4"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
-          </Button>
-          <div className="flex items-center gap-4 mb-2">
-            <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
-              <Users className="w-7 h-7 text-[#727CFF]" />
-            </div>
+        <div className="mb-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
             <div>
-              <p className="text-[#727CFF]/60 text-sm font-medium tracking-[0.15em] uppercase mb-2">STAFF PORTAL</p>
-              <h1 className="d216-heading text-3xl font-bold text-white mb-2">Member Management</h1>
-              <p className="text-white/40 text-[15px]">View and sync member data from WooCommerce and Circle.so</p>
+              <h1 className="d216-heading text-3xl font-bold text-white mb-1">Members</h1>
+              <p className="text-white/40 text-sm">{enrichedMembers.length} total members</p>
             </div>
-          </div>
-          <Button
-            onClick={() => { resetMemberForm(); setEditingMember(null); setShowMemberDialog(true); }}
-            className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white mt-4"
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            Add Member
-          </Button>
-        </div>
-
-        {/* Sync Cards */}
-        <div className="grid md:grid-cols-2 gap-4 mb-6">
-          <Card className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-500/50 p-6">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
-                  <ShoppingCart className="w-5 h-5 text-blue-400" />
-                  WooCommerce Sync
-                </h3>
-                <p className="text-sm text-[#727CFF]">Pull member data from WordPress/WooCommerce</p>
-              </div>
-            </div>
-            <Button
-              onClick={handleSyncWooCommerce}
-              disabled={syncingWP}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-            >
-              {syncingWP ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Syncing...
-                </>
-              ) : (
-                <>
-                  <RefreshCw className="w-4 h-4 mr-2" />
-                  Sync from WooCommerce
-                </>
-              )}
-            </Button>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-500/50 p-6">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
-                  <Users className="w-5 h-5 text-purple-400" />
-                  Circle.so Sync
-                </h3>
-                <p className="text-sm text-[#727CFF]">Sync community engagement data</p>
-              </div>
-            </div>
-            <Button
-              onClick={handleSyncCircle}
-              disabled={syncingCircle}
-              className="w-full bg-purple-600 hover:bg-purple-700 text-white"
-            >
-              {syncingCircle ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Syncing...
-                </>
-              ) : (
-                <>
-                  <RefreshCw className="w-4 h-4 mr-2" />
-                  Sync from Circle.so
-                </>
-              )}
-            </Button>
-          </Card>
-        </div>
-
-        {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 md:gap-4 mb-6">
-          <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4 text-center">
-            <Users className="w-6 h-6 text-[#3210FC] mx-auto mb-2" />
-            <div className="text-2xl font-bold text-white">{enrichedMembers.length}</div>
-            <div className="text-xs text-[#727CFF]">Total Members</div>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-green-900/20 to-transparent border-green-500/50 p-4 text-center">
-            <div className="w-6 h-6 bg-green-500 rounded-full mx-auto mb-2" />
-            <div className="text-2xl font-bold text-white">{tierCounts.online}</div>
-            <div className="text-xs text-green-400">Online</div>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-blue-900/20 to-transparent border-blue-500/50 p-4 text-center">
-            <div className="w-6 h-6 bg-blue-500 rounded-full mx-auto mb-2" />
-            <div className="text-2xl font-bold text-white">{tierCounts.tdh}</div>
-            <div className="text-xs text-blue-400">TDH</div>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-500/50 p-4 text-center">
-            <div className="w-6 h-6 bg-purple-500 rounded-full mx-auto mb-2" />
-            <div className="text-2xl font-bold text-white">{tierCounts.marquee}</div>
-            <div className="text-xs text-purple-400">Marquee</div>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-orange-900/20 to-transparent border-orange-500/50 p-4 text-center">
-            <div className="w-6 h-6 bg-orange-500 rounded-full mx-auto mb-2" />
-            <div className="text-2xl font-bold text-white">{tierCounts.business}</div>
-            <div className="text-xs text-orange-400">Business</div>
-          </Card>
-        </div>
-
-        {/* Search and Filters */}
-        <div className="flex flex-col md:flex-row gap-3 mb-6">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#727CFF]" />
-            <Input
-              placeholder="Search by name or email..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 bg-white/[0.05] border-white/[0.08] text-white"
-            />
-          </div>
-          
-          <div className="flex gap-2 flex-wrap">
-            {['all', 'online', 'tdh', 'marquee', 'business'].map((tier) => (
+            <div className="flex gap-2">
               <Button
-                key={tier}
-                onClick={() => setFilterTier(tier)}
-                variant={filterTier === tier ? "default" : "outline"}
+                onClick={() => { resetMemberForm(); setEditingMember(null); setShowMemberDialog(true); }}
+                className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
                 size="sm"
-                className={`capitalize ${
+              >
+                <Plus className="w-4 h-4 mr-1" />
+                Add Member
+              </Button>
+              <Button
+                onClick={handleSyncWooCommerce}
+                disabled={syncingWP}
+                variant="outline"
+                size="sm"
+                className="border-white/[0.08] text-[#727CFF]"
+              >
+                {syncingWP ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              </Button>
+            </div>
+          </div>
+
+          {/* Tier Stats */}
+          <div className="flex gap-2 flex-wrap mb-4">
+            {Object.entries(tierCounts).map(([tier, count]) => (
+              <button
+                key={tier}
+                onClick={() => setFilterTier(filterTier === tier ? "all" : tier)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                   filterTier === tier
-                    ? 'bg-[#3210FC] text-white'
-                    : 'border-white/[0.08] text-[#727CFF]'
+                    ? `${tierColors[tier]} text-white`
+                    : 'bg-white/[0.04] text-white/50 hover:text-white hover:bg-white/[0.08]'
                 }`}
               >
-                {tier === 'all' ? 'All' : tierLabels[tier]}
-              </Button>
+                {tierLabels[tier]} ({count})
+              </button>
             ))}
+            {filterTier !== "all" && (
+              <button
+                onClick={() => setFilterTier("all")}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#727CFF] hover:text-white transition-all"
+              >
+                Clear
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Members List */}
-        <div className="space-y-3">
+        {/* Search */}
+        <div className="relative mb-6">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#727CFF]" />
+          <Input
+            placeholder="Search by name or email..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10 bg-white/[0.05] border-white/[0.08] text-white"
+          />
+        </div>
+
+        {/* Member Cards Grid */}
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filteredMembers.length === 0 ? (
-            <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
+            <Card className="md:col-span-2 xl:col-span-3 bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
               <User className="w-16 h-16 text-[#727CFF] mx-auto mb-4 opacity-50" />
               <p className="text-white/80 mb-2">No members found</p>
-              <p className="text-[#727CFF] text-sm">Try syncing from WooCommerce or adjust filters</p>
             </Card>
           ) : (
-            filteredMembers.map((member, index) => (
-              <motion.div
-                key={member.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.02 }}
-              >
-                <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-5 hover:border-[#3210FC] transition-all">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="text-lg font-bold text-white">{member.full_name}</h3>
-                        {member.membership_tier && (
-                          <Badge className={`${tierColors[member.membership_tier]} text-white`}>
-                            {tierLabels[member.membership_tier]}
-                          </Badge>
-                        )}
-                        {member.user_id && (
-                          <Select
-                            value={member.user_role || 'member'}
-                            onValueChange={(value) => handleRoleChange(member, value)}
-                          >
-                            <SelectTrigger className={`w-[130px] h-7 text-xs border-0 bg-gradient-to-r ${getRoleBadgeColor(member.user_role || 'member')} text-white font-medium`}>
-                              <Shield className="w-3 h-3 mr-1" />
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className="bg-[#1a1145] border-white/10">
-                              {ASSIGNABLE_ROLES.map((role) => (
-                                <SelectItem key={role} value={role} className="text-white hover:bg-white/10 focus:bg-white/10 focus:text-white">
-                                  {getRoleLabel(role)}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
-                        {!member.user_id && member.user_role && member.user_role !== 'member' && (
-                          <Badge className={`bg-gradient-to-r ${getRoleBadgeColor(member.user_role)} text-white text-xs`}>
-                            {getRoleLabel(member.user_role)}
-                          </Badge>
-                        )}
+            filteredMembers.map((member, index) => {
+              const isCheckedIn = tonightEvent && eventCheckIns.some(c => c.user_email === member.email);
+              const guestLimit = GUEST_LIMITS[member.membership_tier] || 0;
+              const guestsUsed = member.guests_used_this_year || 0;
+              const initials = (member.full_name || '?').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+              
+              return (
+                <motion.div
+                  key={member.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.015 }}
+                >
+                  <Card className="bg-gradient-to-br from-white/[0.04] to-transparent border-white/[0.08] hover:border-[#3210FC]/50 transition-all p-4">
+                    {/* Header: Avatar + Name + Tier */}
+                    <div className="flex items-start gap-3 mb-3">
+                      <div className={`w-11 h-11 rounded-xl ${tierColors[member.membership_tier] || 'bg-gray-600'} flex items-center justify-center text-white font-bold text-sm shrink-0`}>
+                        {member.avatar_url ? (
+                          <img src={member.avatar_url} alt="" className="w-full h-full rounded-xl object-cover" />
+                        ) : initials}
                       </div>
-
-                      <div className="space-y-1 mb-3">
-                        <div className="flex items-center gap-2 text-sm text-[#727CFF]">
-                          <Mail className="w-3 h-3" />
-                          {member.email}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-white font-semibold text-sm truncate">{member.full_name}</h3>
+                          {isCheckedIn && (
+                            <CheckCircle className="w-4 h-4 text-green-400 shrink-0" />
+                          )}
                         </div>
-                        
-                        {member.joined_date && (
-                          <div className="flex items-center gap-2 text-sm text-[#727CFF]">
-                            <Calendar className="w-3 h-3" />
-                            Joined {format(new Date(member.joined_date), "MMM d, yyyy")}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap gap-3 text-sm">
-                        {member.annual_guest_allowance > 0 && (
-                          <div className="flex items-center gap-1.5 text-[#727CFF]">
-                            <Gift className="w-4 h-4" />
-                            <span className="text-white font-semibold">{member.guests_remaining || 0}</span>
-                            <span>/ {member.annual_guest_allowance} guests</span>
-                          </div>
-                        )}
-
-                        {member.wordpress_id && (
-                          <div className="flex items-center gap-1.5 text-green-400">
-                            <CheckCircle className="w-4 h-4" />
-                            <span className="text-xs">WooCommerce</span>
-                          </div>
-                        )}
-
-                        {member.circle_so_id && (
-                          <div className="flex items-center gap-1.5 text-purple-400">
-                            <CheckCircle className="w-4 h-4" />
-                            <span className="text-xs">Circle.so</span>
-                          </div>
-                        )}
+                        <p className="text-[#727CFF] text-xs truncate">{member.email}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge className={`${tierColors[member.membership_tier]} text-white text-[10px] px-1.5 py-0`}>
+                            {tierLabels[member.membership_tier] || 'Unknown'}
+                          </Badge>
+                          {member.user_id && (
+                            <Select
+                              value={member.user_role || 'member'}
+                              onValueChange={(value) => handleRoleChange(member, value)}
+                            >
+                              <SelectTrigger className={`h-5 text-[10px] border-0 bg-gradient-to-r ${getRoleBadgeColor(member.user_role || 'member')} text-white font-medium px-1.5 w-auto min-w-[70px]`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="bg-[#1a1145] border-white/10">
+                                {ASSIGNABLE_ROLES.map((role) => (
+                                  <SelectItem key={role} value={role} className="text-white hover:bg-white/10 focus:bg-white/10 focus:text-white text-xs">
+                                    {getRoleLabel(role)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <div className="flex flex-col gap-2 shrink-0">
+
+                    {/* Guest Tracker */}
+                    {guestLimit > 0 && (
+                      <div className="mb-3 px-1">
+                        <div className="flex items-center justify-between text-xs mb-1">
+                          <span className="text-[#727CFF] flex items-center gap-1">
+                            <Gift className="w-3 h-3" /> Guests
+                          </span>
+                          <span className="text-white/60">{guestsUsed} / {guestLimit} used</span>
+                        </div>
+                        <div className="h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${guestsUsed >= guestLimit ? 'bg-red-500' : 'bg-[#3210FC]'}`}
+                            style={{ width: `${Math.min((guestsUsed / guestLimit) * 100, 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Action Buttons */}
+                    <div className="flex gap-1.5 flex-wrap">
                       <Button
                         onClick={() => openEditMember(member)}
                         size="sm"
                         variant="outline"
-                        className="border-white/[0.08] text-[#727CFF] hover:text-white"
+                        className="border-white/[0.08] text-[#727CFF] hover:text-white text-xs h-7 px-2"
                       >
-                        <Edit className="w-4 h-4" />
+                        <Edit className="w-3 h-3 mr-1" />
+                        Edit
                       </Button>
+
+                      {tonightEvent && !isCheckedIn && (
+                        <Button
+                          onClick={() => checkInMemberMutation.mutate(member)}
+                          size="sm"
+                          variant="outline"
+                          className="border-green-500/30 text-green-400 hover:text-green-300 text-xs h-7 px-2"
+                        >
+                          <QrCode className="w-3 h-3 mr-1" />
+                          Check In
+                        </Button>
+                      )}
+
+                      {tonightEvent && guestLimit > 0 && guestsUsed < guestLimit && (
+                        <Button
+                          onClick={() => { setSelectedMember(member); setShowGuestDialog(true); }}
+                          size="sm"
+                          variant="outline"
+                          className="border-[#727CFF]/30 text-[#727CFF] hover:text-white text-xs h-7 px-2"
+                        >
+                          <UserPlus className="w-3 h-3 mr-1" />
+                          Guest
+                        </Button>
+                      )}
+
+                      {tonightEvent && (
+                        <Button
+                          onClick={() => { setSelectedMember(member); setCompForm({ name: "", num_tickets: 1, reason: "VIP", notes: "" }); setShowCompDialog(true); }}
+                          size="sm"
+                          variant="outline"
+                          className="border-amber-500/30 text-amber-400 hover:text-amber-300 text-xs h-7 px-2"
+                        >
+                          <Ticket className="w-3 h-3 mr-1" />
+                          Comp
+                        </Button>
+                      )}
+
                       <Button
-                        onClick={() => {
-                          if (window.confirm(`Delete member "${member.full_name}"?`)) {
-                            deleteMemberMutation.mutate(member.id);
-                          }
-                        }}
+                        onClick={() => { if (window.confirm(`Delete "${member.full_name}"?`)) deleteMemberMutation.mutate(member.id); }}
                         size="sm"
-                        variant="outline"
-                        className="border-red-500/30 text-red-400 hover:text-red-300"
+                        variant="ghost"
+                        className="text-red-400/50 hover:text-red-400 text-xs h-7 px-2 ml-auto"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3 h-3" />
                       </Button>
                     </div>
-                  </div>
-                </Card>
-              </motion.div>
-            ))
+                  </Card>
+                </motion.div>
+              );
+            })
           )}
         </div>
       </div>
@@ -590,6 +612,118 @@ export default function StaffMembers() {
                 className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
                 {(createMemberMutation.isPending || updateMemberMutation.isPending) ? 'Saving...' : editingMember ? 'Save Changes' : 'Create Member'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Guest Dialog */}
+      <Dialog open={showGuestDialog} onOpenChange={(open) => { if (!open) setShowGuestDialog(false); }}>
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-white text-xl">Add Guest for {selectedMember?.full_name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <p className="text-sm text-[#727CFF]">
+              {selectedMember && `${selectedMember.guests_used_this_year || 0} / ${GUEST_LIMITS[selectedMember.membership_tier] || 0} guests used this year`}
+            </p>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Guest Name *</label>
+              <Input
+                value={guestForm.guest_name}
+                onChange={(e) => setGuestForm({...guestForm, guest_name: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+                placeholder="Guest's full name"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
+              <Input
+                value={guestForm.notes}
+                onChange={(e) => setGuestForm({...guestForm, notes: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+                placeholder="Optional notes"
+              />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button variant="outline" onClick={() => setShowGuestDialog(false)} className="flex-1 border-white/[0.08] text-[#727CFF]">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => addGuestMutation.mutate({ member: selectedMember, guestData: guestForm })}
+                disabled={!guestForm.guest_name || addGuestMutation.isPending}
+                className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              >
+                {addGuestMutation.isPending ? 'Adding...' : 'Add Guest'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Comp Dialog */}
+      <Dialog open={showCompDialog} onOpenChange={(open) => { if (!open) setShowCompDialog(false); }}>
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-white text-xl">Add Comp for {selectedMember?.full_name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Name on Comp *</label>
+              <Input
+                value={compForm.name}
+                onChange={(e) => setCompForm({...compForm, name: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+                placeholder="Name"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Tickets</label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={compForm.num_tickets}
+                  onChange={(e) => setCompForm({...compForm, num_tickets: parseInt(e.target.value) || 1})}
+                  className="bg-white/[0.05] border-white/[0.08] text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-sm text-[#727CFF] mb-2">Reason</label>
+                <select
+                  value={compForm.reason}
+                  onChange={(e) => setCompForm({...compForm, reason: e.target.value})}
+                  className="w-full rounded-md bg-white/[0.05] border border-white/[0.08] text-white px-3 py-2 text-sm"
+                >
+                  <option value="VIP">VIP</option>
+                  <option value="Press">Press</option>
+                  <option value="Partner">Partner</option>
+                  <option value="Speaker">Speaker</option>
+                  <option value="Sponsor">Sponsor</option>
+                  <option value="Staff">Staff</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
+              <Input
+                value={compForm.notes}
+                onChange={(e) => setCompForm({...compForm, notes: e.target.value})}
+                className="bg-white/[0.05] border-white/[0.08] text-white"
+              />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button variant="outline" onClick={() => setShowCompDialog(false)} className="flex-1 border-white/[0.08] text-[#727CFF]">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => addCompMutation.mutate({ ...compForm, email: selectedMember?.email })}
+                disabled={!compForm.name || addCompMutation.isPending}
+                className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              >
+                {addCompMutation.isPending ? 'Adding...' : 'Add Comp'}
               </Button>
             </div>
           </div>

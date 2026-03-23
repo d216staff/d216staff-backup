@@ -31,6 +31,15 @@
       "type": "string",
       "format": "date",
       "description": "Date joined District 216"
+    },
+    "guests_used_this_year": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of guest entries used this year"
+    },
+    "guest_year": {
+      "type": "number",
+      "description": "Year the guest count applies to (for annual reset)"
     }
   },
   "required": []

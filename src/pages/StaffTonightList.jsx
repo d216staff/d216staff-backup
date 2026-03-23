@@ -17,6 +17,7 @@ import {
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import EventsSectionTabs from "../components/staff/EventsSectionTabs";
 
 export default function StaffTonightList() {
   const navigate = useNavigate();
@@ -32,7 +33,7 @@ export default function StaffTonightList() {
     queryFn: async () => {
       const user = await base44.auth.me();
       if (!user || !hasRole(user, 'volunteer')) {
-        navigate(createPageUrl("Home"));
+        navigate(createPageUrl("StaffDashboard"));
         return null;
       }
       return user;
@@ -185,16 +186,9 @@ export default function StaffTonightList() {
 
   if (!tonightEvent) {
     return (
-      <div className="min-h-screen p-6">
+      <div className="min-h-screen pt-20 p-4 md:p-6">
         <div className="max-w-4xl mx-auto">
-          <Button
-            variant="ghost"
-            onClick={() => navigate(createPageUrl("StaffDashboard"))}
-            className="text-[#727CFF] hover:text-white mb-4"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
-          </Button>
+          <EventsSectionTabs />
           <Card className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-12 text-center">
             <AlertCircle className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
             <h2 className="text-2xl font-bold text-white mb-3">No Event Selected</h2>
@@ -373,17 +367,10 @@ export default function StaffTonightList() {
   };
 
   return (
-    <div className="min-h-screen pt-28 p-4 md:p-6">
+    <div className="min-h-screen pt-20 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
+        <EventsSectionTabs />
         <div className="mb-6">
-          <Button
-            variant="ghost"
-            onClick={() => navigate(createPageUrl("StaffDashboard"))}
-            className="text-[#727CFF] hover:text-white mb-4"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
-          </Button>
           <h1 className="text-3xl font-bold text-white mb-2">Tonight's List</h1>
         </div>
 

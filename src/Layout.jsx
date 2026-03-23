@@ -1,67 +1,59 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Home, Calendar, PlayCircle, MessageCircle, User, Menu, X, ShoppingCart, Grid3x3, Sparkles, ChevronRight, BookOpen, ShoppingBag, Info, Bell, LayoutDashboard, Users, Settings, ListChecks, ClipboardList, Store, Map, Clapperboard, Image as ImageIcon } from "lucide-react";
+import { Calendar, User, Menu, X, Grid3x3, Sparkles, ChevronRight, Bell, LayoutDashboard, Users, Settings, ListChecks, ClipboardList, Store, Map, Image as ImageIcon, QrCode, DollarSign, Crown, Ticket, UserCheck, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import QuickAccessMenu from "./components/shared/QuickAccessMenu";
 import NotificationBell from "./components/shared/NotificationBell";
-import ShoppingCartModal from "./components/shop/ShoppingCartModal";
 import AdminQuickCreate from "./components/shared/AdminQuickCreate";
 import { isAdmin as checkIsAdmin, isManager as checkIsManager, isVolunteer as checkIsVolunteer } from "@/lib/roles";
 
 const navigationItems = [
-  { title: "Home", url: createPageUrl("Home"), icon: Home },
-  { title: "Events", url: createPageUrl("Events"), icon: Calendar },
-  { title: "Videos", url: createPageUrl("Videos"), icon: PlayCircle },
-  { title: "Community", url: createPageUrl("Community"), icon: MessageCircle },
+  { title: "Dashboard", url: createPageUrl("StaffDashboard"), icon: LayoutDashboard },
+  { title: "Events", url: createPageUrl("StaffEvents"), icon: Calendar },
+  { title: "Tonight", url: createPageUrl("StaffTonightList"), icon: ListChecks },
+  { title: "Check-In", url: createPageUrl("StaffCheckIn"), icon: QrCode },
   { title: "Profile", url: createPageUrl("Profile"), icon: User },
 ];
 
 const sidebarMainItems = [
-  { title: "Home", url: createPageUrl("Home"), icon: Home },
-  { title: "Events", url: createPageUrl("Events"), icon: Calendar },
-  { title: "Marquee Events", url: createPageUrl("MarqueeEvents"), icon: Sparkles },
-  { title: "Videos", url: createPageUrl("Videos"), icon: Clapperboard },
-  { title: "Community", url: createPageUrl("Community"), icon: MessageCircle },
-  { title: "Concierge", url: createPageUrl("Concierge"), icon: MessageCircle },
+  { title: "Dashboard", url: createPageUrl("StaffDashboard"), icon: LayoutDashboard },
+  { title: "Events", url: createPageUrl("StaffEvents"), icon: Calendar },
+  { title: "Tonight's List", url: createPageUrl("StaffTonightList"), icon: ListChecks },
+  { title: "Check-In", url: createPageUrl("StaffCheckIn"), icon: QrCode },
+  { title: "Door Sales", url: createPageUrl("StaffDoorSales"), icon: Ticket },
 ];
 
-const sidebarExploreItems = [
-  { title: "Memberships", url: createPageUrl("Memberships"), icon: Users },
-  { title: "Journal", url: createPageUrl("Journal"), icon: BookOpen },
-  { title: "Shop", url: createPageUrl("Shop"), icon: ShoppingBag },
-  { title: "About D216", url: createPageUrl("About"), icon: Info },
+const sidebarManageItems = [
+  { title: "Members", url: createPageUrl("StaffMembers"), icon: Users },
+  { title: "Volunteers", url: createPageUrl("StaffVolunteerManagement"), icon: UserCheck },
+  { title: "Vendors", url: createPageUrl("StaffVendors"), icon: Store },
+  { title: "Venues", url: createPageUrl("StaffVenues"), icon: MapPin },
 ];
 
 const menuItems = [
-  { title: "The District House Events", url: createPageUrl("Events") + "?type=district_house" },
-  { title: "Marquee Events", url: createPageUrl("MarqueeEvents") },
-  { title: "Online Memberships", url: createPageUrl("Memberships") },
-  { title: "Journal (Blog)", url: createPageUrl("Journal") },
-  { title: "Shop", url: createPageUrl("Shop") },
-  { title: "About D216", url: createPageUrl("About") },
-  { title: "Login", url: createPageUrl("Profile") },
+  { title: "Dashboard", url: createPageUrl("StaffDashboard") },
+  { title: "Events", url: createPageUrl("StaffEvents") },
+  { title: "Tonight's List", url: createPageUrl("StaffTonightList") },
+  { title: "Check-In", url: createPageUrl("StaffCheckIn") },
+  { title: "Door Sales", url: createPageUrl("StaffDoorSales") },
+  { title: "Members", url: createPageUrl("StaffMembers") },
+  { title: "Volunteers", url: createPageUrl("StaffVolunteerManagement") },
+  { title: "Memberships", url: createPageUrl("Memberships") },
+  { title: "Profile", url: createPageUrl("Profile") },
 ];
 
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [quickAccessOpen, setQuickAccessOpen] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
 
   const { data: user } = useQuery({
     queryKey: ['user'],
     queryFn: () => base44.auth.me().catch(() => null),
-  });
-
-  const { data: cartItems } = useQuery({
-    queryKey: ['cart-items', user?.email],
-    queryFn: () => base44.entities.CartItem.filter({ user_email: user.email }),
-    initialData: [],
-    enabled: !!user,
   });
 
   const isAdmin = checkIsAdmin(user);
@@ -107,7 +99,7 @@ export default function Layout({ children, currentPageName }) {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-[72px]">
-            <Link to={createPageUrl("Home")} className="flex items-center gap-3 group">
+            <Link to={createPageUrl("StaffDashboard")} className="flex items-center gap-3 group">
               <img 
                 src="/images/logo-icon.png"
                 alt="District 216"
@@ -130,7 +122,7 @@ export default function Layout({ children, currentPageName }) {
                 <Grid3x3 className="w-[18px] h-[18px]" />
               </Button>
 
-              <Link to={createPageUrl("Events")}>
+              <Link to={createPageUrl("StaffEvents")}>
                 <Button 
                   size="icon" 
                   variant="ghost"
@@ -139,20 +131,6 @@ export default function Layout({ children, currentPageName }) {
                   <Calendar className="w-[18px] h-[18px]" />
                 </Button>
               </Link>
-
-              <Button 
-                size="icon" 
-                variant="ghost"
-                onClick={() => setCartOpen(true)}
-                className="text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-10 w-10 transition-all duration-200 relative"
-              >
-                <ShoppingCart className="w-[18px] h-[18px]" />
-                {cartItems.length > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 bg-gradient-to-r from-[#3210FC] to-[#727CFF] text-white text-[10px] rounded-full h-[18px] w-[18px] flex items-center justify-center font-bold ring-2 ring-[#0f0a2e]">
-                    {cartItems.length}
-                  </span>
-                )}
-              </Button>
 
               {isAdmin && <AdminQuickCreate />}
 
@@ -172,12 +150,6 @@ export default function Layout({ children, currentPageName }) {
       <QuickAccessMenu 
         isOpen={quickAccessOpen}
         onClose={() => setQuickAccessOpen(false)}
-        user={user}
-      />
-
-      <ShoppingCartModal
-        isOpen={cartOpen}
-        onClose={() => setCartOpen(false)}
         user={user}
       />
 
@@ -245,25 +217,18 @@ export default function Layout({ children, currentPageName }) {
                     })}
                   </div>
                   
-                  {isVolunteerUp && (
+                  {isAdmin && (
                     <div className="mt-6 pt-4">
                       <div className="d216-divider mb-4" />
-                      <p className="text-[#727CFF]/70 text-[11px] uppercase tracking-[0.15em] font-medium px-4 mb-2">
-                        {isAdmin ? 'Admin' : isManagerUp ? 'Staff' : 'Volunteer'}
-                      </p>
+                      <p className="text-[#727CFF]/70 text-[11px] uppercase tracking-[0.15em] font-medium px-4 mb-2">Admin</p>
                       {[
-                        isAdmin && { title: "Admin Dashboard", url: createPageUrl("Admin") },
-                        isManagerUp && { title: "Staff Dashboard", url: createPageUrl("StaffDashboard") },
-                        isVolunteerUp && { title: "Tonight's List", url: createPageUrl("StaffTonightList") },
-                        isVolunteerUp && { title: "Check-In Station", url: createPageUrl("StaffCheckIn") },
-                        isVolunteerUp && { title: "Event Checklist", url: createPageUrl("StaffChecklist") },
-                        isManagerUp && { title: "Event Management", url: createPageUrl("StaffEvents") },
-                        isManagerUp && { title: "Vendor Check-In", url: createPageUrl("StaffVendors") },
-                        isAdmin && { title: "Member Management", url: createPageUrl("StaffMembers") },
-                        isAdmin && { title: "Media Library", url: createPageUrl("MediaLibrary") },
-                        isAdmin && { title: "Sync Settings", url: createPageUrl("StaffSync") },
-                        isAdmin && { title: "Roadmap", url: createPageUrl("Roadmap") },
-                      ].filter(Boolean).map((item) => (
+                        { title: "Admin Panel", url: createPageUrl("Admin") },
+                        { title: "Plans", url: createPageUrl("AdminPlans") },
+                        { title: "Subscriptions", url: createPageUrl("AdminSubscriptions") },
+                        { title: "Media Library", url: createPageUrl("MediaLibrary") },
+                        { title: "Sync Settings", url: createPageUrl("StaffSync") },
+                        { title: "Roadmap", url: createPageUrl("Roadmap") },
+                      ].map((item) => (
                         <Link
                           key={item.title}
                           to={item.url}
@@ -279,9 +244,9 @@ export default function Layout({ children, currentPageName }) {
                 </nav>
 
                 <div className="p-5">
-                  <Link to={createPageUrl("Memberships")} onClick={() => setMenuOpen(false)}>
+                  <Link to={createPageUrl("StaffCheckIn")} onClick={() => setMenuOpen(false)}>
                     <button className="w-full d216-btn-primary text-white py-4 text-sm font-semibold tracking-wider rounded-xl">
-                      BECOME A MEMBER
+                      CHECK-IN STATION
                     </button>
                   </Link>
                 </div>
@@ -294,6 +259,7 @@ export default function Layout({ children, currentPageName }) {
       {/* Desktop Sidebar Navigation */}
       <aside className="d216-sidebar-nav">
         <nav className="flex-1 py-4 px-3 overflow-y-auto">
+          <p className="text-[#727CFF]/50 text-[10px] uppercase tracking-[0.15em] font-medium px-3 mb-2">Operations</p>
           <div className="space-y-0.5">
             {sidebarMainItems.map((item) => {
               const isActive = location.pathname === item.url;
@@ -318,9 +284,9 @@ export default function Layout({ children, currentPageName }) {
             <div className="d216-divider" />
           </div>
 
-          <p className="text-[#727CFF]/50 text-[10px] uppercase tracking-[0.15em] font-medium px-3 mb-2">Explore</p>
+          <p className="text-[#727CFF]/50 text-[10px] uppercase tracking-[0.15em] font-medium px-3 mb-2">Manage</p>
           <div className="space-y-0.5">
-            {sidebarExploreItems.map((item) => {
+            {sidebarManageItems.map((item) => {
               const isActive = location.pathname === item.url;
               return (
                 <Link
@@ -339,27 +305,22 @@ export default function Layout({ children, currentPageName }) {
             })}
           </div>
 
-          {isVolunteerUp && (
+          {isAdmin && (
             <>
               <div className="my-4 mx-3">
                 <div className="d216-divider" />
               </div>
-              <p className="text-[#727CFF]/50 text-[10px] uppercase tracking-[0.15em] font-medium px-3 mb-2">
-                {isAdmin ? 'Admin' : isManagerUp ? 'Staff' : 'Volunteer'}
-              </p>
+              <p className="text-[#727CFF]/50 text-[10px] uppercase tracking-[0.15em] font-medium px-3 mb-2">Admin</p>
               <div className="space-y-0.5">
                 {[
-                  isAdmin && { title: "Admin", url: createPageUrl("Admin"), icon: LayoutDashboard },
-                  isManagerUp && { title: "Staff Dashboard", url: createPageUrl("StaffDashboard"), icon: LayoutDashboard },
-                  isVolunteerUp && { title: "Tonight's List", url: createPageUrl("StaffTonightList"), icon: ListChecks },
-                  isVolunteerUp && { title: "Check-In", url: createPageUrl("StaffCheckIn"), icon: ClipboardList },
-                  isManagerUp && { title: "Manage Events", url: createPageUrl("StaffEvents"), icon: Calendar },
-                  isManagerUp && { title: "Vendors", url: createPageUrl("StaffVendors"), icon: Store },
-                  isAdmin && { title: "Members", url: createPageUrl("StaffMembers"), icon: Users },
-                  isAdmin && { title: "Media Library", url: createPageUrl("MediaLibrary"), icon: ImageIcon },
-                  isAdmin && { title: "Sync", url: createPageUrl("StaffSync"), icon: Settings },
-                  isAdmin && { title: "Roadmap", url: createPageUrl("Roadmap"), icon: Map },
-                ].filter(Boolean).map((item) => (
+                  { title: "Admin Panel", url: createPageUrl("Admin"), icon: LayoutDashboard },
+                  { title: "Plans", url: createPageUrl("AdminPlans"), icon: Crown },
+                  { title: "Subscriptions", url: createPageUrl("AdminSubscriptions"), icon: DollarSign },
+                  { title: "Memberships", url: createPageUrl("Memberships"), icon: Users },
+                  { title: "Media Library", url: createPageUrl("MediaLibrary"), icon: ImageIcon },
+                  { title: "Sync", url: createPageUrl("StaffSync"), icon: Settings },
+                  { title: "Roadmap", url: createPageUrl("Roadmap"), icon: Map },
+                ].map((item) => (
                   <Link
                     key={item.title}
                     to={item.url}

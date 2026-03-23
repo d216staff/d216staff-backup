@@ -32,7 +32,7 @@ export default function StaffVendors() {
     queryFn: async () => {
       const user = await base44.auth.me();
       if (!user || !hasRole(user, 'manager')) {
-        navigate(createPageUrl("Home"));
+        navigate(createPageUrl("StaffDashboard"));
         return null;
       }
       return user;

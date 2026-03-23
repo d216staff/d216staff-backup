@@ -24,7 +24,7 @@ export default function Admin() {
           <Shield className="w-16 h-16 text-[#727CFF] mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-white mb-2">Access Denied</h1>
           <p className="text-[#727CFF] mb-6">You need admin privileges to access this page.</p>
-          <Link to={createPageUrl("Home")}>
+          <Link to={createPageUrl("StaffDashboard")}>
             <Button className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
               Go Home
             </Button>

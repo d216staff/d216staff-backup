@@ -319,7 +319,7 @@ export default function Profile() {
 
   const handleLogout = () => {
     base44.auth.logout();
-    navigate(createPageUrl("Home"));
+    navigate(createPageUrl("StaffDashboard"));
   };
 
   // Auth handlers for unauthenticated state

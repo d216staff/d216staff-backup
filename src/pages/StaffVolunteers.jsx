@@ -43,7 +43,7 @@ export default function StaffVolunteers() {
     queryFn: async () => {
       const user = await base44.auth.me();
       if (!user || !hasRole(user, 'volunteer')) {
-        navigate(createPageUrl("Home"));
+        navigate(createPageUrl("StaffDashboard"));
         return null;
       }
       return user;

@@ -16,6 +16,7 @@ import { motion } from "framer-motion";
 import BulkEventbriteImport from "../components/staff/BulkEventbriteImport";
 import HumanitixSyncCard from "../components/staff/HumanitixSyncCard";
 import EventFormModal from "../components/events/EventFormModal";
+import EventsSectionTabs from "../components/staff/EventsSectionTabs";
 
 export default function StaffEventsPage() {
   const navigate = useNavigate();
@@ -32,7 +33,7 @@ export default function StaffEventsPage() {
     queryFn: async () => {
       const user = await base44.auth.me();
       if (!user || !hasRole(user, 'manager')) {
-        navigate(createPageUrl("Home"));
+        navigate(createPageUrl("StaffDashboard"));
         return null;
       }
       return user;
@@ -149,15 +150,8 @@ export default function StaffEventsPage() {
   return (
     <div className="min-h-screen pt-20 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
+        <EventsSectionTabs />
         <div className="mb-8">
-          <Button
-            variant="ghost"
-            onClick={() => navigate(createPageUrl("StaffDashboard"))}
-            className="text-[#727CFF] hover:text-white mb-4"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Dashboard
-          </Button>
           
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
             <div className="flex items-center gap-4">

@@ -34,15 +34,9 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "Media", icon: Image, url: createPageUrl("MediaLibrary"), color: "from-pink-600 to-rose-600" },
     { title: "Plans", icon: Crown, url: createPageUrl("AdminPlans"), color: "from-yellow-600 to-orange-600" },
     { title: "Subscriptions", icon: Crown, url: createPageUrl("AdminSubscriptions"), color: "from-purple-600 to-pink-600" },
-    { title: "Journal", icon: BookOpen, url: createPageUrl("Journal"), color: "from-amber-600 to-orange-600" },
-    { title: "Videos", icon: Video, url: createPageUrl("Videos"), color: "from-red-600 to-pink-600" },
-    { title: "Community", icon: MessageCircle, url: createPageUrl("Community"), color: "from-teal-600 to-cyan-600" },
-    { title: "Shop", icon: ShoppingBag, url: createPageUrl("Shop"), color: "from-cyan-600 to-blue-600" },
-    { title: "Marketplace", icon: Store, url: createPageUrl("Marketplace"), color: "from-violet-600 to-purple-600" },
     { title: "Sync", icon: Settings, url: createPageUrl("StaffSync"), color: "from-gray-600 to-slate-600" },
     { title: "Reports", icon: FileText, url: createPageUrl("EventCheckInAdmin"), color: "from-cyan-600 to-blue-600" },
     { title: "Roadmap", icon: Map, url: createPageUrl("Roadmap"), color: "from-teal-600 to-cyan-600" },
-    { title: "Home", icon: Home, url: createPageUrl("Home"), color: "from-[#3210FC] to-[#727CFF]" },
   ];
 
   const managerShortcuts = [
@@ -55,8 +49,6 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "Door Sales", icon: Ticket, url: createPageUrl("StaffDoorSales"), color: "from-amber-600 to-yellow-600" },
     { title: "Checklist", icon: ClipboardList, url: createPageUrl("StaffChecklist"), color: "from-rose-600 to-pink-600" },
     { title: "Reports", icon: FileText, url: createPageUrl("EventCheckInAdmin"), color: "from-cyan-600 to-blue-600" },
-    { title: "Home", icon: Home, url: createPageUrl("Home"), color: "from-[#3210FC] to-[#727CFF]" },
-    { title: "Events", icon: Calendar, url: createPageUrl("Events"), color: "from-blue-600 to-cyan-600" },
     { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },
   ];
 
@@ -65,31 +57,17 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "Check-In", icon: QrCode, url: createPageUrl("StaffCheckIn"), color: "from-green-600 to-emerald-600" },
     { title: "Checklist", icon: ClipboardList, url: createPageUrl("StaffChecklist"), color: "from-rose-600 to-pink-600" },
     { title: "My Shifts", icon: UserCheck, url: createPageUrl("StaffVolunteers"), color: "from-sky-600 to-blue-600" },
-    { title: "Home", icon: Home, url: createPageUrl("Home"), color: "from-[#3210FC] to-[#727CFF]" },
-    { title: "Events", icon: Calendar, url: createPageUrl("Events"), color: "from-blue-600 to-cyan-600" },
-    { title: "Videos", icon: PlayCircle, url: createPageUrl("Videos"), color: "from-red-600 to-pink-600" },
-    { title: "Community", icon: MessageCircle, url: createPageUrl("Community"), color: "from-teal-600 to-cyan-600" },
     { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },
   ];
 
   const memberShortcuts = [
-    { title: "Home", icon: Home, url: createPageUrl("Home"), color: "from-[#3210FC] to-[#727CFF]" },
     { title: "Events", icon: Calendar, url: createPageUrl("Events"), color: "from-blue-600 to-cyan-600" },
-    { title: "Videos", icon: PlayCircle, url: createPageUrl("Videos"), color: "from-red-600 to-pink-600" },
-    { title: "Community", icon: MessageCircle, url: createPageUrl("Community"), color: "from-teal-600 to-cyan-600" },
-    { title: "Journal", icon: BookOpen, url: createPageUrl("Journal"), color: "from-amber-600 to-orange-600" },
-    { title: "Shop", icon: ShoppingBag, url: createPageUrl("Shop"), color: "from-cyan-600 to-blue-600" },
-    { title: "Marketplace", icon: ShoppingCart, url: createPageUrl("Marketplace"), color: "from-violet-600 to-purple-600" },
-    { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },
-    { title: "Concierge", icon: Sparkles, url: createPageUrl("Concierge"), color: "from-yellow-600 to-amber-600" },
     { title: "Memberships", icon: Crown, url: createPageUrl("Memberships"), color: "from-orange-600 to-red-600" },
-    { title: "About", icon: Shield, url: createPageUrl("About"), color: "from-emerald-600 to-green-600" },
+    { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },
   ];
 
   const quickCreateOptions = userIsAdmin ? [
-    { title: "New Event", icon: Calendar, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("Events"), 100); } },
-    { title: "New Article", icon: BookOpen, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("Journal"), 100); } },
-    { title: "New Video", icon: Video, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("Videos"), 100); } },
+    { title: "New Event", icon: Calendar, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("StaffEvents"), 100); } },
     { title: "Upload Media", icon: Image, action: () => { onClose(); setTimeout(() => window.location.href = createPageUrl("MediaLibrary"), 100); } },
   ] : [];
 
