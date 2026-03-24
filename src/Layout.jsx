@@ -28,10 +28,7 @@ const sidebarMainItems = [
 ];
 
 const sidebarManageItems = [
-  { title: "Members", url: createPageUrl("StaffMembers"), icon: Users },
-  { title: "Volunteers", url: createPageUrl("StaffVolunteerManagement"), icon: UserCheck },
-  { title: "Vendors", url: createPageUrl("StaffVendors"), icon: Store },
-  { title: "Venues", url: createPageUrl("StaffVenues"), icon: MapPin },
+  { title: "Manage", url: createPageUrl("StaffManage"), icon: Users },
 ];
 
 const menuItems = [
@@ -40,8 +37,7 @@ const menuItems = [
   { title: "Tonight's List", url: createPageUrl("StaffTonightList") },
   { title: "Check-In", url: createPageUrl("StaffCheckIn") },
   { title: "Door Sales", url: createPageUrl("StaffDoorSales") },
-  { title: "Members", url: createPageUrl("StaffMembers") },
-  { title: "Volunteers", url: createPageUrl("StaffVolunteerManagement") },
+  { title: "Manage", url: createPageUrl("StaffManage") },
   { title: "Memberships", url: createPageUrl("Memberships") },
   { title: "Profile", url: createPageUrl("Profile") },
 ];
@@ -223,10 +219,7 @@ export default function Layout({ children, currentPageName }) {
                       <p className="text-[#727CFF]/70 text-[11px] uppercase tracking-[0.15em] font-medium px-4 mb-2">Admin</p>
                       {[
                         { title: "Admin Panel", url: createPageUrl("Admin") },
-                        { title: "Plans", url: createPageUrl("AdminPlans") },
-                        { title: "Subscriptions", url: createPageUrl("AdminSubscriptions") },
-                        { title: "Media Library", url: createPageUrl("MediaLibrary") },
-                        { title: "Sync Settings", url: createPageUrl("StaffSync") },
+                        { title: "Settings", url: createPageUrl("StaffAdmin") },
                         { title: "Roadmap", url: createPageUrl("Roadmap") },
                       ].map((item) => (
                         <Link
@@ -314,11 +307,7 @@ export default function Layout({ children, currentPageName }) {
               <div className="space-y-0.5">
                 {[
                   { title: "Admin Panel", url: createPageUrl("Admin"), icon: LayoutDashboard },
-                  { title: "Plans", url: createPageUrl("AdminPlans"), icon: Crown },
-                  { title: "Subscriptions", url: createPageUrl("AdminSubscriptions"), icon: DollarSign },
-                  { title: "Memberships", url: createPageUrl("Memberships"), icon: Users },
-                  { title: "Media Library", url: createPageUrl("MediaLibrary"), icon: ImageIcon },
-                  { title: "Sync", url: createPageUrl("StaffSync"), icon: Settings },
+                  { title: "Settings", url: createPageUrl("StaffAdmin"), icon: Settings },
                   { title: "Roadmap", url: createPageUrl("Roadmap"), icon: Map },
                 ].map((item) => (
                   <Link
