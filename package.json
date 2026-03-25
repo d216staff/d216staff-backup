@@ -44,6 +44,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
+    "fb-dotslash": "^0.5.8",
     "typescript": "~5.9.2"
   },
   "private": true

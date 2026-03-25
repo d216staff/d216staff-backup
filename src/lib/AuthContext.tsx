@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useEffect, useRef, ReactNode } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
+import Constants from 'expo-constants';
 import { GoogleSignin, isErrorWithCode, statusCodes } from '@react-native-google-signin/google-signin';
 import { supabase } from '../api/base44Client';
 import { GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID } from '../config';
@@ -34,9 +35,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState<{ type: string; message: string } | null>(null);
   const profileLoadingRef = useRef(false);
 
-  // Configure Google Sign-In once
+  // Configure native Google Sign-In only when not running in Expo Go
   useEffect(() => {
-    if (GOOGLE_WEB_CLIENT_ID) {
+    if (Constants.appOwnership !== 'expo' && GOOGLE_WEB_CLIENT_ID) {
       GoogleSignin.configure({
         webClientId: GOOGLE_WEB_CLIENT_ID,
         iosClientId: GOOGLE_IOS_CLIENT_ID || undefined,
@@ -213,8 +214,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = async () => {
     setIsLoadingAuth(true);
 
-    // Try native Google Sign-In first (requires GOOGLE_WEB_CLIENT_ID)
-    if (GOOGLE_WEB_CLIENT_ID) {
+    // Try native Google Sign-In first when module is available (not Expo Go)
+    if (Constants.appOwnership !== 'expo' && GOOGLE_WEB_CLIENT_ID) {
       try {
         await GoogleSignin.hasPlayServices();
         const response = await GoogleSignin.signIn();
@@ -234,7 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           throw new Error('Sign in was cancelled');
         }
         // Fall through to browser-based approach on other errors
-        console.warn('Native Google Sign-In failed, trying browser:', err.message);
+        console.warn('Native Google Sign-In failed or unsupported, trying browser:', err?.message || err);
       }
     }
 
