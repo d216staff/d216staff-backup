@@ -11,7 +11,7 @@ import {
   ListChecks, UserCheck, ShoppingBag, Settings,
   ArrowRight, AlertCircle, Star,
   CalendarDays, CalendarCheck, MapPin, Clock,
-  CheckCircle2, UserPlus, LogIn
+  CheckCircle2, UserPlus, LogIn, CheckCircle
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -528,7 +528,7 @@ export default function StaffDashboard() {
 
                 {/* Right: action buttons */}
                 <div className="flex gap-3 w-full md:w-auto">
-                  {!amICheckedIn && (
+                  {!amICheckedIn ? (
                     <Button
                       onClick={() => selfCheckInMutation.mutate()}
                       disabled={selfCheckInMutation.isPending}
@@ -537,6 +537,11 @@ export default function StaffDashboard() {
                       <LogIn className="w-5 h-5 mr-2" />
                       {selfCheckInMutation.isPending ? 'Checking In…' : "I'm Here!"}
                     </Button>
+                  ) : (
+                    <div className="flex items-center gap-2 bg-green-500/15 border border-green-500/30 text-green-400 text-lg px-8 py-3 rounded-xl flex-1 md:flex-none justify-center">
+                      <CheckCircle className="w-5 h-5" />
+                      You're Checked In
+                    </div>
                   )}
                   {amICheckedIn && myGuestsRemaining > 0 && !showGuestInput && (
                     <Button
