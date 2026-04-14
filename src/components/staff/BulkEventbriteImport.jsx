@@ -20,7 +20,7 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
 
   const fetchEventbriteMutation = useMutation({
     mutationFn: async () => {
-      const response = await supabase.functions.invoke('fetch-eventbrite-events');
+      const response = await supabase.functions.invoke('fetchEventbriteEvents');
       return response.data;
     },
     onSuccess: (data) => {

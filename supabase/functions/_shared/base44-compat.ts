@@ -194,7 +194,14 @@ export function createClientFromRequest(req: Request) {
         const { data: { user }, error } = await userClient.auth.getUser();
         if (error || !user) throw { status: 401, message: 'Not authenticated' };
         const { data: profile } = await admin.from('users').select('*').eq('id', user.id).single();
-        return { id: user.id, email: user.email, ...(profile || {}) };
+        // Also check members table for role (source of truth for most users)
+        const { data: memberProfile } = await admin.from('members').select('role').eq('created_by', user.email).single();
+        return { 
+          id: user.id, 
+          email: user.email, 
+          ...(profile || {}),
+          ...(memberProfile?.role ? { role: memberProfile.role } : {}),
+        };
       },
     },
 

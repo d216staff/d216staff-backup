@@ -202,12 +202,12 @@ export default function StaffMembers() {
   };
 
   const updateRoleMutation = useMutation({
-    mutationFn: async ({ userId, role }) => {
-      const { error } = await supabase.from('users').update({ role }).eq('id', userId);
+    mutationFn: async ({ memberId, role }) => {
+      const { error } = await supabase.from('members').update({ role }).eq('id', memberId);
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['all-users'] });
+      queryClient.invalidateQueries({ queryKey: ['members'] });
       toast.success('Role updated successfully');
     },
     onError: (error) => {
@@ -216,11 +216,7 @@ export default function StaffMembers() {
   });
 
   const handleRoleChange = (member, newRole) => {
-    if (!member.user_id) {
-      toast.error('No linked user account found for this member');
-      return;
-    }
-    updateRoleMutation.mutate({ userId: member.user_id, role: newRole });
+    updateRoleMutation.mutate({ memberId: member.id, role: newRole });
   };
 
   const createMemberMutation = useMutation({
@@ -311,10 +307,9 @@ export default function StaffMembers() {
     const user = getMemberUser(member.created_by);
     return {
       ...member,
-      full_name: user?.full_name || member.created_by,
+      full_name: member.name || user?.full_name || member.created_by,
       email: member.created_by,
-      user_role: user?.role,
-      user_id: user?.id
+      user_role: member.role || user?.role || 'member',
     };
   });
 
@@ -459,8 +454,7 @@ export default function StaffMembers() {
                           <Badge className={`${tierColors[member.membership_tier]} text-white text-[10px] px-1.5 py-0`}>
                             {tierLabels[member.membership_tier] || 'Unknown'}
                           </Badge>
-                          {member.user_id && (
-                            <Select
+                          <Select
                               value={member.user_role || 'member'}
                               onValueChange={(value) => handleRoleChange(member, value)}
                             >
@@ -475,7 +469,6 @@ export default function StaffMembers() {
                                 ))}
                               </SelectContent>
                             </Select>
-                          )}
                         </div>
                       </div>
                     </div>

@@ -68,10 +68,17 @@ export const AuthProvider = ({ children }) => {
   const loadUserProfile = async (authUser) => {
     try {
       // Fetch profile from users table
-      const { data: profile, error } = await supabase
+      const { data: profile } = await supabase
         .from('users')
         .select('*')
         .eq('id', authUser.id)
+        .single();
+
+      // Also check members table for role (members table is the source of truth)
+      const { data: memberProfile } = await supabase
+        .from('members')
+        .select('role, membership_tier, name')
+        .eq('created_by', authUser.email)
         .single();
 
       const mergedUser = {
@@ -80,6 +87,8 @@ export const AuthProvider = ({ children }) => {
         full_name: authUser.user_metadata?.full_name || authUser.email,
         role: 'member',
         ...(profile || {}),
+        // Members table role takes priority
+        ...(memberProfile?.role ? { role: memberProfile.role } : {}),
       };
 
       // Ensure super-admin promotion
