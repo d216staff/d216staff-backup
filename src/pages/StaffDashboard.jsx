@@ -80,7 +80,7 @@ export default function StaffDashboard() {
   });
 
   // ── Self-check-in data ──
-  const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 12, business: 24 };
+  const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 8, business: 12 };
 
   const { data: myCheckIn } = useQuery({
     queryKey: ['my-check-in', tonightEvent?.id, user?.email],

@@ -32,8 +32,8 @@ import { useTonightEvent } from "@/hooks/useTonightEvent";
 const GUEST_LIMITS = {
   online: 0,
   tdh: 6,
-  marquee: 12,
-  business: 24,
+  marquee: 8,
+  business: 12,
 };
 
 export default function StaffMembers() {

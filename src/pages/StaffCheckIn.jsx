@@ -23,7 +23,7 @@ import { format } from "date-fns";
 import EventsSectionTabs from "../components/staff/EventsSectionTabs";
 import { useTonightEvent } from "@/hooks/useTonightEvent";
 
-const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 12, business: 24 };
+const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 8, business: 12 };
 
 export default function StaffCheckIn() {
   const navigate = useNavigate();
