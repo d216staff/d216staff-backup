@@ -43,6 +43,7 @@ const Marketplace = lazy(() => import('./pages/Marketplace'));
 const MarqueeEvents = lazy(() => import('./pages/MarqueeEvents'));
 const IntegrationDashboard = lazy(() => import('./pages/IntegrationDashboard'));
 const MemberLookup = lazy(() => import('./pages/MemberLookup'));
+const MemberProfile = lazy(() => import('./pages/MemberProfile'));
 const Videos = lazy(() => import('./pages/Videos'));
 
 import __Layout from './Layout.jsx';
@@ -90,6 +91,7 @@ export const PAGES = {
     "Marketplace": Marketplace,
     "MarqueeEvents": MarqueeEvents,
     "MemberLookup": MemberLookup,
+    "MemberProfile": MemberProfile,
     "Videos": Videos,
 }
 

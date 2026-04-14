@@ -434,7 +434,10 @@ export default function StaffMembers() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.015 }}
                 >
-                  <Card className="bg-gradient-to-br from-white/[0.04] to-transparent border-white/[0.08] hover:border-[#3210FC]/50 transition-all p-4">
+                  <Card
+                    className="bg-gradient-to-br from-white/[0.04] to-transparent border-white/[0.08] hover:border-[#3210FC]/50 transition-all p-4 cursor-pointer"
+                    onClick={() => navigate(createPageUrl('MemberProfile') + '?id=' + member.id)}
+                  >
                     {/* Header: Avatar + Name + Tier */}
                     <div className="flex items-start gap-3 mb-3">
                       <div className={`w-11 h-11 rounded-xl ${tierColors[member.membership_tier] || 'bg-gray-600'} flex items-center justify-center text-white font-bold text-sm shrink-0`}>
@@ -494,7 +497,7 @@ export default function StaffMembers() {
                     {/* Action Buttons */}
                     <div className="flex gap-1.5 flex-wrap">
                       <Button
-                        onClick={() => openEditMember(member)}
+                        onClick={(e) => { e.stopPropagation(); openEditMember(member); }}
                         size="sm"
                         variant="outline"
                         className="border-white/[0.08] text-[#727CFF] hover:text-white text-xs h-7 px-2"
@@ -505,7 +508,7 @@ export default function StaffMembers() {
 
                       {tonightEvent && !isCheckedIn && (
                         <Button
-                          onClick={() => checkInMemberMutation.mutate(member)}
+                          onClick={(e) => { e.stopPropagation(); checkInMemberMutation.mutate(member); }}
                           size="sm"
                           variant="outline"
                           className="border-green-500/30 text-green-400 hover:text-green-300 text-xs h-7 px-2"
@@ -517,7 +520,7 @@ export default function StaffMembers() {
 
                       {tonightEvent && guestLimit > 0 && guestsUsed < guestLimit && (
                         <Button
-                          onClick={() => { setSelectedMember(member); setShowGuestDialog(true); }}
+                          onClick={(e) => { e.stopPropagation(); setSelectedMember(member); setShowGuestDialog(true); }}
                           size="sm"
                           variant="outline"
                           className="border-[#727CFF]/30 text-[#727CFF] hover:text-white text-xs h-7 px-2"
@@ -529,7 +532,7 @@ export default function StaffMembers() {
 
                       {tonightEvent && (
                         <Button
-                          onClick={() => { setSelectedMember(member); setCompForm({ name: "", role: "VIP", notes: "" }); setShowCompDialog(true); }}
+                          onClick={(e) => { e.stopPropagation(); setSelectedMember(member); setCompForm({ name: "", role: "VIP", notes: "" }); setShowCompDialog(true); }}
                           size="sm"
                           variant="outline"
                           className="border-amber-500/30 text-amber-400 hover:text-amber-300 text-xs h-7 px-2"
@@ -540,7 +543,7 @@ export default function StaffMembers() {
                       )}
 
                       <Button
-                        onClick={() => { if (window.confirm(`Delete "${member.full_name}"?`)) deleteMemberMutation.mutate(member.id); }}
+                        onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete "${member.full_name}"?`)) deleteMemberMutation.mutate(member.id); }}
                         size="sm"
                         variant="ghost"
                         className="text-red-400/50 hover:text-red-400 text-xs h-7 px-2 ml-auto"
