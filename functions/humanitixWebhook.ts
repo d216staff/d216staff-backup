@@ -10,14 +10,11 @@ Deno.serve(async (req) => {
 
         console.log('Humanitix webhook received:', JSON.stringify(payload, null, 2));
 
-        // Humanitix webhook validation
+        // Humanitix webhook validation (only enforce if signature header is present)
         const humanitixSignature = req.headers.get('x-humanitix-signature');
         const webhookSecret = Deno.env.get('HUMANITIX_WEBHOOK_SECRET');
         
-        if (webhookSecret) {
-            if (!humanitixSignature) {
-                return Response.json({ error: 'Missing signature' }, { status: 401 });
-            }
+        if (webhookSecret && humanitixSignature) {
             // HMAC-SHA256 signature verification
             const encoder = new TextEncoder();
             const key = await crypto.subtle.importKey(
@@ -35,19 +32,27 @@ Deno.serve(async (req) => {
         // Handle different Humanitix event types
         const eventType = payload.type || payload.event_type;
 
-        if (eventType === 'ticket.purchased' || eventType === 'order.completed') {
-            // Extract order/ticket information
-            const order = payload.order || payload.data;
-            const tickets = order.tickets || order.line_items || [];
-            const customer = order.customer || order.buyer || {};
+        if (eventType === 'ticket.purchased' || eventType === 'order.completed' || eventType === 'order.refunded') {
+            // Extract order/ticket information — supports Humanitix native, Zapier nested, and Zapier flat payloads
+            const order = payload.order || payload.data || payload;
+            const tickets = order?.tickets || order?.line_items || [];
+            const customer = order?.customer || order?.buyer || {};
             
-            const customerEmail = customer.email;
+            // Handle flat dot-notation keys from Zapier (e.g. "order.customer.email")
+            const customerEmail = customer.email || order?.email || payload.email
+                || payload['order.customer.email'] || payload['customer.email'];
             const customerName = customer.first_name && customer.last_name 
                 ? `${customer.first_name} ${customer.last_name}`
-                : customer.name || customerEmail;
+                : customer.first_name || payload['order.customer.first_name']
+                || customer.name || customerEmail;
 
-            // Get the Humanitix event ID
-            const humanitixEventId = order.event_id || order.humanitix_event_id;
+            if (!customerEmail) {
+                return Response.json({ error: 'No customer email in payload', received: Object.keys(payload) }, { status: 400 });
+            }
+
+            // Get the Humanitix event ID (nested or flat)
+            const humanitixEventId = order?.event_id || order?.humanitix_event_id || order?.eventId
+                || payload['order.event_id'] || payload['event_id'];
 
             if (!humanitixEventId) {
                 console.error('No Humanitix event ID in webhook payload');
@@ -69,18 +74,20 @@ Deno.serve(async (req) => {
 
             const event = events[0];
 
-            // Check if user already exists
-            let user = null;
-            try {
-                const users = await base44.asServiceRole.entities.User.filter({ email: customerEmail });
-                user = users.length > 0 ? users[0] : null;
-            } catch (error) {
-                console.log('User lookup error (may not exist yet):', error.message);
-            }
+            // Determine RSVP status from order
+            const orderStatus = order.status || order.orderStatus || '';
+            const isRefund = eventType === 'order.refunded' || ['refunded', 'cancelled', 'canceled'].includes(orderStatus.toLowerCase());
+            const rsvpStatus = isRefund ? 'not_going' : 'going';
 
-            // Generate unique check-in code and PIN
-            const checkInCode = `${event.id}-${customerEmail}-${Date.now()}`.replace(/[^a-zA-Z0-9]/g, '');
-            const pin = Math.floor(10000 + Math.random() * 90000).toString();
+            // Guest count from ticket quantity
+            const ticketCount = tickets.length || (order.ticketCount || order.ticket_count || 1);
+            const guestCount = Math.max(0, ticketCount - 1);
+
+            // Generate check-in code and PIN
+            const orderId = order?.id || payload['order.id'] || Date.now().toString();
+            const checkInCode = `HX-${orderId}`;
+            const pin = orderId.toString().slice(-5)
+                || Math.floor(10000 + Math.random() * 90000).toString();
 
             // Check if RSVP already exists for this user and event
             const existingRsvps = await base44.asServiceRole.entities.RSVP.filter({
@@ -88,26 +95,37 @@ Deno.serve(async (req) => {
                 user_email: customerEmail
             });
 
-            if (existingRsvps.length === 0) {
-                // Create new RSVP
-                await base44.asServiceRole.entities.RSVP.create({
-                    event_id: event.id,
-                    user_email: customerEmail,
-                    user_name: customerName,
-                    status: 'going',
-                    guest_count: tickets.length - 1, // Subtract 1 for the buyer
-                    check_in_code: checkInCode,
-                    pin: pin
-                });
+            const rsvpData: any = {
+                event_id: event.id,
+                user_email: customerEmail,
+                user_name: customerName,
+                status: rsvpStatus,
+                guest_count: guestCount,
+                check_in_code: checkInCode,
+                pin: pin,
+                source: 'humanitix',
+            };
 
-                console.log(`Created RSVP for ${customerName} (${customerEmail}) for event: ${event.title}`);
+            if (existingRsvps.length > 0) {
+                // Update existing RSVP (e.g. refund changes status)
+                await base44.asServiceRole.entities.RSVP.update(existingRsvps[0].id, rsvpData);
+                console.log(`Updated RSVP for ${customerEmail} at event: ${event.title} (status: ${rsvpStatus})`);
             } else {
-                console.log(`RSVP already exists for ${customerEmail} at event: ${event.title}`);
+                // Create new RSVP
+                await base44.asServiceRole.entities.RSVP.create(rsvpData);
+                console.log(`Created RSVP for ${customerName} (${customerEmail}) for event: ${event.title}`);
             }
 
-            // Send confirmation email if user exists
-            if (user) {
+            // Send confirmation email for new purchases (not refunds)
+            if (!isRefund) {
                 try {
+                    // Check if user exists
+                    let userExists = false;
+                    try {
+                        const users = await base44.asServiceRole.entities.User.filter({ email: customerEmail });
+                        userExists = users.length > 0;
+                    } catch { /* user may not exist */ }
+
                     await base44.asServiceRole.functions.invoke('sendEmail', {
                         type: 'rsvp_confirmation',
                         data: {
@@ -122,22 +140,62 @@ Deno.serve(async (req) => {
                                 hour: 'numeric',
                                 minute: '2-digit'
                             }),
-                            event_location: event.location || 'TBD',
+                            event_location: event.location || event.venue || 'TBD',
                             pin: pin,
                             app_url: 'https://staff.district216.com'
                         }
+                    });
+
+                    // Send notification
+                    await base44.asServiceRole.entities.Notification.create({
+                        user_email: customerEmail,
+                        title: "Ticket Confirmed",
+                        message: `Your ticket for ${event.title} has been confirmed. Check-in PIN: ${pin}`,
+                        type: "event",
+                        action_url: `/events`
                     });
                 } catch (emailError) {
                     console.error('Failed to send confirmation email:', emailError);
                 }
             }
 
+            // Update event sync time
+            await base44.asServiceRole.entities.Event.update(event.id, {
+                humanitix_last_sync: new Date().toISOString()
+            });
+
             return Response.json({ 
                 success: true,
-                message: 'Humanitix ticket purchase processed',
+                message: `Humanitix ${eventType} processed`,
                 event: event.title,
-                attendee: customerName
+                attendee: customerName,
+                status: rsvpStatus,
             });
+        } else if (eventType === 'event.updated' || eventType === 'event.created') {
+            // Sync event metadata from Humanitix
+            const hxEvent = payload.data || payload.event || {};
+            const humanitixEventId = hxEvent.id || hxEvent.eventId;
+
+            if (humanitixEventId) {
+                const events = await base44.asServiceRole.entities.Event.filter({ humanitix_id: humanitixEventId });
+                if (events.length > 0) {
+                    const update: any = { humanitix_last_sync: new Date().toISOString() };
+                    if (hxEvent.name) update.title = hxEvent.name;
+                    if (hxEvent.description || hxEvent.summary) update.description = hxEvent.description || hxEvent.summary;
+                    if (hxEvent.startDate || hxEvent.start_date) update.date = hxEvent.startDate || hxEvent.start_date;
+                    if (hxEvent.endDate || hxEvent.end_date) update.end_date = hxEvent.endDate || hxEvent.end_date;
+                    if (hxEvent.image || hxEvent.bannerImageUrl) update.image_url = hxEvent.image || hxEvent.bannerImageUrl;
+
+                    const loc = hxEvent.location || hxEvent.venue || {};
+                    if (loc.name) update.venue = loc.name;
+                    const fullAddress = [loc.address, loc.city, loc.state, loc.postcode, loc.country].filter(Boolean).join(', ');
+                    if (fullAddress) update.location = fullAddress;
+
+                    await base44.asServiceRole.entities.Event.update(events[0].id, update);
+                }
+            }
+
+            return Response.json({ success: true, message: 'Event metadata synced' });
         }
 
         // Unknown event type

@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ChevronLeft, ChevronRight, Clock, MapPin, Users, Edit, Trash2, Star, Plus, X, Paperclip } from "lucide-react";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth, addMonths, subMonths, startOfWeek, endOfWeek } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import ImageUpload from "../shared/ImageUpload";
@@ -52,7 +52,11 @@ export default function InteractiveCalendar({ events, onEventClick, onEditEvent,
   };
 
   const createEventMutation = useMutation({
-    mutationFn: (eventData) => base44.entities.Event.create(eventData),
+    mutationFn: async (eventData) => {
+      const { data, error } = await supabase.from('events').insert(eventData).select().single();
+      if (error) throw error;
+      return data;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-staff-events'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });

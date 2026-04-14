@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,9 @@ import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import EventsSectionTabs from "../components/staff/EventsSectionTabs";
+import { useTonightEvent } from "@/hooks/useTonightEvent";
+
+const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 12, business: 24 };
 
 export default function StaffTonightList() {
   const navigate = useNavigate();
@@ -25,91 +29,79 @@ export default function StaffTonightList() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showAddVolunteer, setShowAddVolunteer] = useState(false);
   const [showAddComp, setShowAddComp] = useState(false);
+  const [editingVolunteer, setEditingVolunteer] = useState(null);
+  const [editingComp, setEditingComp] = useState(null);
   const [volunteerForm, setVolunteerForm] = useState({ name: "", email: "", phone: "", role: "", notes: "" });
-  const [compForm, setCompForm] = useState({ name: "", email: "", phone: "", num_tickets: 1, reason: "VIP", notes: "" });
+  const [compForm, setCompForm] = useState({ name: "", email: "", phone: "", role: "VIP", notes: "" });
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'volunteer')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
 
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
-    queryFn: async () => {
-      const now = new Date();
-      
-      // First check if any event is marked as tonight's list
-      const markedEvents = await base44.entities.Event.filter({ is_tonight_list: true });
-      if (markedEvents.length > 0) {
-        const markedEvent = markedEvents[0];
-        const markedDate = new Date(markedEvent.date);
-        
-        // Only use marked event if it's today or in the future
-        if (markedDate >= new Date(now.toDateString())) {
-          return markedEvent;
-        }
-      }
-      
-      // Find the closest upcoming event (today or future only)
-      const allEvents = await base44.entities.Event.list('date', 100);
-      const upcomingEvents = allEvents.filter(e => {
-        const eventDate = new Date(e.date);
-        return eventDate >= new Date(now.toDateString());
-      });
-      
-      if (upcomingEvents.length > 0) {
-        upcomingEvents.sort((a, b) => new Date(a.date) - new Date(b.date));
-        return upcomingEvents[0];
-      }
-      
-      return null;
-    },
-  });
+  React.useEffect(() => {
+    if (user && !hasRole(user, 'volunteer')) {
+      navigate(createPageUrl("StaffDashboard"));
+    }
+  }, [user]);
+
+  const { data: tonightEvent } = useTonightEvent();
 
   const { data: volunteers = [] } = useQuery({
     queryKey: ['tonight-volunteers', tonightEvent?.id],
-    queryFn: () => base44.entities.Volunteer.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('volunteers').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     enabled: !!tonightEvent,
   });
 
   const { data: comps = [] } = useQuery({
     queryKey: ['tonight-comps', tonightEvent?.id],
-    queryFn: () => base44.entities.Comp.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('comps').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     enabled: !!tonightEvent,
   });
 
   const { data: rsvps = [] } = useQuery({
     queryKey: ['tonight-rsvps', tonightEvent?.id],
-    queryFn: () => base44.entities.RSVP.filter({ event_id: tonightEvent.id, status: 'going' }),
+    queryFn: async () => {
+      const { data } = await supabase.from('rsvps').select('*').eq('event_id', tonightEvent.id).eq('status', 'going');
+      return data || [];
+    },
     enabled: !!tonightEvent,
   });
 
   const { data: guestEntries = [] } = useQuery({
     queryKey: ['tonight-guests', tonightEvent?.id],
-    queryFn: () => base44.entities.GuestEntry.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('guest_entries').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     enabled: !!tonightEvent,
   });
 
   const { data: members = [] } = useQuery({
     queryKey: ['all-members'],
-    queryFn: () => base44.entities.Member.list(),
+    queryFn: async () => {
+      const { data } = await supabase.from('members').select('*');
+      return data || [];
+    },
   });
 
   const { data: checkIns = [] } = useQuery({
     queryKey: ['event-checkins', tonightEvent?.id],
-    queryFn: () => base44.entities.EventCheckIn.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('event_check_ins').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     enabled: !!tonightEvent,
   });
 
   const deleteVolunteerMutation = useMutation({
-    mutationFn: (id) => base44.entities.Volunteer.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('volunteers').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tonight-volunteers'] });
       toast.success('Volunteer removed');
@@ -117,7 +109,10 @@ export default function StaffTonightList() {
   });
 
   const deleteCompMutation = useMutation({
-    mutationFn: (id) => base44.entities.Comp.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('comps').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tonight-comps'] });
       toast.success('Comp removed');
@@ -125,7 +120,10 @@ export default function StaffTonightList() {
   });
 
   const deleteRsvpMutation = useMutation({
-    mutationFn: (id) => base44.entities.RSVP.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('rsvps').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tonight-rsvps'] });
       toast.success('RSVP removed');
@@ -138,12 +136,14 @@ export default function StaffTonightList() {
       if (guest) {
         const member = members.find(m => m.created_by === guest.member_email);
         if (member) {
-          await base44.entities.Member.update(member.id, {
-            guests_remaining: member.guests_remaining + 1
-          });
+          const used = member.guests_used_this_year || 0;
+          await supabase.from('members').update({
+            guests_used_this_year: Math.max(0, used - 1)
+          }).eq('id', member.id);
         }
       }
-      return base44.entities.GuestEntry.delete(guestId);
+      const { error } = await supabase.from('guest_entries').delete().eq('id', guestId);
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tonight-guests'] });
@@ -153,33 +153,75 @@ export default function StaffTonightList() {
   });
 
   const createVolunteerMutation = useMutation({
-    mutationFn: (data) => base44.entities.Volunteer.create({
-      ...data,
-      event_id: tonightEvent.id,
-      status: 'pending',
-    }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('volunteers').insert({
+        ...data,
+        event_id: tonightEvent.id,
+        status: 'pending',
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tonight-volunteers'] });
       setShowAddVolunteer(false);
+      setEditingVolunteer(null);
       setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "" });
       toast.success('Volunteer added');
     },
     onError: (error) => toast.error(`Failed to add volunteer: ${error.message}`),
   });
 
+  const updateVolunteerMutation = useMutation({
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('volunteers').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tonight-volunteers'] });
+      setShowAddVolunteer(false);
+      setEditingVolunteer(null);
+      setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "" });
+      toast.success('Volunteer updated');
+    },
+    onError: (error) => toast.error(`Failed to update: ${error.message}`),
+  });
+
   const createCompMutation = useMutation({
-    mutationFn: (data) => base44.entities.Comp.create({
-      ...data,
-      event_id: tonightEvent.id,
-      status: 'pending',
-    }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('comps').insert({
+        ...data,
+        event_id: tonightEvent.id,
+        status: 'pending',
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tonight-comps'] });
       setShowAddComp(false);
-      setCompForm({ name: "", email: "", phone: "", num_tickets: 1, reason: "VIP", notes: "" });
+      setEditingComp(null);
+      setCompForm({ name: "", email: "", phone: "", role: "VIP", notes: "" });
       toast.success('Comp added');
     },
     onError: (error) => toast.error(`Failed to add comp: ${error.message}`),
+  });
+
+  const updateCompMutation = useMutation({
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('comps').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tonight-comps'] });
+      setShowAddComp(false);
+      setEditingComp(null);
+      setCompForm({ name: "", email: "", phone: "", role: "VIP", notes: "" });
+      toast.success('Comp updated');
+    },
+    onError: (error) => toast.error(`Failed to update: ${error.message}`),
   });
 
   if (!user) return null;
@@ -321,7 +363,7 @@ export default function StaffTonightList() {
                                 {member.membership_tier}
                               </Badge>
                               <span className="text-green-400 text-xs">
-                                {member.guests_remaining} guests left
+                                {Math.max(0, (GUEST_LIMITS[member.membership_tier] || 0) - (member.guests_used_this_year || 0))} guests left
                               </span>
                             </div>
                           );
@@ -354,6 +396,30 @@ export default function StaffTonightList() {
                         className="text-red-400 hover:text-red-300"
                       >
                         <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
+                    {type === 'volunteer' && (
+                      <Button
+                        onClick={() => {
+                          setEditingVolunteer(item);
+                          setVolunteerForm({ name: item.name || '', email: item.email || '', phone: item.phone || '', role: item.role || '', notes: item.notes || '' });
+                          setShowAddVolunteer(true);
+                        }}
+                        size="sm" variant="outline" className="border-white/[0.08] text-[#727CFF]"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                    )}
+                    {type === 'comp' && (
+                      <Button
+                        onClick={() => {
+                          setEditingComp(item);
+                          setCompForm({ name: item.name || '', email: item.email || '', phone: item.phone || '', role: item.role || 'VIP', notes: item.notes || '' });
+                          setShowAddComp(true);
+                        }}
+                        size="sm" variant="outline" className="border-white/[0.08] text-[#727CFF]"
+                      >
+                        <Edit className="w-4 h-4" />
                       </Button>
                     )}
                   </div>
@@ -451,7 +517,11 @@ export default function StaffTonightList() {
             <div className="mb-4 flex justify-between items-center">
               <span className="text-xl font-bold text-white">Volunteers</span>
               <Button
-                onClick={() => setShowAddVolunteer(true)}
+                onClick={() => {
+                  setEditingVolunteer(null);
+                  setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "" });
+                  setShowAddVolunteer(true);
+                }}
                 className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
                 <Plus className="w-4 h-4 mr-2" />
@@ -465,7 +535,11 @@ export default function StaffTonightList() {
             <div className="mb-4 flex justify-between items-center">
               <span className="text-xl font-bold text-white">Comps</span>
               <Button
-                onClick={() => setShowAddComp(true)}
+                onClick={() => {
+                  setEditingComp(null);
+                  setCompForm({ name: "", email: "", phone: "", role: "VIP", notes: "" });
+                  setShowAddComp(true);
+                }}
                 className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
                 <Plus className="w-4 h-4 mr-2" />
@@ -498,11 +572,14 @@ export default function StaffTonightList() {
         </Tabs>
       </div>
 
-      {/* Add Volunteer Dialog */}
-      <Dialog open={showAddVolunteer} onOpenChange={setShowAddVolunteer}>
+      {/* Add/Edit Volunteer Dialog */}
+      <Dialog open={showAddVolunteer} onOpenChange={(open) => {
+        setShowAddVolunteer(open);
+        if (!open) { setEditingVolunteer(null); setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "" }); }
+      }}>
         <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-white text-2xl">Add Volunteer</DialogTitle>
+            <DialogTitle className="text-white text-2xl">{editingVolunteer ? 'Edit Volunteer' : 'Add Volunteer'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-4">
             <div>
@@ -553,22 +630,31 @@ export default function StaffTonightList() {
                 Cancel
               </Button>
               <Button
-                onClick={() => createVolunteerMutation.mutate(volunteerForm)}
-                disabled={!volunteerForm.name || !volunteerForm.email || createVolunteerMutation.isPending}
+                onClick={() => {
+                  if (editingVolunteer) {
+                    updateVolunteerMutation.mutate({ id: editingVolunteer.id, data: volunteerForm });
+                  } else {
+                    createVolunteerMutation.mutate(volunteerForm);
+                  }
+                }}
+                disabled={!volunteerForm.name || !volunteerForm.email}
                 className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
-                {createVolunteerMutation.isPending ? 'Adding...' : 'Add Volunteer'}
+                {editingVolunteer ? 'Update Volunteer' : 'Add Volunteer'}
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
 
-      {/* Add Comp Dialog */}
-      <Dialog open={showAddComp} onOpenChange={setShowAddComp}>
+      {/* Add/Edit Comp Dialog */}
+      <Dialog open={showAddComp} onOpenChange={(open) => {
+        setShowAddComp(open);
+        if (!open) { setEditingComp(null); setCompForm({ name: "", email: "", phone: "", role: "VIP", notes: "" }); }
+      }}>
         <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-white text-2xl">Add Comp</DialogTitle>
+            <DialogTitle className="text-white text-2xl">{editingComp ? 'Edit Comp' : 'Add Comp'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-4">
             <div>
@@ -596,33 +682,21 @@ export default function StaffTonightList() {
                 className="bg-white/[0.05] border-white/[0.08] text-white"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm text-[#727CFF] mb-2">Tickets *</label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={compForm.num_tickets}
-                  onChange={(e) => setCompForm({...compForm, num_tickets: parseInt(e.target.value) || 1})}
-                  className="bg-white/[0.05] border-white/[0.08] text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-[#727CFF] mb-2">Reason *</label>
-                <select
-                  value={compForm.reason}
-                  onChange={(e) => setCompForm({...compForm, reason: e.target.value})}
-                  className="w-full rounded-md bg-white/[0.05] border border-white/[0.08] text-white px-3 py-2 text-sm"
-                >
-                  <option value="VIP">VIP</option>
-                  <option value="Press">Press</option>
-                  <option value="Partner">Partner</option>
-                  <option value="Speaker">Speaker</option>
-                  <option value="Sponsor">Sponsor</option>
-                  <option value="Staff">Staff</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Reason / Role *</label>
+              <select
+                value={compForm.role}
+                onChange={(e) => setCompForm({...compForm, role: e.target.value})}
+                className="w-full rounded-md bg-white/[0.05] border border-white/[0.08] text-white px-3 py-2 text-sm"
+              >
+                <option value="VIP">VIP</option>
+                <option value="Press">Press</option>
+                <option value="Partner">Partner</option>
+                <option value="Speaker">Speaker</option>
+                <option value="Sponsor">Sponsor</option>
+                <option value="Staff">Staff</option>
+                <option value="Other">Other</option>
+              </select>
             </div>
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
@@ -637,11 +711,17 @@ export default function StaffTonightList() {
                 Cancel
               </Button>
               <Button
-                onClick={() => createCompMutation.mutate(compForm)}
-                disabled={!compForm.name || createCompMutation.isPending}
+                onClick={() => {
+                  if (editingComp) {
+                    updateCompMutation.mutate({ id: editingComp.id, data: compForm });
+                  } else {
+                    createCompMutation.mutate(compForm);
+                  }
+                }}
+                disabled={!compForm.name}
                 className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
-                {createCompMutation.isPending ? 'Adding...' : 'Add Comp'}
+                {editingComp ? 'Update Comp' : 'Add Comp'}
               </Button>
             </div>
           </div>

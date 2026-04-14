@@ -1,20 +1,55 @@
-import React from "react";
+import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Settings, DollarSign, Database, Image as ImageIcon } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Settings, DollarSign, Database, Image as ImageIcon, Users, Calendar, Shield, ExternalLink } from "lucide-react";
 import { createPageUrl } from "@/utils";
+import { hasRole } from "@/lib/roles";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/AuthContext";
+
+// Lazy load admin sub-pages inline
+import AdminPlans from "./AdminPlans";
+import AdminSubscriptions from "./AdminSubscriptions";
+import StaffSync from "./StaffSync";
 
 export default function StaffAdmin() {
   const navigate = useNavigate();
   const location = useLocation();
   
+  const { user } = useAuth();
+
+  const isAdmin = hasRole(user, 'admin');
+
   // Determine which tab based on URL hash
   const hash = location.hash || "#plans";
   const activeTab = hash.replace("#", "") || "plans";
 
   const handleTabChange = (tab) => {
-    navigate(`${createPageUrl("Admin")}#${tab}`);
+    navigate(`${createPageUrl("StaffAdmin")}#${tab}`);
   };
+
+  if (!user) return null;
+
+  if (!isAdmin) {
+    return (
+      <div className="d216-page">
+        <div className="d216-main">
+          <div className="d216-content-narrow">
+            <Card className="bg-gradient-to-br from-red-900/20 to-transparent border-red-500/50 p-12 text-center">
+              <Shield className="w-16 h-16 text-red-400 mx-auto mb-4" />
+              <h2 className="text-2xl font-bold text-white mb-3">Admin Access Required</h2>
+              <p className="text-red-300 mb-6">You need admin privileges to access this page.</p>
+              <Button onClick={() => navigate(createPageUrl("StaffDashboard"))} className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white">
+                Back to Dashboard
+              </Button>
+            </Card>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="d216-page">
@@ -25,8 +60,44 @@ export default function StaffAdmin() {
             <p className="text-gray-400">Manage plans, subscriptions, data sync, and media library</p>
           </div>
 
+          {/* Admin Quick Shortcuts */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <Card
+              className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4 cursor-pointer hover:border-[#3210FC] transition-all"
+              onClick={() => navigate(createPageUrl("StaffEvents"))}
+            >
+              <Calendar className="w-6 h-6 text-[#727CFF] mb-2" />
+              <p className="text-white text-sm font-medium">Events</p>
+              <p className="text-[#727CFF] text-xs">Manage events</p>
+            </Card>
+            <Card
+              className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4 cursor-pointer hover:border-[#3210FC] transition-all"
+              onClick={() => navigate(createPageUrl("StaffManage"))}
+            >
+              <Users className="w-6 h-6 text-[#727CFF] mb-2" />
+              <p className="text-white text-sm font-medium">People</p>
+              <p className="text-[#727CFF] text-xs">Members, volunteers, vendors</p>
+            </Card>
+            <Card
+              className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4 cursor-pointer hover:border-[#3210FC] transition-all"
+              onClick={() => navigate(createPageUrl("MediaLibrary"))}
+            >
+              <ImageIcon className="w-6 h-6 text-[#727CFF] mb-2" />
+              <p className="text-white text-sm font-medium">Media</p>
+              <p className="text-[#727CFF] text-xs">Media library</p>
+            </Card>
+            <Card
+              className="bg-gradient-to-br from-[#3210FC]/20 to-transparent border-white/[0.08] p-4 cursor-pointer hover:border-[#3210FC] transition-all"
+              onClick={() => navigate(createPageUrl("StaffDoorSales"))}
+            >
+              <ExternalLink className="w-6 h-6 text-[#727CFF] mb-2" />
+              <p className="text-white text-sm font-medium">Door Sales</p>
+              <p className="text-[#727CFF] text-xs">QR codes & tickets</p>
+            </Card>
+          </div>
+
           <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-            <TabsList className="grid grid-cols-4 w-full gap-2 bg-gray-900 border border-gray-800 p-1 h-auto">
+            <TabsList className="grid grid-cols-3 w-full gap-2 bg-gray-900 border border-gray-800 p-1 h-auto">
               <TabsTrigger value="plans" className="text-xs sm:text-sm flex items-center justify-center gap-1 py-2">
                 <DollarSign className="w-4 h-4" />
                 <span className="hidden sm:inline">Plans</span>
@@ -39,21 +110,19 @@ export default function StaffAdmin() {
                 <Database className="w-4 h-4" />
                 <span className="hidden sm:inline">Sync</span>
               </TabsTrigger>
-              <TabsTrigger value="media" className="text-xs sm:text-sm flex items-center justify-center gap-1 py-2">
-                <ImageIcon className="w-4 h-4" />
-                <span className="hidden sm:inline">Media</span>
-              </TabsTrigger>
             </TabsList>
 
-            <div className="mt-6 text-gray-400 text-sm text-center py-8">
-              <p>Select a tab above to manage admin settings</p>
-              <div className="mt-4 space-y-2 text-left">
-                <a href={createPageUrl("AdminPlans")} className="block text-blue-400 hover:text-blue-300">→ Manage Plans</a>
-                <a href={createPageUrl("AdminSubscriptions")} className="block text-blue-400 hover:text-blue-300">→ Manage Subscriptions</a>
-                <a href={createPageUrl("StaffSync")} className="block text-blue-400 hover:text-blue-300">→ Data Sync</a>
-                <a href={createPageUrl("MediaLibrary")} className="block text-blue-400 hover:text-blue-300">→ Media Library</a>
-              </div>
-            </div>
+            <TabsContent value="plans" className="mt-6">
+              <AdminPlans />
+            </TabsContent>
+
+            <TabsContent value="subscriptions" className="mt-6">
+              <AdminSubscriptions />
+            </TabsContent>
+
+            <TabsContent value="sync" className="mt-6">
+              <StaffSync />
+            </TabsContent>
           </Tabs>
         </div>
       </div>

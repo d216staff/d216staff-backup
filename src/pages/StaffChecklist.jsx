@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { useTonightEvent } from "@/hooks/useTonightEvent";
 
 export default function StaffChecklist() {
   const navigate = useNavigate();
@@ -24,56 +26,54 @@ export default function StaffChecklist() {
   const [showAddTask, setShowAddTask] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'volunteer')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
 
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
-    queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
-    },
-    initialData: null,
-  });
+  React.useEffect(() => {
+    if (user && !hasRole(user, 'volunteer')) {
+      navigate(createPageUrl("StaffDashboard"));
+    }
+  }, [user]);
+
+  const { data: tonightEvent } = useTonightEvent();
 
   const { data: tasks } = useQuery({
     queryKey: ['checklist-tasks', tonightEvent?.id],
-    queryFn: () => base44.entities.EventChecklistTask.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('event_checklist_tasks').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     initialData: [],
     enabled: !!tonightEvent,
   });
 
   const { data: volunteers } = useQuery({
     queryKey: ['event-volunteers', tonightEvent?.id],
-    queryFn: () => base44.entities.Volunteer.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('volunteers').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     initialData: [],
     enabled: !!tonightEvent,
   });
 
   const createTaskMutation = useMutation({
-    mutationFn: (data) => base44.entities.EventChecklistTask.create({
-      ...data,
-      event_id: tonightEvent.id,
-      is_completed: false
-    }),
+    mutationFn: async (data) => {
+      const { data: task, error } = await supabase.from('event_checklist_tasks').insert({
+        ...data,
+        event_id: tonightEvent.id,
+        is_completed: false
+      }).select().single();
+      if (error) throw error;
+      return task;
+    },
     onSuccess: async (task) => {
       queryClient.invalidateQueries({ queryKey: ['checklist-tasks'] });
       setShowAddTask(false);
-      setEditingTask(null); // Clear editing task state
+      setEditingTask(null);
       toast.success('Task added!');
       
-      // Send notification if assigned to volunteer
       if (task.assigned_volunteer_email) {
-        await base44.entities.Notification.create({
+        await supabase.from('notifications').insert({
           user_email: task.assigned_volunteer_email,
           title: "Task Assigned",
           message: `You've been assigned: ${task.task_name}`,
@@ -108,7 +108,7 @@ export default function StaffChecklist() {
       ];
 
       const promises = defaultTasks.map(task => 
-        base44.entities.EventChecklistTask.create({
+        supabase.from('event_checklist_tasks').insert({
           ...task,
           event_id: tonightEvent.id,
           is_completed: false
@@ -127,7 +127,11 @@ export default function StaffChecklist() {
   });
 
   const updateTaskMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.EventChecklistTask.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('event_checklist_tasks').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['checklist-tasks'] });
       setShowAddTask(false);
@@ -137,7 +141,10 @@ export default function StaffChecklist() {
   });
 
   const deleteTaskMutation = useMutation({
-    mutationFn: (id) => base44.entities.EventChecklistTask.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('event_checklist_tasks').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['checklist-tasks'] });
       toast.success('Task deleted!');
@@ -157,7 +164,7 @@ export default function StaffChecklist() {
 
     // Notify volunteer if task completed
     if (isCompleting && task.assigned_volunteer_email) {
-      await base44.entities.Notification.create({
+      await supabase.from('notifications').insert({
         user_email: task.assigned_volunteer_email,
         title: "Task Completed",
         message: `Your task "${task.task_name}" has been marked as complete!`,

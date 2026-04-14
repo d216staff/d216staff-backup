@@ -44,6 +44,13 @@ const TABLE_MAP: Record<string, string> = {
   VolunteerAssignment: 'volunteer_assignments',
   VolunteerRole: 'volunteer_roles',
   VolunteerShift: 'volunteer_shifts',
+  DiscountCode: 'discount_codes',
+  TicketRevenue: 'ticket_revenue',
+  WpOrder: 'wp_orders',
+  WpProduct: 'wp_products',
+  WpCoupon: 'wp_coupons',
+  CircleSpace: 'circle_spaces',
+  CirclePost: 'circle_posts',
 };
 
 // ── Helpers ──────────────────────────────────────────────────
@@ -217,4 +224,32 @@ export function createClientFromRequest(req: Request) {
       },
     },
   };
+}
+
+// ── Fetch with retry (exponential backoff) ───────────────────
+
+export async function fetchWithRetry(
+  url: string,
+  options?: RequestInit,
+  { retries = 3, baseDelay = 1000 } = {},
+): Promise<Response> {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const resp = await fetch(url, options);
+      // Retry on 429 / 5xx, but not on 4xx client errors
+      if (resp.ok || (resp.status >= 400 && resp.status < 500 && resp.status !== 429)) {
+        return resp;
+      }
+      lastError = new Error(`HTTP ${resp.status}: ${resp.statusText}`);
+    } catch (err: any) {
+      lastError = err;
+    }
+    if (attempt < retries) {
+      const delay = baseDelay * Math.pow(2, attempt);
+      console.log(`[fetchWithRetry] attempt ${attempt + 1} failed, retrying in ${delay}ms…`);
+      await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+  throw lastError ?? new Error('fetchWithRetry: all attempts failed');
 }

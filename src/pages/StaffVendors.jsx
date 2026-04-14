@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import {
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { useTonightEvent } from "@/hooks/useTonightEvent";
 
 export default function StaffVendors() {
   const navigate = useNavigate();
@@ -27,47 +29,46 @@ export default function StaffVendors() {
   const [selectedVendorId, setSelectedVendorId] = useState("");
   const [editingCheckIn, setEditingCheckIn] = useState(null);
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'manager')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
 
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
-    queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
-    },
-    initialData: null,
-  });
+  React.useEffect(() => {
+    if (user && !hasRole(user, 'manager')) {
+      navigate(createPageUrl("StaffDashboard"));
+    }
+  }, [user]);
+
+  const { data: tonightEvent } = useTonightEvent();
 
   const { data: vendors } = useQuery({
     queryKey: ['all-vendors'],
-    queryFn: () => base44.entities.Vendor.filter({ is_active: true }),
+    queryFn: async () => {
+      const { data } = await supabase.from('vendors').select('*').eq('is_active', true);
+      return data || [];
+    },
     initialData: [],
   });
 
   const { data: vendorCheckIns } = useQuery({
     queryKey: ['vendor-checkins', tonightEvent?.id],
-    queryFn: () => base44.entities.VendorCheckIn.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('vendor_check_ins').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     initialData: [],
     enabled: !!tonightEvent,
   });
 
   const checkInMutation = useMutation({
-    mutationFn: (data) => base44.entities.VendorCheckIn.create({
-      ...data,
-      event_id: tonightEvent.id,
-      check_in_time: new Date().toISOString(),
-      status: 'checked_in'
-    }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('vendor_check_ins').insert({
+        ...data,
+        event_id: tonightEvent.id,
+        check_in_time: new Date().toISOString(),
+        status: 'checked_in'
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
       setShowCheckIn(false);
@@ -78,7 +79,11 @@ export default function StaffVendors() {
   });
 
   const updateCheckInMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.VendorCheckIn.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('vendor_check_ins').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
       setShowCheckIn(false);
@@ -88,7 +93,10 @@ export default function StaffVendors() {
   });
 
   const deleteCheckInMutation = useMutation({
-    mutationFn: (id) => base44.entities.VendorCheckIn.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('vendor_check_ins').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
       toast.success('Vendor check-in removed');
@@ -96,10 +104,14 @@ export default function StaffVendors() {
   });
 
   const updateStatusMutation = useMutation({
-    mutationFn: ({ id, status }) => base44.entities.VendorCheckIn.update(id, {
-      status,
-      check_out_time: status === 'checked_out' ? new Date().toISOString() : null
-    }),
+    mutationFn: async ({ id, status }) => {
+      const { data: result, error } = await supabase.from('vendor_check_ins').update({
+        status,
+        check_out_time: status === 'checked_out' ? new Date().toISOString() : null
+      }).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
       toast.success('Status updated!');
@@ -373,7 +385,6 @@ export default function StaffVendors() {
                   value={selectedVendorId}
                   onValueChange={setSelectedVendorId}
                   required
-                  disabled={!!editingCheckIn} // Disable vendor selection when editing
                 >
                   <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue placeholder="Select vendor..." />

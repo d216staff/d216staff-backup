@@ -1,6 +1,6 @@
 
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,11 @@ export default function ImageUpload({ value, onChange, label = "Image" }) {
 
   const { data: mediaFiles } = useQuery({
     queryKey: ['media-files'],
-    queryFn: () => base44.entities.MediaFile.filter({ file_type: 'image' }),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('media_files').select('*').eq('file_type', 'image');
+      if (error) throw error;
+      return data;
+    },
     initialData: [],
   });
 
@@ -26,25 +30,29 @@ export default function ImageUpload({ value, onChange, label = "Image" }) {
 
     setUploading(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      const fileName = `${Date.now()}-${file.name}`;
+      const { data: uploadData, error: uploadError } = await supabase.storage.from('media').upload(fileName, file);
+      if (uploadError) throw uploadError;
+      const { data: { publicUrl } } = supabase.storage.from('media').getPublicUrl(fileName);
       
-      console.log('File uploaded successfully:', file_url);
+      console.log('File uploaded successfully:', publicUrl);
       
       // Save to media library
       try {
-        await base44.entities.MediaFile.create({
+        const { error: createError } = await supabase.from('media_files').insert({
           title: file.name,
-          file_url,
+          file_url: publicUrl,
           file_type: 'image',
           file_size: file.size,
           category: 'general'
-        });
+        }).select().single();
+        if (createError) throw createError;
       } catch (err) {
         console.error('Failed to save to media library:', err);
-        // Continue anyway since we have the file_url
+        // Continue anyway since we have the publicUrl
       }
 
-      onChange(file_url);
+      onChange(publicUrl);
       setShowDialog(false);
       toast.success('Image uploaded successfully!');
     } catch (error) {

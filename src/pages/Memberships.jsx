@@ -1,5 +1,5 @@
 import React from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,8 @@ export default function Memberships() {
   const { data: plans, isLoading } = useQuery({
     queryKey: ['active-subscription-plans'],
     queryFn: async () => {
-      const allPlans = await base44.entities.SubscriptionPlan.list('sort_order');
+      const { data } = await supabase.from('subscription_plans').select('*').order('sort_order', { ascending: true });
+      const allPlans = data || [];
       return allPlans.filter(p => p.is_active);
     },
     initialData: [],

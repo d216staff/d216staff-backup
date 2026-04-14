@@ -1,13 +1,14 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, Lock, ArrowLeft, Loader2, Check, CreditCard, Mail } from "lucide-react";
+import { CheckCircle, Lock, ArrowLeft, Loader2, Check, CreditCard, Mail, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -30,6 +31,7 @@ export default function Checkout() {
   const [processing, setProcessing] = useState(false);
   const [orderComplete, setOrderComplete] = useState(false);
   const [orderId, setOrderId] = useState(null);
+  const [paymentError, setPaymentError] = useState(null);
   const [acceptJsLoaded, setAcceptJsLoaded] = useState(false);
   const acceptJsLoadedRef = useRef(false);
 
@@ -75,16 +77,13 @@ export default function Checkout() {
     country: 'USA',
   });
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   // Fetch the actual subscription plan from database
   const { data: selectedPlan, isLoading: planLoading } = useQuery({
     queryKey: ['selected-plan', tier],
     queryFn: async () => {
-      const plans = await base44.entities.SubscriptionPlan.filter({ tier_id: tier, is_active: true });
+      const { data: plans } = await supabase.from('subscription_plans').select('*').eq('tier_id', tier).eq('is_active', true);
       return plans[0] || null;
     },
     enabled: checkoutType === 'membership',
@@ -92,7 +91,10 @@ export default function Checkout() {
 
   const { data: cartItems } = useQuery({
     queryKey: ['cart-items', user?.email],
-    queryFn: () => base44.entities.CartItem.filter({ user_email: user.email }),
+    queryFn: async () => {
+      const { data } = await supabase.from('cart_items').select('*').eq('user_email', user.email);
+      return data || [];
+    },
     initialData: [],
     enabled: !!user && checkoutType === 'shop',
   });
@@ -163,7 +165,7 @@ export default function Checkout() {
 
       // Save address, proceed to payment step
       try {
-        await base44.entities.Address.create({
+        await supabase.from('addresses').insert({
           user_email: formData.email,
           type: 'billing',
           street_address: formData.street_address,
@@ -186,6 +188,7 @@ export default function Checkout() {
       }
 
       setProcessing(true);
+      setPaymentError(null);
       try {
         // Step 1: Tokenize via Accept.js (client-side — card data never hits our server)
         const opaqueData = await tokenizeAndPay();
@@ -216,7 +219,8 @@ export default function Checkout() {
             : { tier, cycle }),
         };
 
-        const result = await base44.functions.invoke('processPayment', paymentData);
+        const { data: result, error } = await supabase.functions.invoke('process-payment', { body: paymentData });
+        if (error) throw error;
 
         if (result.success) {
           setOrderId(result.order_number);
@@ -227,7 +231,13 @@ export default function Checkout() {
         }
       } catch (err) {
         console.error('Payment error:', err);
-        toast.error(`Payment failed: ${err.message}`);
+        const friendlyMessage = err.message?.includes('Accept.js')
+          ? 'Payment system failed to load. Please refresh and try again.'
+          : err.message?.includes('network') || err.message?.includes('fetch')
+          ? 'Network error — please check your connection and try again.'
+          : err.message || 'Payment could not be processed. Please try again.';
+        setPaymentError(friendlyMessage);
+        toast.error('Payment failed');
       } finally {
         setProcessing(false);
       }
@@ -633,6 +643,24 @@ export default function Checkout() {
                     </motion.div>
                   )}
                 </AnimatePresence>
+
+                {/* Payment Error Banner */}
+                {paymentError && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="bg-red-500/10 border border-red-500/30 rounded-lg p-4"
+                  >
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-red-400 font-medium text-sm">Payment Failed</p>
+                        <p className="text-red-400/80 text-sm mt-1">{paymentError}</p>
+                        <p className="text-white/40 text-xs mt-2">Your card has not been charged. You can update your details and try again.</p>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
 
                 {/* Form Actions */}
                 <div className="flex gap-3 pt-4">

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,19 +23,23 @@ export default function AdminSubscriptions() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me(),
-  });
+  const { user } = useAuth();
 
   const { data: subscriptions, isLoading } = useQuery({
     queryKey: ['all-subscriptions'],
-    queryFn: () => base44.entities.Subscription.list('-created_date'),
+    queryFn: async () => {
+      const { data } = await supabase.from('subscriptions').select('*').order('created_date', { ascending: false });
+      return data || [];
+    },
     initialData: [],
   });
 
   const createSubscriptionMutation = useMutation({
-    mutationFn: (data) => base44.entities.Subscription.create(data),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('subscriptions').insert(data).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-subscriptions'] });
       setShowForm(false);
@@ -44,7 +49,11 @@ export default function AdminSubscriptions() {
   });
 
   const updateSubscriptionMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Subscription.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('subscriptions').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-subscriptions'] });
       setShowForm(false);
@@ -54,7 +63,10 @@ export default function AdminSubscriptions() {
   });
 
   const deleteSubscriptionMutation = useMutation({
-    mutationFn: (id) => base44.entities.Subscription.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('subscriptions').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-subscriptions'] });
       toast.success('Subscription deleted!');

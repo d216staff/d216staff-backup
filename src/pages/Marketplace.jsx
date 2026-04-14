@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,19 +38,23 @@ export default function Marketplace() {
 
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   const { data: vendors, isLoading } = useQuery({
     queryKey: ['vendors'],
-    queryFn: () => base44.entities.Vendor.list('-created_date'),
+    queryFn: async () => {
+      const { data } = await supabase.from('vendors').select('*').order('created_date', { ascending: false });
+      return data || [];
+    },
     initialData: [],
   });
 
   const createVendorMutation = useMutation({
-    mutationFn: (data) => base44.entities.Vendor.create(data),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('vendors').insert(data).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendors'] });
       setShowVendorForm(false);
@@ -59,7 +64,11 @@ export default function Marketplace() {
   });
 
   const updateVendorMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Vendor.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('vendors').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendors'] });
       setShowVendorForm(false);
@@ -70,7 +79,10 @@ export default function Marketplace() {
   });
 
   const deleteVendorMutation = useMutation({
-    mutationFn: (id) => base44.entities.Vendor.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('vendors').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendors'] });
       toast.success('Vendor deleted successfully!');

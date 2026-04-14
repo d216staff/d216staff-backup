@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,20 +43,23 @@ export default function Shop() {
 
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   const { data: products, isLoading } = useQuery({
     queryKey: ['products'],
-    queryFn: () => base44.entities.Product.list('-created_date'),
+    queryFn: async () => {
+      const { data } = await supabase.from('products').select('*').order('created_date', { ascending: false });
+      return data || [];
+    },
     initialData: [],
   });
 
   const { data: cartItems } = useQuery({
     queryKey: ['cart-items', user?.email],
-    queryFn: () => base44.entities.CartItem.filter({ user_email: user.email }),
+    queryFn: async () => {
+      const { data } = await supabase.from('cart_items').select('*').eq('user_email', user.email);
+      return data || [];
+    },
     initialData: [],
     enabled: !!user,
   });
@@ -63,7 +67,11 @@ export default function Shop() {
   const isAdmin = user?.role === 'admin';
 
   const createProductMutation = useMutation({
-    mutationFn: (data) => base44.entities.Product.create(data),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('products').insert(data).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] });
       setShowProductForm(false);
@@ -73,7 +81,11 @@ export default function Shop() {
   });
 
   const updateProductMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Product.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('products').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] });
       setShowProductForm(false);
@@ -84,7 +96,10 @@ export default function Shop() {
   });
 
   const deleteProductMutation = useMutation({
-    mutationFn: (id) => base44.entities.Product.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('products').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] });
       toast.success('Product deleted successfully!');
@@ -107,12 +122,14 @@ export default function Shop() {
 
       if (existingItem) {
         // Update quantity
-        return base44.entities.CartItem.update(existingItem.id, {
+        const { data: result } = await supabase.from('cart_items').update({
           quantity: existingItem.quantity + item.quantity
-        });
+        }).eq('id', existingItem.id).select().single();
+        return result;
       } else {
         // Create new cart item
-        return base44.entities.CartItem.create(item);
+        const { data: result } = await supabase.from('cart_items').insert(item).select().single();
+        return result;
       }
     },
     onSuccess: () => {

@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Send, Users, AlertCircle } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { toast } from "sonner";
 
 export default function BulkMessageDialog({ isOpen, onClose, events, roles, assignments }) {
@@ -51,11 +51,13 @@ export default function BulkMessageDialog({ isOpen, onClose, events, roles, assi
     setIsSending(true);
 
     try {
-      const response = await base44.functions.invoke('sendBulkVolunteerMessage', {
-        filter_type: filterType,
-        filter_value: filterValue,
-        subject,
-        message
+      const response = await supabase.functions.invoke('send-bulk-volunteer-message', {
+        body: {
+          filter_type: filterType,
+          filter_value: filterValue,
+          subject,
+          message
+        }
       });
 
       toast.success(response.data.message);

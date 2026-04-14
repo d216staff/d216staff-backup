@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
-import { base44 } from "@/api/base44Client";
 import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageCircle, Send, Users, Hash, Shield, Trash2 } from "lucide-react";
+import { MessageCircle, Send, Users, Hash, Shield, Trash2, Search } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
@@ -16,18 +16,20 @@ import { toast } from "sonner";
 export default function Community() {
   const [selectedChannel, setSelectedChannel] = useState("general");
   const [newMessage, setNewMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [messageLimit, setMessageLimit] = useState(50);
   const navigate = useNavigate();
   
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user, navigateToLogin } = useAuth();
 
   const { data: messages, isLoading } = useQuery({
-    queryKey: ['messages', selectedChannel],
-    queryFn: () => base44.entities.ChatMessage.filter({ channel: selectedChannel }, "-created_date", 50),
+    queryKey: ['messages', selectedChannel, messageLimit],
+    queryFn: async () => {
+      const { data } = await supabase.from('chat_messages').select('*').eq('channel', selectedChannel).order('created_date', { ascending: false }).limit(messageLimit);
+      return data || [];
+    },
     initialData: [],
     enabled: !!user,
   });
@@ -50,7 +52,11 @@ export default function Community() {
   }, [selectedChannel, user, queryClient]);
 
   const sendMessageMutation = useMutation({
-    mutationFn: (messageData) => base44.entities.ChatMessage.create(messageData),
+    mutationFn: async (messageData) => {
+      const { data, error } = await supabase.from('chat_messages').insert(messageData).select().single();
+      if (error) throw error;
+      return data;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['messages', selectedChannel] });
       setNewMessage("");
@@ -58,7 +64,10 @@ export default function Community() {
   });
 
   const deleteMessageMutation = useMutation({
-    mutationFn: (id) => base44.entities.ChatMessage.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('chat_messages').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['messages', selectedChannel] });
       toast.success('Message deleted');
@@ -77,6 +86,13 @@ export default function Community() {
   };
 
   const isAdmin = user?.role === 'admin';
+
+  const filteredMessages = searchQuery
+    ? messages.filter(m =>
+        m.message?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        m.user_name?.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : messages;
 
   const channels = [
     { id: "general", name: "General", icon: Hash },
@@ -99,7 +115,7 @@ export default function Community() {
           </p>
           <div className="space-y-3">
             <button
-              onClick={() => base44.auth.redirectToLogin(window.location.pathname)}
+              onClick={() => navigateToLogin()}
               className="w-full d216-btn-primary text-white py-3.5 rounded-xl font-medium"
             >
               Sign In
@@ -148,9 +164,32 @@ export default function Community() {
         </Tabs>
       </div>
 
+      {/* Search */}
+      <div className="px-4 mb-3 flex-shrink-0 max-w-5xl mx-auto w-full">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/25" />
+          <Input
+            placeholder="Search messages..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-9 pl-9 bg-white/[0.03] border-white/[0.06] text-white text-sm placeholder:text-white/20 rounded-lg"
+          />
+        </div>
+      </div>
+
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 space-y-2.5 mb-4 max-w-5xl mx-auto w-full">
-        {messages.map((message, index) => (
+        {/* Load more */}
+        {!searchQuery && messages.length >= messageLimit && (
+          <button
+            onClick={() => setMessageLimit(prev => prev + 50)}
+            className="w-full text-center py-2 text-sm text-[#727CFF] hover:text-white transition-colors"
+          >
+            Load older messages...
+          </button>
+        )}
+
+        {filteredMessages.map((message, index) => (
           <motion.div
             key={message.id}
             initial={{ opacity: 0, y: 10 }}
@@ -191,13 +230,13 @@ export default function Community() {
           </motion.div>
         ))}
 
-        {messages.length === 0 && !isLoading && (
+        {filteredMessages.length === 0 && !isLoading && (
           <div className="text-center py-20">
             <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-5">
               <MessageCircle className="w-8 h-8 text-[#727CFF]" />
             </div>
-            <p className="text-white/60 text-lg font-medium mb-1">No messages yet</p>
-            <p className="text-white/30 text-sm">Start the conversation!</p>
+            <p className="text-white/60 text-lg font-medium mb-1">{searchQuery ? 'No messages found' : 'No messages yet'}</p>
+            <p className="text-white/30 text-sm">{searchQuery ? 'Try a different search term' : 'Start the conversation!'}</p>
           </div>
         )}
       </div>

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,28 +20,27 @@ export default function StaffSync() {
     circle: false
   });
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'admin')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
+
+  React.useEffect(() => {
+    if (user && !hasRole(user, 'admin')) {
+      navigate(createPageUrl("StaffDashboard"));
+    }
+  }, [user]);
 
   const { data: members } = useQuery({
     queryKey: ['all-members'],
-    queryFn: () => base44.entities.Member.list(),
+    queryFn: async () => {
+      const { data } = await supabase.from('members').select('*');
+      return data || [];
+    },
     initialData: [],
   });
 
   const { data: syncSettings } = useQuery({
     queryKey: ['sync-settings'],
     queryFn: async () => {
-      const settings = await base44.entities.AppSettings.filter({ setting_key: 'last_sync' });
+      const { data: settings } = await supabase.from('app_settings').select('*').eq('setting_key', 'last_sync');
       return settings[0] || null;
     },
     initialData: null,
@@ -48,8 +48,9 @@ export default function StaffSync() {
 
   const syncWordPressMutation = useMutation({
     mutationFn: async () => {
-      const response = await base44.functions.invoke('syncWordPress');
-      return response.data;
+      const { data: response, error } = await supabase.functions.invoke('sync-wordpress');
+      if (error) throw error;
+      return response;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
@@ -65,8 +66,9 @@ export default function StaffSync() {
 
   const syncCircleMutation = useMutation({
     mutationFn: async () => {
-      const response = await base44.functions.invoke('syncCircleSo');
-      return response.data;
+      const { data: response, error } = await supabase.functions.invoke('sync-circle');
+      if (error) throw error;
+      return response;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });

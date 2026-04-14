@@ -49,6 +49,7 @@ export const PAGE_ACCESS = {
   StaffVendors: 'manager',
   StaffVenues: 'manager',
   StaffVolunteerManagement: 'manager',
+  VendorManagement: 'manager',
   StaffDoorSales: 'manager',
   EventScanner: 'manager',
   EventCheckInAdmin: 'manager',

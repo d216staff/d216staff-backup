@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
@@ -12,10 +12,23 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar as CalendarWidget } from "@/components/ui/calendar";
 import { toast } from "sonner";
-import { ExternalLink, Info, RefreshCw, Calendar } from "lucide-react";
+import { ExternalLink, Info, RefreshCw, Calendar, Clock, CalendarDays, Users, Hash } from "lucide-react";
 import ImageUpload from "../shared/ImageUpload";
-import { addDays, addWeeks, addMonths, format, getDay, setDay } from "date-fns";
+import { addDays, addWeeks, addMonths, format, getDay, setDay, parse, setHours, setMinutes } from "date-fns";
+
+// Time options for the time picker (30-min intervals)
+const TIME_OPTIONS = [];
+for (let h = 0; h < 24; h++) {
+  for (let m = 0; m < 60; m += 30) {
+    const hour12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+    const ampm = h < 12 ? "AM" : "PM";
+    const label = `${hour12}:${String(m).padStart(2, "0")} ${ampm}`;
+    TIME_OPTIONS.push({ value: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`, label });
+  }
+}
 
 const DAYS_OF_WEEK = [
   { value: 0, label: "Sun" },
@@ -29,15 +42,27 @@ const DAYS_OF_WEEK = [
 
 export default function EventFormModal({ event, onClose }) {
   const queryClient = useQueryClient();
-  const formatDateForInput = (dateString) => {
-    if (!dateString) return "";
-    const date = new Date(dateString);
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${year}-${month}-${day}T${hours}:${minutes}`;
+
+  const parseDateParts = (dateString) => {
+    if (!dateString) return { date: null, time: "19:00" };
+    const d = new Date(dateString);
+    return {
+      date: d,
+      time: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+    };
+  };
+
+  const initial = parseDateParts(event?.date);
+
+  const [eventDate, setEventDate] = useState(initial.date);
+  const [eventTime, setEventTime] = useState(initial.time);
+
+  // Combine date + time into ISO string
+  const getCombinedDateTime = (date, time) => {
+    if (!date) return "";
+    const [h, m] = time.split(":").map(Number);
+    const combined = setMinutes(setHours(new Date(date), h), m);
+    return combined.toISOString();
   };
 
   const [formData, setFormData] = useState({
@@ -45,7 +70,7 @@ export default function EventFormModal({ event, onClose }) {
     description: event?.description || "",
     event_type: event?.event_type || "district_house",
     category: event?.category || "workshop",
-    date: formatDateForInput(event?.date),
+    date: getCombinedDateTime(initial.date, initial.time),
     venue_id: event?.venue_id || "",
     location: event?.location || "",
     image_url: event?.image_url || "",
@@ -69,7 +94,8 @@ export default function EventFormModal({ event, onClose }) {
   const { data: venues = [] } = useQuery({
     queryKey: ['venues'],
     queryFn: async () => {
-      const allVenues = await base44.entities.Venue.list();
+      const { data: allVenues, error } = await supabase.from('venues').select('*');
+      if (error) throw error;
       return allVenues.filter(v => v.is_active);
     },
     initialData: [],
@@ -129,7 +155,7 @@ export default function EventFormModal({ event, onClose }) {
   };
 
   const saveMutation = useMutation({
-    mutationFn: (data) => {
+    mutationFn: async (data) => {
       const eventData = {
         ...data,
         speaker_names: data.speaker_names.split(",").map(s => s.trim()).filter(Boolean),
@@ -147,9 +173,13 @@ export default function EventFormModal({ event, onClose }) {
       };
       
       if (event) {
-        return base44.entities.Event.update(event.id, eventData);
+        const { data: updated, error } = await supabase.from('events').update(eventData).eq('id', event.id).select().single();
+        if (error) throw error;
+        return updated;
       } else {
-        return base44.entities.Event.create(eventData);
+        const { data: created, error } = await supabase.from('events').insert(eventData).select().single();
+        if (error) throw error;
+        return created;
       }
     },
     onSuccess: () => {
@@ -171,7 +201,7 @@ export default function EventFormModal({ event, onClose }) {
       const hours = baseTime.getHours();
       const minutes = baseTime.getMinutes();
 
-      const parentEvent = await base44.entities.Event.create({
+      const { data: parentEvent, error: parentError } = await supabase.from('events').insert({
         title: formData.title,
         description: formData.description,
         event_type: formData.event_type,
@@ -187,7 +217,8 @@ export default function EventFormModal({ event, onClose }) {
         recurrence_pattern: formData.recurrence_pattern,
         recurrence_days: formData.recurrence_days,
         recurrence_end_date: formData.recurrence_end_date
-      });
+      }).select().single();
+      if (parentError) throw parentError;
 
       const childEvents = dates.slice(1).map(date => {
         const eventDate = new Date(date);
@@ -210,7 +241,8 @@ export default function EventFormModal({ event, onClose }) {
       });
 
       if (childEvents.length > 0) {
-        await base44.entities.Event.bulkCreate(childEvents);
+        const { error: bulkError } = await supabase.from('events').insert(childEvents);
+        if (bulkError) throw bulkError;
       }
 
       return { count: dates.length };
@@ -300,15 +332,58 @@ export default function EventFormModal({ event, onClose }) {
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm text-[#727CFF] mb-2">Date & Time *</label>
-            <Input
-              type="datetime-local"
-              value={formData.date}
-              onChange={(e) => setFormData({...formData, date: e.target.value})}
-              className="bg-white/[0.05] border-white/[0.08] text-white"
-              required
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2 flex items-center gap-1.5">
+                <CalendarDays className="w-3.5 h-3.5" />
+                Date *
+              </label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-left font-normal bg-white/[0.05] border-white/[0.08] text-white hover:bg-white/[0.08] hover:text-white h-10"
+                  >
+                    <Calendar className="mr-2 h-4 w-4 text-[#727CFF]" />
+                    {eventDate ? format(eventDate, "EEE, MMM d, yyyy") : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0 bg-[#1a1045] border-white/[0.12]" align="start">
+                  <CalendarWidget
+                    mode="single"
+                    selected={eventDate}
+                    onSelect={(day) => {
+                      setEventDate(day);
+                      setFormData({ ...formData, date: getCombinedDateTime(day, eventTime) });
+                    }}
+                    className="text-white"
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                Time *
+              </label>
+              <Select
+                value={eventTime}
+                onValueChange={(val) => {
+                  setEventTime(val);
+                  setFormData({ ...formData, date: getCombinedDateTime(eventDate, val) });
+                }}
+              >
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
+                  <SelectValue placeholder="Select time..." />
+                </SelectTrigger>
+                <SelectContent className="max-h-60">
+                  {TIME_OPTIONS.map(t => (
+                    <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {/* Recurring Event Section */}
@@ -365,13 +440,34 @@ export default function EventFormModal({ event, onClose }) {
                 )}
 
                 <div>
-                  <label className="block text-sm text-[#727CFF] mb-2">Recurrence End Date</label>
-                  <Input
-                    type="date"
-                    value={formData.recurrence_end_date}
-                    onChange={(e) => setFormData({...formData, recurrence_end_date: e.target.value})}
-                    className="bg-white/[0.05] border-white/[0.08] text-white"
-                  />
+                  <label className="block text-sm text-[#727CFF] mb-2 flex items-center gap-1.5">
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    Recurrence End Date
+                  </label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start text-left font-normal bg-white/[0.05] border-white/[0.08] text-white hover:bg-white/[0.08] hover:text-white h-10"
+                      >
+                        <Calendar className="mr-2 h-4 w-4 text-[#727CFF]" />
+                        {formData.recurrence_end_date
+                          ? format(new Date(formData.recurrence_end_date), "EEE, MMM d, yyyy")
+                          : "Pick end date"}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0 bg-[#1a1045] border-white/[0.12]" align="start">
+                      <CalendarWidget
+                        mode="single"
+                        selected={formData.recurrence_end_date ? new Date(formData.recurrence_end_date) : undefined}
+                        onSelect={(day) => {
+                          setFormData({ ...formData, recurrence_end_date: day ? format(day, "yyyy-MM-dd") : "" });
+                        }}
+                        disabled={(date) => eventDate && date < eventDate}
+                        className="text-white"
+                      />
+                    </PopoverContent>
+                  </Popover>
                 </div>
 
                 <div className="flex gap-2">
@@ -456,14 +552,46 @@ export default function EventFormModal({ event, onClose }) {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm text-[#727CFF] mb-2">Max Attendees</label>
-              <Input
-                type="number"
-                value={formData.max_attendees}
-                onChange={(e) => setFormData({...formData, max_attendees: e.target.value})}
-                className="bg-white/[0.05] border-white/[0.08] text-white"
-                placeholder="50"
-              />
+              <label className="block text-sm text-[#727CFF] mb-2 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5" />
+                Max Attendees
+              </label>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 border-white/[0.08] text-[#727CFF] hover:bg-white/[0.08] hover:text-white shrink-0"
+                  onClick={() => {
+                    const val = Math.max(0, (parseInt(formData.max_attendees) || 0) - 5);
+                    setFormData({ ...formData, max_attendees: val || "" });
+                  }}
+                >
+                  −
+                </Button>
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  step="1"
+                  value={formData.max_attendees}
+                  onChange={(e) => setFormData({...formData, max_attendees: e.target.value})}
+                  className="bg-white/[0.05] border-white/[0.08] text-white text-center tabular-nums"
+                  placeholder="50"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 border-white/[0.08] text-[#727CFF] hover:bg-white/[0.08] hover:text-white shrink-0"
+                  onClick={() => {
+                    const val = (parseInt(formData.max_attendees) || 0) + 5;
+                    setFormData({ ...formData, max_attendees: val });
+                  }}
+                >
+                  +
+                </Button>
+              </div>
             </div>
 
             <div>
@@ -498,14 +626,17 @@ export default function EventFormModal({ event, onClose }) {
                 <Input
                   value={formData.eventbrite_id}
                   onChange={(e) => setFormData({...formData, eventbrite_id: e.target.value})}
-                  className="bg-white/[0.05] border-white/[0.08] text-white"
+                  className="bg-white/[0.05] border-white/[0.08] text-white font-mono"
                   placeholder="123456789"
+                  inputMode="numeric"
                 />
               </div>
 
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Eventbrite Full Price URL</label>
                 <Input
+                  type="url"
+                  inputMode="url"
                   value={formData.eventbrite_url}
                   onChange={(e) => setFormData({...formData, eventbrite_url: e.target.value})}
                   className="bg-white/[0.05] border-white/[0.08] text-white"
@@ -516,6 +647,8 @@ export default function EventFormModal({ event, onClose }) {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Eventbrite Discount URL (Online Members)</label>
                 <Input
+                  type="url"
+                  inputMode="url"
                   value={formData.eventbrite_discount_url}
                   onChange={(e) => setFormData({...formData, eventbrite_discount_url: e.target.value})}
                   className="bg-white/[0.05] border-white/[0.08] text-white"
@@ -546,6 +679,8 @@ export default function EventFormModal({ event, onClose }) {
               <div>
                 <label className="block text-sm text-[#727CFF] mb-2">Humanitix Ticket URL</label>
                 <Input
+                  type="url"
+                  inputMode="url"
                   value={formData.humanitix_url}
                   onChange={(e) => setFormData({...formData, humanitix_url: e.target.value})}
                   className="bg-white/[0.05] border-white/[0.08] text-white"

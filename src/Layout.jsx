@@ -1,14 +1,15 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Calendar, User, Menu, X, Grid3x3, Sparkles, ChevronRight, Bell, LayoutDashboard, Users, Settings, ListChecks, ClipboardList, Store, Map, Image as ImageIcon, QrCode, DollarSign, Crown, Ticket, UserCheck, MapPin } from "lucide-react";
+import { Calendar, User, Menu, X, Grid3x3, Sparkles, ChevronRight, Bell, LayoutDashboard, Users, Settings, ListChecks, ClipboardList, Store, Map, Image as ImageIcon, QrCode, DollarSign, Crown, Ticket, UserCheck, MapPin, MessageCircle, CheckSquare, Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
-import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/AuthContext";
+import { useAutoSync } from "@/hooks/useAutoSync";
 import QuickAccessMenu from "./components/shared/QuickAccessMenu";
 import NotificationBell from "./components/shared/NotificationBell";
 import AdminQuickCreate from "./components/shared/AdminQuickCreate";
+import SearchCommand from "./components/shared/SearchCommand";
 import { isAdmin as checkIsAdmin, isManager as checkIsManager, isVolunteer as checkIsVolunteer } from "@/lib/roles";
 
 const navigationItems = [
@@ -25,10 +26,13 @@ const sidebarMainItems = [
   { title: "Tonight's List", url: createPageUrl("StaffTonightList"), icon: ListChecks },
   { title: "Check-In", url: createPageUrl("StaffCheckIn"), icon: QrCode },
   { title: "Door Sales", url: createPageUrl("StaffDoorSales"), icon: Ticket },
+  { title: "Checklist", url: createPageUrl("StaffChecklist"), icon: CheckSquare },
+  { title: "Community", url: createPageUrl("Community"), icon: MessageCircle },
 ];
 
 const sidebarManageItems = [
   { title: "Manage", url: createPageUrl("StaffManage"), icon: Users },
+  { title: "Integrations", url: createPageUrl("IntegrationDashboard"), icon: Plug },
 ];
 
 const menuItems = [
@@ -37,6 +41,8 @@ const menuItems = [
   { title: "Tonight's List", url: createPageUrl("StaffTonightList") },
   { title: "Check-In", url: createPageUrl("StaffCheckIn") },
   { title: "Door Sales", url: createPageUrl("StaffDoorSales") },
+  { title: "Checklist", url: createPageUrl("StaffChecklist") },
+  { title: "Community", url: createPageUrl("Community") },
   { title: "Manage", url: createPageUrl("StaffManage") },
   { title: "Memberships", url: createPageUrl("Memberships") },
   { title: "Profile", url: createPageUrl("Profile") },
@@ -47,14 +53,159 @@ export default function Layout({ children, currentPageName }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [quickAccessOpen, setQuickAccessOpen] = useState(false);
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
+  useAutoSync(user);
 
   const isAdmin = checkIsAdmin(user);
   const isManagerUp = checkIsManager(user);
   const isVolunteerUp = checkIsVolunteer(user);
+
+  // Public pages render without staff chrome (sidebar, bottom nav, cosmic bg)
+  const publicPages = ["Home", "About", "Events", "Videos", "Journal", "ArticleView", "Shop", "Concierge", "Memberships", "EventDetail"];
+  const isPublicPage = publicPages.includes(currentPageName);
+
+  if (isPublicPage) {
+    return (
+      <div className="min-h-screen bg-[#0f0a2e]">
+        {/* Minimal public header */}
+        <header className="sticky top-0 z-50"
+          style={{
+            backdropFilter: 'blur(40px)',
+            WebkitBackdropFilter: 'blur(40px)',
+            background: 'rgba(15, 10, 46, 0.82)',
+            borderBottom: '1px solid rgba(114, 124, 255, 0.12)',
+            boxShadow: '0 4px 24px rgba(0, 0, 0, 0.2)',
+          }}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex justify-between items-center h-[72px]">
+              <Link to={createPageUrl("Home")} className="flex items-center gap-3 group">
+                <img src="/images/logo-icon.png" alt="District 216" className="h-9 w-9 group-hover:scale-110 transition-transform duration-300" />
+                <img src="/images/logo-horizontal.png" alt="District 216" className="h-5 hidden sm:block opacity-90" />
+              </Link>
+              
+              <div className="flex items-center gap-1">
+                {[
+                  { label: "Events", url: createPageUrl("Events") },
+                  { label: "Videos", url: createPageUrl("Videos") },
+                  { label: "Community", url: createPageUrl("Community") },
+                  { label: "About", url: createPageUrl("About") },
+                ].map(link => (
+                  <Link key={link.label} to={link.url}>
+                    <Button variant="ghost" size="sm" className="text-white/60 hover:text-white hover:bg-white/10 rounded-xl text-sm hidden md:inline-flex">
+                      {link.label}
+                    </Button>
+                  </Link>
+                ))}
+
+                {user ? (
+                  <>
+                    {isVolunteerUp && (
+                      <Link to={createPageUrl("StaffDashboard")}>
+                        <Button variant="ghost" size="sm" className="text-[#727CFF] hover:text-white hover:bg-white/10 rounded-xl text-sm font-medium">
+                          Staff Portal
+                        </Button>
+                      </Link>
+                    )}
+                    <Link to={createPageUrl("Profile")}>
+                      <Button size="icon" variant="ghost" className="text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-10 w-10">
+                        <User className="w-[18px] h-[18px]" />
+                      </Button>
+                    </Link>
+                  </>
+                ) : (
+                  <Link to={createPageUrl("Login")}>
+                    <Button size="sm" className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white rounded-xl ml-2">
+                      Sign In
+                    </Button>
+                  </Link>
+                )}
+
+                <button
+                  onClick={() => setMenuOpen(true)}
+                  className="text-white/70 hover:text-white p-2.5 hover:bg-white/10 rounded-xl transition-all duration-200 ml-1 md:hidden"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Mobile menu for public pages */}
+        <AnimatePresence>
+          {menuOpen && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[99] bg-black/50 backdrop-blur-md"
+                onClick={() => setMenuOpen(false)}
+              />
+              <motion.div
+                initial={{ x: "100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "100%" }}
+                transition={{ type: "spring", damping: 30, stiffness: 300 }}
+                className="fixed top-0 right-0 bottom-0 z-[100] w-[300px] max-w-[85vw]"
+                style={{ background: 'rgba(15,10,46,0.98)', borderLeft: '1px solid rgba(114, 124, 255, 0.12)' }}
+              >
+                <div className="flex flex-col h-full">
+                  <div className="p-5 flex justify-end">
+                    <button onClick={() => setMenuOpen(false)} className="text-white/50 hover:text-white p-2 hover:bg-white/10 rounded-xl">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <nav className="flex-1 px-4 space-y-1">
+                    {[
+                      { title: "Home", url: createPageUrl("Home") },
+                      { title: "Events", url: createPageUrl("Events") },
+                      { title: "Videos", url: createPageUrl("Videos") },
+                      { title: "Community", url: createPageUrl("Community") },
+                      { title: "Shop", url: createPageUrl("Shop") },
+                      { title: "Concierge", url: createPageUrl("Concierge") },
+                      { title: "About", url: createPageUrl("About") },
+                      { title: "Memberships", url: createPageUrl("Memberships") },
+                    ].map(item => (
+                      <Link key={item.title} to={item.url} onClick={() => setMenuOpen(false)}
+                        className="block text-white/70 hover:text-white hover:bg-white/[0.06] px-4 py-3 rounded-xl text-[15px]">
+                        {item.title}
+                      </Link>
+                    ))}
+                    {isVolunteerUp && (
+                      <Link to={createPageUrl("StaffDashboard")} onClick={() => setMenuOpen(false)}
+                        className="block text-[#727CFF] hover:text-white hover:bg-white/[0.06] px-4 py-3 rounded-xl text-[15px] font-medium mt-4 border-t border-white/[0.08] pt-4">
+                        Staff Portal
+                      </Link>
+                    )}
+                  </nav>
+                  <div className="p-5">
+                    {user ? (
+                      <Link to={createPageUrl("Profile")} onClick={() => setMenuOpen(false)}>
+                        <button className="w-full border border-white/[0.08] text-white py-3.5 rounded-xl text-sm font-medium hover:bg-white/[0.04] transition-all">
+                          My Profile
+                        </button>
+                      </Link>
+                    ) : (
+                      <Link to={createPageUrl("Login")} onClick={() => setMenuOpen(false)}>
+                        <button className="w-full d216-btn-primary text-white py-3.5 rounded-xl text-sm font-semibold">
+                          Sign In
+                        </button>
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+
+        <main>{children}</main>
+        <SearchCommand isStaff={isVolunteerUp} isAdmin={isAdmin} />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0f0a2e] d216-page-bottom">
@@ -95,7 +246,7 @@ export default function Layout({ children, currentPageName }) {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-[72px]">
-            <Link to={createPageUrl("StaffDashboard")} className="flex items-center gap-3 group">
+            <Link to={createPageUrl("Home")} className="flex items-center gap-3 group">
               <img 
                 src="/images/logo-icon.png"
                 alt="District 216"
@@ -342,6 +493,8 @@ export default function Layout({ children, currentPageName }) {
       <main className="d216-main">
         {children}
       </main>
+
+      <SearchCommand isStaff={isVolunteerUp} isAdmin={isAdmin} />
 
       {/* Bottom Navigation — mobile/tablet only */}
       <nav className="d216-bottom-nav fixed bottom-0 left-0 right-0 z-50"

@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { 
@@ -19,7 +19,7 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
   const userIsVolunteer = checkIsVolunteer(user);
 
   const handleLogout = () => {
-    base44.auth.logout();
+    supabase.auth.signOut();
   };
 
   const adminShortcuts = [
@@ -28,6 +28,8 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "Events", icon: Calendar, url: createPageUrl("StaffEvents"), color: "from-blue-600 to-cyan-600" },
     { title: "Check-In", icon: QrCode, url: createPageUrl("StaffCheckIn"), color: "from-green-600 to-emerald-600" },
     { title: "Tonight", icon: ListChecks, url: createPageUrl("StaffTonightList"), color: "from-violet-600 to-purple-600" },
+    { title: "Checklist", icon: ClipboardList, url: createPageUrl("StaffChecklist"), color: "from-rose-600 to-pink-600" },
+    { title: "Community", icon: MessageCircle, url: createPageUrl("Community"), color: "from-cyan-600 to-teal-600" },
     { title: "Manage", icon: Users, url: createPageUrl("StaffManage"), color: "from-indigo-600 to-blue-600" },
     { title: "Settings", icon: Settings, url: createPageUrl("StaffAdmin"), color: "from-gray-600 to-slate-600" },
     { title: "Roadmap", icon: Map, url: createPageUrl("Roadmap"), color: "from-teal-600 to-cyan-600" },
@@ -38,6 +40,8 @@ export default function QuickAccessMenu({ isOpen, onClose, user }) {
     { title: "Events", icon: Calendar, url: createPageUrl("StaffEvents"), color: "from-blue-600 to-cyan-600" },
     { title: "Check-In", icon: QrCode, url: createPageUrl("StaffCheckIn"), color: "from-green-600 to-emerald-600" },
     { title: "Tonight", icon: ListChecks, url: createPageUrl("StaffTonightList"), color: "from-violet-600 to-purple-600" },
+    { title: "Checklist", icon: ClipboardList, url: createPageUrl("StaffChecklist"), color: "from-rose-600 to-pink-600" },
+    { title: "Community", icon: MessageCircle, url: createPageUrl("Community"), color: "from-cyan-600 to-teal-600" },
     { title: "Manage", icon: Users, url: createPageUrl("StaffManage"), color: "from-orange-600 to-amber-600" },
     { title: "Door Sales", icon: Ticket, url: createPageUrl("StaffDoorSales"), color: "from-amber-600 to-yellow-600" },
     { title: "Profile", icon: User, url: createPageUrl("Profile"), color: "from-slate-600 to-gray-600" },

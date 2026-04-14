@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,19 +26,23 @@ export default function Journal() {
 
   const { data: articles, isLoading } = useQuery({
     queryKey: ['articles'],
-    queryFn: () => base44.entities.Article.list("-published_date"),
+    queryFn: async () => {
+      const { data } = await supabase.from('articles').select('*').order('published_date', { ascending: false });
+      return data || [];
+    },
     initialData: [],
   });
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   const isAdmin = user?.role === 'admin';
 
   const createArticleMutation = useMutation({
-    mutationFn: (data) => base44.entities.Article.create(data),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('articles').insert(data).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['articles'] });
       setShowForm(false);
@@ -47,7 +52,11 @@ export default function Journal() {
   });
 
   const updateArticleMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Article.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('articles').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['articles'] });
       setShowForm(false);
@@ -57,7 +66,10 @@ export default function Journal() {
   });
 
   const deleteArticleMutation = useMutation({
-    mutationFn: (id) => base44.entities.Article.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('articles').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['articles'] });
       toast.success('Article deleted!');

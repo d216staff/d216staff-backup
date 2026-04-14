@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,20 +26,24 @@ export default function EventScanner() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me(),
-  });
+  const { user } = useAuth();
 
   const { data: events } = useQuery({
     queryKey: ['events'],
-    queryFn: () => base44.entities.Event.list('-date'),
+    queryFn: async () => {
+      const { data } = await supabase.from('events').select('*').order('date', { ascending: false });
+      return data || [];
+    },
     initialData: [],
   });
 
   const { data: checkIns } = useQuery({
     queryKey: ['check-ins', selectedEvent?.id],
-    queryFn: () => selectedEvent ? base44.entities.EventCheckIn.filter({ event_id: selectedEvent.id }) : Promise.resolve([]),
+    queryFn: async () => {
+      if (!selectedEvent) return [];
+      const { data } = await supabase.from('event_check_ins').select('*').eq('event_id', selectedEvent.id).is('checked_out_at', null);
+      return data || [];
+    },
     initialData: [],
     enabled: !!selectedEvent,
   });
@@ -46,7 +51,11 @@ export default function EventScanner() {
   // New query to fetch RSVPs for manual check-in
   const { data: rsvps } = useQuery({
     queryKey: ['rsvps', selectedEvent?.id],
-    queryFn: () => selectedEvent ? base44.entities.RSVP.filter({ event_id: selectedEvent.id, status: 'going' }) : Promise.resolve([]),
+    queryFn: async () => {
+      if (!selectedEvent) return [];
+      const { data } = await supabase.from('rsvps').select('*').eq('event_id', selectedEvent.id).eq('status', 'going');
+      return data || [];
+    },
     initialData: [],
     enabled: !!selectedEvent,
   });
@@ -54,37 +63,36 @@ export default function EventScanner() {
   const checkInMutation = useMutation({
     mutationFn: async (checkInIdentifier) => { // Renamed parameter for flexibility
       // Find the RSVP with this check-in code or PIN
-      let rsvps = await base44.entities.RSVP.filter({ check_in_code: checkInIdentifier, event_id: selectedEvent.id });
+      let { data: rsvpResults } = await supabase.from('rsvps').select('*').eq('check_in_code', checkInIdentifier).eq('event_id', selectedEvent.id);
       
       // If not found by check_in_code, try to find by PIN (assuming PIN is also a filterable field)
-      if (rsvps.length === 0) {
-        rsvps = await base44.entities.RSVP.filter({ pin: checkInIdentifier, event_id: selectedEvent.id });
+      if (!rsvpResults || rsvpResults.length === 0) {
+        const { data: pinResults } = await supabase.from('rsvps').select('*').eq('pin', checkInIdentifier).eq('event_id', selectedEvent.id);
+        rsvpResults = pinResults || [];
       }
 
-      if (rsvps.length === 0) {
+      if (rsvpResults.length === 0) {
         throw new Error('Invalid code or not registered for this event'); // More generic message
       }
 
-      const rsvp = rsvps[0];
+      const rsvp = rsvpResults[0];
 
       // Check if already checked in
-      const existingCheckIns = await base44.entities.EventCheckIn.filter({ 
-        event_id: selectedEvent.id,
-        user_email: rsvp.user_email 
-      });
+      const { data: existingCheckIns } = await supabase.from('event_check_ins').select('*').eq('event_id', selectedEvent.id).eq('user_email', rsvp.user_email).is('checked_out_at', null);
 
-      if (existingCheckIns.length > 0) {
+      if (existingCheckIns && existingCheckIns.length > 0) {
         throw new Error('Already checked in');
       }
 
       // Create check-in record
-      const checkIn = await base44.entities.EventCheckIn.create({
+      const { data: checkIn, error } = await supabase.from('event_check_ins').insert({
         event_id: selectedEvent.id,
         user_email: rsvp.user_email,
         user_name: rsvp.user_name || rsvp.user_email, // Use user_name from RSVP if available
         check_in_time: new Date().toISOString(),
         check_in_method: 'qr_code' // Keeping original. If distinction is needed, method should be passed as argument.
-      });
+      }).select().single();
+      if (error) throw error;
 
       return { checkIn, rsvp };
     },
@@ -96,14 +104,16 @@ export default function EventScanner() {
       toast.success(`${rsvp.user_name || rsvp.user_email} checked in successfully!`); // Use user_name for toast
       
       // Send check-in confirmation email (non-blocking)
-      base44.functions.invoke('sendEmail', {
-        type: 'check_in_confirmation',
-        data: {
-          recipient_email: rsvp.user_email,
-          user_name: rsvp.user_name || rsvp.user_email,
-          event_title: selectedEvent?.title,
-          check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-          app_url: window.location.origin
+      supabase.functions.invoke('send-email', {
+        body: {
+          type: 'check_in_confirmation',
+          data: {
+            recipient_email: rsvp.user_email,
+            user_name: rsvp.user_name || rsvp.user_email,
+            event_title: selectedEvent?.title,
+            check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+            app_url: window.location.origin
+          }
         }
       }).catch(err => console.error('Failed to send check-in email:', err));
 
@@ -124,6 +134,38 @@ export default function EventScanner() {
         setShowScanner(false); // Hide scanner after error
         setShowManualCheckIn(false); // Hide manual check-in after error
       }, 3000);
+    },
+  });
+
+  // Direct check-in mutation for manual name-search (no code/PIN required)
+  const manualCheckInMutation = useMutation({
+    mutationFn: async (rsvp) => {
+      const { data: existingCheckIns } = await supabase.from('event_check_ins').select('*').eq('event_id', selectedEvent.id).eq('user_email', rsvp.user_email).is('checked_out_at', null);
+      if (existingCheckIns && existingCheckIns.length > 0) throw new Error('Already checked in');
+
+      const { data: checkIn, error } = await supabase.from('event_check_ins').insert({
+        event_id: selectedEvent.id,
+        user_email: rsvp.user_email,
+        user_name: rsvp.user_name || rsvp.user_email,
+        check_in_time: new Date().toISOString(),
+        check_in_method: 'manual',
+      }).select().single();
+      if (error) throw error;
+      return { checkIn, rsvp };
+    },
+    onSuccess: ({ checkIn, rsvp }) => {
+      queryClient.invalidateQueries({ queryKey: ['check-ins'] });
+      setScanResult({ success: true, data: checkIn });
+      setLastScan(checkIn);
+      toast.success(`${rsvp.user_name || rsvp.user_email} checked in successfully!`);
+      setTimeout(() => {
+        setScanResult(null);
+        setShowManualCheckIn(false);
+      }, 3000);
+    },
+    onError: (error) => {
+      setScanResult({ success: false, error: error.message });
+      toast.error(error.message);
     },
   });
 
@@ -155,7 +197,7 @@ export default function EventScanner() {
 
   // New handler for manual check-in
   const handleManualCheckIn = (rsvp) => {
-    checkInMutation.mutate(rsvp.check_in_code || rsvp.pin);
+    manualCheckInMutation.mutate(rsvp);
   };
 
   return (

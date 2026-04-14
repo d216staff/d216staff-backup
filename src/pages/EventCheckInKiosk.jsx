@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,8 @@ export default function EventCheckInKiosk() {
   const { data: event } = useQuery({
     queryKey: ['event', eventId],
     queryFn: async () => {
-      const events = await base44.entities.Event.list();
+      const { data } = await supabase.from('events').select('*');
+      const events = data || [];
       return events.find(e => e.id === eventId);
     },
     enabled: !!eventId,
@@ -31,20 +32,30 @@ export default function EventCheckInKiosk() {
 
   const { data: rsvps } = useQuery({
     queryKey: ['rsvps', eventId],
-    queryFn: () => base44.entities.RSVP.filter({ event_id: eventId, status: 'going' }),
+    queryFn: async () => {
+      const { data } = await supabase.from('rsvps').select('*').eq('event_id', eventId).eq('status', 'going');
+      return data || [];
+    },
     initialData: [],
     enabled: !!eventId,
   });
 
   const { data: checkIns } = useQuery({
     queryKey: ['check-ins', eventId],
-    queryFn: () => base44.entities.EventCheckIn.filter({ event_id: eventId }),
+    queryFn: async () => {
+      const { data } = await supabase.from('event_check_ins').select('*').eq('event_id', eventId).is('checked_out_at', null);
+      return data || [];
+    },
     initialData: [],
     enabled: !!eventId,
   });
 
   const checkInMutation = useMutation({
-    mutationFn: (data) => base44.entities.EventCheckIn.create(data),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('event_check_ins').insert(data).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['check-ins'] });
       setLastCheckedIn(data);
@@ -55,14 +66,16 @@ export default function EventCheckInKiosk() {
 
       // Send check-in confirmation email (non-blocking)
       if (data.user_email) {
-        base44.functions.invoke('sendEmail', {
-          type: 'check_in_confirmation',
-          data: {
-            recipient_email: data.user_email,
-            user_name: data.user_name || data.user_email,
-            event_title: event?.title,
-            check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-            app_url: window.location.origin
+        supabase.functions.invoke('send-email', {
+          body: {
+            type: 'check_in_confirmation',
+            data: {
+              recipient_email: data.user_email,
+              user_name: data.user_name || data.user_email,
+              event_title: event?.title,
+              check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+              app_url: window.location.origin
+            }
           }
         }).catch(err => console.error('Failed to send check-in email:', err));
       }
@@ -83,7 +96,7 @@ export default function EventCheckInKiosk() {
     checkInMutation.mutate({
       event_id: eventId,
       user_email: rsvp.user_email,
-      user_name: rsvp.user_email,
+      user_name: rsvp.user_name || rsvp.user_email,
       check_in_time: new Date().toISOString(),
       check_in_method: 'kiosk'
     });

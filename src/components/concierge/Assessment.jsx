@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
+import { useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,10 +19,7 @@ export default function Assessment({ isOpen, onClose }) {
   const [submitting, setSubmitting] = useState(false);
   const [complete, setComplete] = useState(false);
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   const [formData, setFormData] = useState({
     // Personal Info
@@ -60,41 +58,48 @@ export default function Assessment({ isOpen, onClose }) {
   const submitAssessment = useMutation({
     mutationFn: async (data) => {
       // Check if member already exists for this user
-      const existing = await base44.entities.Member.filter({ email: data.email });
+      const { data: existing, error: filterError } = await supabase.from('members').select('*').eq('email', data.email);
+      if (filterError) throw filterError;
       let assessment;
       if (existing.length > 0) {
-        assessment = await base44.entities.Member.update(existing[0].id, {
+        const { data: updated, error: updateError } = await supabase.from('members').update({
           bio: `JourneyŌM Assessment Completed`,
           interests: data.substances_tried,
           assessment_data: JSON.stringify(data),
           assessment_completed: true
-        });
+        }).eq('id', existing[0].id).select().single();
+        if (updateError) throw updateError;
+        assessment = updated;
       } else {
-        assessment = await base44.entities.Member.create({
+        const { data: created, error: createError } = await supabase.from('members').insert({
           email: data.email,
           full_name: data.full_name,
           bio: `JourneyŌM Assessment Completed`,
           interests: data.substances_tried,
           assessment_data: JSON.stringify(data),
           assessment_completed: true
-        });
+        }).select().single();
+        if (createError) throw createError;
+        assessment = created;
       }
 
       // Send notification to admin
-      await base44.entities.Notification.create({
-        user_email: 'admin@district216.com', // Replace with actual admin email
+      const { error: notifError1 } = await supabase.from('notifications').insert({
+        user_email: 'admin@district216.com',
         title: 'New JourneyŌM Assessment',
         message: `${data.full_name} (${data.email}) completed the wellness assessment. Goal: ${data.primary_goal}`,
         type: 'system'
-      });
+      }).select().single();
+      if (notifError1) throw notifError1;
 
       // Send confirmation to user
-      await base44.entities.Notification.create({
+      const { error: notifError2 } = await supabase.from('notifications').insert({
         user_email: data.email,
         title: 'Assessment Received!',
         message: 'Thank you for completing the JourneyŌM assessment. Our concierge team will review your responses and reach out within 24-48 hours to schedule your consultation.',
         type: 'system'
-      });
+      }).select().single();
+      if (notifError2) throw notifError2;
 
       return assessment;
     },

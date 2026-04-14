@@ -11,7 +11,7 @@ BEGIN
   VALUES (
     NEW.user_email,
     'RSVP Confirmed',
-    'Your RSVP has been confirmed. Your check-in PIN is: ' || COALESCE(NEW.check_in_pin, 'N/A'),
+    'Your RSVP has been confirmed. Your check-in PIN is: ' || COALESCE(NEW.pin, 'N/A'),
     'rsvp',
     '/Events',
     NEW.id::text
@@ -32,7 +32,7 @@ BEGIN
   VALUES (
     NEW.user_email,
     'Welcome to District 216!',
-    'Your ' || COALESCE(NEW.tier, 'membership') || ' membership is now active. Explore events, connect with the community, and enjoy your benefits.',
+    'Your ' || COALESCE(NEW.membership_tier, 'membership') || ' membership is now active. Explore events, connect with the community, and enjoy your benefits.',
     'membership',
     '/Profile',
     NEW.id::text
@@ -96,10 +96,10 @@ DECLARE
   v_email TEXT;
   v_event_title TEXT;
 BEGIN
-  -- Get volunteer email
-  SELECT email INTO v_email FROM public.users WHERE id = NEW.user_id;
+  -- Get volunteer email directly from the assignment
+  v_email := NEW.volunteer_email;
   -- Get event title
-  SELECT title INTO v_event_title FROM public.events WHERE id = NEW.event_id;
+  SELECT title INTO v_event_title FROM public.events WHERE id::text = NEW.event_id;
 
   IF v_email IS NOT NULL THEN
     INSERT INTO public.notifications (user_email, title, message, type, action_url, related_id)

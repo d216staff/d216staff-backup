@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import {
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { useTonightEvent } from "@/hooks/useTonightEvent";
 
 const GUEST_LIMITS = {
   online: 0,
@@ -47,7 +49,7 @@ export default function StaffMembers() {
   const [showCompDialog, setShowCompDialog] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
   const [guestForm, setGuestForm] = useState({ guest_name: "", notes: "" });
-  const [compForm, setCompForm] = useState({ name: "", num_tickets: 1, reason: "VIP", notes: "" });
+  const [compForm, setCompForm] = useState({ name: "", role: "VIP", notes: "" });
   const [memberForm, setMemberForm] = useState({
     membership_tier: "online",
     bio: "",
@@ -55,42 +57,34 @@ export default function StaffMembers() {
     joined_date: new Date().toISOString().split("T")[0],
   });
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'admin')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
 
   const { data: members = [], isLoading } = useQuery({
     queryKey: ['all-members'],
-    queryFn: () => base44.entities.Member.list('-created_date', 500),
+    queryFn: async () => {
+      const { data } = await supabase.from('members').select('*').order('created_date', { ascending: false }).limit(500);
+      return data || [];
+    },
     enabled: !!user,
   });
 
   const { data: allUsers = [] } = useQuery({
     queryKey: ['all-users'],
-    queryFn: () => base44.entities.User.list(),
-    enabled: !!user,
-  });
-
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
     queryFn: async () => {
-      const markedEvents = await base44.entities.Event.filter({ is_tonight_list: true });
-      return markedEvents[0] || null;
+      const { data } = await supabase.from('users').select('*');
+      return data || [];
     },
     enabled: !!user,
   });
 
+  const { data: tonightEvent } = useTonightEvent();
+
   const { data: eventCheckIns = [] } = useQuery({
     queryKey: ['event-check-ins', tonightEvent?.id],
-    queryFn: () => base44.entities.EventCheckIn.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('event_check_ins').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     enabled: !!tonightEvent,
   });
 
@@ -101,15 +95,16 @@ export default function StaffMembers() {
       if (used >= limit) {
         throw new Error(`Guest limit reached (${used}/${limit} for ${member.membership_tier} tier)`);
       }
-      await base44.entities.GuestEntry.create({
+      await supabase.from('guest_entries').insert({
         event_id: tonightEvent.id,
         member_email: member.email,
+        member_name: member.full_name || member.name || member.email,
         guest_name: guestData.guest_name,
         notes: guestData.notes,
       });
-      await base44.entities.Member.update(member.id, {
+      await supabase.from('members').update({
         guests_used_this_year: used + 1,
-      });
+      }).eq('id', member.id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
@@ -122,28 +117,36 @@ export default function StaffMembers() {
   });
 
   const addCompMutation = useMutation({
-    mutationFn: (data) => base44.entities.Comp.create({
-      ...data,
-      event_id: tonightEvent.id,
-      status: 'pending',
-    }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('comps').insert({
+        ...data,
+        event_id: tonightEvent.id,
+        status: 'pending',
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tonight-comps'] });
       setShowCompDialog(false);
-      setCompForm({ name: "", num_tickets: 1, reason: "VIP", notes: "" });
+      setCompForm({ name: "", role: "VIP", notes: "" });
       toast.success('Comp added successfully');
     },
     onError: (error) => toast.error(`Failed to add comp: ${error.message}`),
   });
 
   const checkInMemberMutation = useMutation({
-    mutationFn: (member) => base44.entities.EventCheckIn.create({
-      event_id: tonightEvent.id,
-      user_email: member.email,
-      user_name: member.full_name,
-      check_in_time: new Date().toISOString(),
-      check_in_method: 'manual',
-    }),
+    mutationFn: async (member) => {
+      const { data, error } = await supabase.from('event_check_ins').insert({
+        event_id: tonightEvent.id,
+        user_email: member.email,
+        user_name: member.full_name,
+        check_in_time: new Date().toISOString(),
+        check_in_method: 'manual',
+      }).select().single();
+      if (error) throw error;
+      return data;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
       toast.success('Member checked in');
@@ -153,11 +156,10 @@ export default function StaffMembers() {
 
   const syncWooCommerceMutation = useMutation({
     mutationFn: async () => {
-      const response = await base44.functions.invoke('syncWordPress', {});
-      if (response.data?.error) {
-        throw new Error(response.data.error);
-      }
-      return response.data;
+      const { data: response, error } = await supabase.functions.invoke('sync-wordpress', { body: {} });
+      if (error) throw error;
+      if (response?.error) throw new Error(response.error);
+      return response;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
@@ -173,11 +175,10 @@ export default function StaffMembers() {
 
   const syncCircleMutation = useMutation({
     mutationFn: async () => {
-      const response = await base44.functions.invoke('syncCircleSo', {});
-      if (response.data?.error) {
-        throw new Error(response.data.error);
-      }
-      return response.data;
+      const { data: response, error } = await supabase.functions.invoke('sync-circle', { body: {} });
+      if (error) throw error;
+      if (response?.error) throw new Error(response.error);
+      return response;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
@@ -202,7 +203,8 @@ export default function StaffMembers() {
 
   const updateRoleMutation = useMutation({
     mutationFn: async ({ userId, role }) => {
-      await base44.entities.User.update(userId, { role });
+      const { error } = await supabase.from('users').update({ role }).eq('id', userId);
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-users'] });
@@ -222,10 +224,14 @@ export default function StaffMembers() {
   };
 
   const createMemberMutation = useMutation({
-    mutationFn: (data) => base44.entities.Member.create({
-      ...data,
-      interests: data.interests ? data.interests.split(",").map(s => s.trim()).filter(Boolean) : [],
-    }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('members').insert({
+        ...data,
+        interests: data.interests ? data.interests.split(",").map(s => s.trim()).filter(Boolean) : [],
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
       setShowMemberDialog(false);
@@ -236,10 +242,14 @@ export default function StaffMembers() {
   });
 
   const updateMemberMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Member.update(id, {
-      ...data,
-      interests: data.interests ? data.interests.split(",").map(s => s.trim()).filter(Boolean) : [],
-    }),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('members').update({
+        ...data,
+        interests: data.interests ? data.interests.split(",").map(s => s.trim()).filter(Boolean) : [],
+      }).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
       setEditingMember(null);
@@ -251,7 +261,10 @@ export default function StaffMembers() {
   });
 
   const deleteMemberMutation = useMutation({
-    mutationFn: (id) => base44.entities.Member.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('members').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
       toast.success('Member deleted');
@@ -523,7 +536,7 @@ export default function StaffMembers() {
 
                       {tonightEvent && (
                         <Button
-                          onClick={() => { setSelectedMember(member); setCompForm({ name: "", num_tickets: 1, reason: "VIP", notes: "" }); setShowCompDialog(true); }}
+                          onClick={() => { setSelectedMember(member); setCompForm({ name: "", role: "VIP", notes: "" }); setShowCompDialog(true); }}
                           size="sm"
                           variant="outline"
                           className="border-amber-500/30 text-amber-400 hover:text-amber-300 text-xs h-7 px-2"
@@ -678,33 +691,21 @@ export default function StaffMembers() {
                 placeholder="Name"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm text-[#727CFF] mb-2">Tickets</label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={compForm.num_tickets}
-                  onChange={(e) => setCompForm({...compForm, num_tickets: parseInt(e.target.value) || 1})}
-                  className="bg-white/[0.05] border-white/[0.08] text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-[#727CFF] mb-2">Reason</label>
-                <select
-                  value={compForm.reason}
-                  onChange={(e) => setCompForm({...compForm, reason: e.target.value})}
-                  className="w-full rounded-md bg-white/[0.05] border border-white/[0.08] text-white px-3 py-2 text-sm"
-                >
-                  <option value="VIP">VIP</option>
-                  <option value="Press">Press</option>
-                  <option value="Partner">Partner</option>
-                  <option value="Speaker">Speaker</option>
-                  <option value="Sponsor">Sponsor</option>
-                  <option value="Staff">Staff</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Reason / Role</label>
+              <select
+                value={compForm.role}
+                onChange={(e) => setCompForm({...compForm, role: e.target.value})}
+                className="w-full rounded-md bg-white/[0.05] border border-white/[0.08] text-white px-3 py-2 text-sm"
+              >
+                <option value="VIP">VIP</option>
+                <option value="Press">Press</option>
+                <option value="Partner">Partner</option>
+                <option value="Speaker">Speaker</option>
+                <option value="Sponsor">Sponsor</option>
+                <option value="Staff">Staff</option>
+                <option value="Other">Other</option>
+              </select>
             </div>
             <div>
               <label className="block text-sm text-[#727CFF] mb-2">Notes</label>

@@ -1,5 +1,5 @@
 import React from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -16,20 +16,31 @@ export default function ShoppingCartModal({ isOpen, onClose, user }) {
 
   const { data: cartItems } = useQuery({
     queryKey: ['cart-items', user?.email],
-    queryFn: () => base44.entities.CartItem.filter({ user_email: user.email }),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('cart_items').select('*').eq('user_email', user.email);
+      if (error) throw error;
+      return data;
+    },
     initialData: [],
     enabled: !!user,
   });
 
   const updateQuantityMutation = useMutation({
-    mutationFn: ({ id, quantity }) => base44.entities.CartItem.update(id, { quantity }),
+    mutationFn: async ({ id, quantity }) => {
+      const { data, error } = await supabase.from('cart_items').update({ quantity }).eq('id', id).select().single();
+      if (error) throw error;
+      return data;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cart-items'] });
     },
   });
 
   const removeItemMutation = useMutation({
-    mutationFn: (id) => base44.entities.CartItem.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('cart_items').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cart-items'] });
       toast.success('Item removed from cart');

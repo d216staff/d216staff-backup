@@ -2,7 +2,8 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,18 +18,15 @@ export default function MarqueeEvents() {
   const [editingEvent, setEditingEvent] = useState(null);
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   const isAdmin = user?.role === 'admin';
 
   const { data: marqueeEvents } = useQuery({
     queryKey: ['marquee-events'],
     queryFn: async () => {
-      const events = await base44.entities.Event.filter({ event_type: 'marquee' }, '-date');
-      return events;
+      const { data } = await supabase.from('events').select('*').eq('event_type', 'marquee').order('date', { ascending: false });
+      return data || [];
     },
     initialData: [],
   });
@@ -36,7 +34,8 @@ export default function MarqueeEvents() {
   const { data: marqueeArticles } = useQuery({
     queryKey: ['marquee-articles'],
     queryFn: async () => {
-      const articles = await base44.entities.Article.list('-published_date');
+      const { data } = await supabase.from('articles').select('*').order('published_date', { ascending: false });
+      const articles = data || [];
       return articles.filter(a => a.tags?.includes('marquee event'));
     },
     initialData: [],
@@ -44,12 +43,19 @@ export default function MarqueeEvents() {
 
   const { data: allArticles } = useQuery({
     queryKey: ['all-articles'],
-    queryFn: () => base44.entities.Article.list('-published_date'),
+    queryFn: async () => {
+      const { data } = await supabase.from('articles').select('*').order('published_date', { ascending: false });
+      return data || [];
+    },
     initialData: [],
   });
 
   const updateEventMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Event.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('events').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['marquee-events'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });

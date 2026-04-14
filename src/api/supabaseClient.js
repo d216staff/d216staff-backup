@@ -1,12 +1,8 @@
 /**
  * Supabase client for District 216.
- *
- * Exposes the same interface that the rest of the app expects:
- *   base44.entities.<EntityName>.list / filter / get / create / update / delete / bulkCreate
- *   base44.auth.me / logout / redirectToLogin
- *   base44.functions.invoke
- *   base44.integrations.Core.SendEmail / UploadFile
- *   base44.asServiceRole.entities.<EntityName>.*
+ * 
+ * Usage: import { supabase } from "@/api/supabaseClient";
+ * Then use supabase.from('table_name')... for all database operations.
  */
 
 import { createClient } from '@supabase/supabase-js';
@@ -238,6 +234,7 @@ const FN_MAP = {
   conciergeChat: 'concierge-chat',
   sendPushNotification: 'send-push-notification',
   adminSetup: 'admin-setup',
+  expireCheckIns: 'expire-check-ins',
 };
 
 const functions = {
@@ -278,17 +275,5 @@ const integrations = {
   },
 };
 
-// ── Assemble the client object ───────────────────────────────
-// asServiceRole uses the same client; access control is enforced by Supabase RLS.
-
-export const base44 = {
-  entities: createEntitiesProxy(supabase),
-  auth,
-  functions,
-  integrations,
-  asServiceRole: {
-    entities: createEntitiesProxy(supabase),
-    functions,
-    integrations,
-  },
-};
+// ── Legacy base44 wrapper removed ────────────────────────────
+// All code now uses `supabase` directly via `import { supabase } from "@/api/supabaseClient";`

@@ -1,6 +1,6 @@
 
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,14 +17,22 @@ export default function NotificationBell({ user }) {
 
   const { data: notifications, isLoading } = useQuery({
     queryKey: ['notifications', user?.email],
-    queryFn: () => base44.entities.Notification.filter({ user_email: user.email }, '-created_date', 20),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('notifications').select('*').eq('user_email', user.email).order('created_date', { ascending: false }).limit(20);
+      if (error) throw error;
+      return data;
+    },
     initialData: [],
     enabled: !!user,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
 
   const markAsReadMutation = useMutation({
-    mutationFn: (id) => base44.entities.Notification.update(id, { is_read: true }),
+    mutationFn: async (id) => {
+      const { data, error } = await supabase.from('notifications').update({ is_read: true }).eq('id', id).select().single();
+      if (error) throw error;
+      return data;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
@@ -33,7 +41,10 @@ export default function NotificationBell({ user }) {
   const markAllAsReadMutation = useMutation({
     mutationFn: async () => {
       const unread = notifications.filter(n => !n.is_read);
-      await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
+      await Promise.all(unread.map(async (n) => {
+        const { error } = await supabase.from('notifications').update({ is_read: true }).eq('id', n.id).select().single();
+        if (error) throw error;
+      }));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
@@ -41,7 +52,10 @@ export default function NotificationBell({ user }) {
   });
 
   const deleteNotificationMutation = useMutation({
-    mutationFn: (id) => base44.entities.Notification.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('notifications').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },

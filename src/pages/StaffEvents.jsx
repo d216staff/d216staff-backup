@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -28,59 +29,55 @@ export default function StaffEventsPage() {
   const [editingEvent, setEditingEvent] = useState(null);
   const [showCreateEvent, setShowCreateEvent] = useState(false);
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'manager')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
 
   const { data: events = [], isLoading } = useQuery({
     queryKey: ['events'],
-    queryFn: () => base44.entities.Event.list('-date', 100),
+    queryFn: async () => {
+      const { data } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(100);
+      return data || [];
+    },
     enabled: !!user,
   });
 
   const setTonightListMutation = useMutation({
     mutationFn: async (eventId) => {
-      const allEvents = await base44.entities.Event.list();
+      const { data: allEvents } = await supabase.from('events').select('*');
       const updates = [];
-      for (const e of allEvents) {
+      for (const e of (allEvents || [])) {
         if (e.is_tonight_list && e.id !== eventId) {
-          updates.push(base44.entities.Event.update(e.id, { is_tonight_list: false }));
+          updates.push(supabase.from('events').update({ is_tonight_list: false }).eq('id', e.id));
         }
       }
       await Promise.all(updates);
-      return base44.entities.Event.update(eventId, {
-        is_tonight_list: true
-      });
+      const { data, error } = await supabase.from('events').update({ is_tonight_list: true }).eq('id', eventId).select().single();
+      if (error) throw error;
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
-      queryClient.invalidateQueries({ queryKey: ['tonight-list'] });
       queryClient.invalidateQueries({ queryKey: ['tonight-event'] });
       toast.success('Tonight\'s List updated!');
     },
   });
 
   const deleteEventMutation = useMutation({
-    mutationFn: (eventId) => base44.entities.Event.delete(eventId),
+    mutationFn: async (eventId) => {
+      const { error } = await supabase.from('events').delete().eq('id', eventId);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
-      queryClient.invalidateQueries({ queryKey: ['tonight-list'] });
+      queryClient.invalidateQueries({ queryKey: ['tonight-event'] });
       toast.success('Event deleted successfully');
     },
   });
 
   const syncEventbriteMutation = useMutation({
     mutationFn: async (eventId) => {
-      const response = await base44.functions.invoke('syncEventbrite', { event_id: eventId });
-      return response.data;
+      const { data: response, error } = await supabase.functions.invoke('sync-eventbrite', { body: { event_id: eventId } });
+      if (error) throw error;
+      return response;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
@@ -95,8 +92,9 @@ export default function StaffEventsPage() {
 
   const syncHumanitixMutation = useMutation({
     mutationFn: async (eventId) => {
-      const response = await base44.functions.invoke('syncHumanitix', { event_id: eventId });
-      return response.data;
+      const { data: response, error } = await supabase.functions.invoke('sync-humanitix', { body: { event_id: eventId } });
+      if (error) throw error;
+      return response;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['events'] });

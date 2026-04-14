@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -29,19 +30,23 @@ export default function Videos() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user, navigateToLogin } = useAuth();
 
   const { data: videos, isLoading } = useQuery({
     queryKey: ['videos'],
-    queryFn: () => base44.entities.Video.list("-created_date"),
+    queryFn: async () => {
+      const { data } = await supabase.from('videos').select('*').order('created_date', { ascending: false });
+      return data || [];
+    },
     initialData: [],
   });
 
   const createVideoMutation = useMutation({
-    mutationFn: (data) => base44.entities.Video.create(data),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('videos').insert(data).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['videos'] });
       setShowForm(false);
@@ -51,7 +56,11 @@ export default function Videos() {
   });
 
   const updateVideoMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Video.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('videos').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['videos'] });
       setShowForm(false);
@@ -61,7 +70,10 @@ export default function Videos() {
   });
 
   const deleteVideoMutation = useMutation({
-    mutationFn: (id) => base44.entities.Video.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('videos').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['videos'] });
       toast.success('Video deleted!');
@@ -246,7 +258,7 @@ export default function Videos() {
           </p>
           <div className="space-y-3">
             <button
-              onClick={() => base44.auth.redirectToLogin(window.location.pathname)}
+              onClick={() => navigateToLogin()}
               className="w-full d216-btn-primary text-white py-3.5 rounded-xl font-medium"
             >
               Sign In

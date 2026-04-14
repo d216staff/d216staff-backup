@@ -1,5 +1,6 @@
-import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { useState, useEffect } from "react";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,8 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import ImageUpload from "@/components/shared/ImageUpload"; // Adjusted path to shared component
+import ImageUpload from "@/components/shared/ImageUpload";
+import { useTonightEvent } from "@/hooks/useTonightEvent";
 
 export default function StaffVolunteers() {
   const navigate = useNavigate();
@@ -38,48 +40,45 @@ export default function StaffVolunteers() {
   // For now, keeping the handler logic for comps as it was not part of the change request.
   // The request implies keeping existing comp logic as-is, focusing on volunteers.
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'volunteer')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
 
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
-    queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
-    },
-    initialData: null,
-  });
+  useEffect(() => {
+    if (user && !hasRole(user, 'volunteer')) {
+      navigate(createPageUrl("StaffDashboard"));
+    }
+  }, [user]);
+
+  const { data: tonightEvent } = useTonightEvent();
 
   const { data: volunteers } = useQuery({
     queryKey: ['volunteers', tonightEvent?.id],
-    queryFn: () => base44.entities.Volunteer.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('volunteers').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     initialData: [],
     enabled: !!tonightEvent,
   });
 
   const { data: comps } = useQuery({
     queryKey: ['comps', tonightEvent?.id],
-    queryFn: () => base44.entities.Comp.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('comps').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     initialData: [],
     enabled: !!tonightEvent,
   });
 
   const createVolunteerMutation = useMutation({
     mutationFn: async (data) => {
-      return await base44.entities.Volunteer.create({
+      const { data: result, error } = await supabase.from('volunteers').insert({
         ...data,
         event_id: tonightEvent.id,
         status: 'pending'
-      });
+      }).select().single();
+      if (error) throw error;
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
@@ -96,7 +95,9 @@ export default function StaffVolunteers() {
 
   const updateVolunteerMutation = useMutation({
     mutationFn: async ({ id, data }) => {
-      return await base44.entities.Volunteer.update(id, data);
+      const { data: result, error } = await supabase.from('volunteers').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
@@ -112,7 +113,10 @@ export default function StaffVolunteers() {
   });
 
   const deleteVolunteerMutation = useMutation({
-    mutationFn: (id) => base44.entities.Volunteer.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('volunteers').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
       toast.success('Volunteer removed!');
@@ -120,12 +124,16 @@ export default function StaffVolunteers() {
   });
 
   const createCompMutation = useMutation({
-    mutationFn: (data) => base44.entities.Comp.create({
-      ...data,
-      event_id: tonightEvent.id,
-      status: 'pending',
-      approved_by: user.full_name
-    }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('comps').insert({
+        ...data,
+        event_id: tonightEvent.id,
+        status: 'pending',
+        approved_by: user.email
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['comps'] });
       setShowAddComp(false);
@@ -135,7 +143,11 @@ export default function StaffVolunteers() {
   });
 
   const updateCompMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Comp.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('comps').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['comps'] });
       setShowAddComp(false);
@@ -145,7 +157,10 @@ export default function StaffVolunteers() {
   });
 
   const deleteCompMutation = useMutation({
-    mutationFn: (id) => base44.entities.Comp.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('comps').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['comps'] });
       toast.success('Comp removed!');
@@ -187,8 +202,7 @@ export default function StaffVolunteers() {
       name: formData.get('name'),
       email: formData.get('email'),
       phone: formData.get('phone') || null,
-      num_tickets: parseInt(formData.get('num_tickets')) || 1,
-      reason: formData.get('reason'),
+      role: formData.get('role'),
       notes: formData.get('notes') || null
     };
 
@@ -221,7 +235,7 @@ export default function StaffVolunteers() {
             </div>
             <h2 className="text-2xl font-bold text-white mb-3">No Event Selected</h2>
             <p className="text-[#727CFF] mb-6">
-              Please select an event as "Tonight's List" from Event Management
+              Please select an event as &ldquo;Tonight&apos;s List&rdquo; from Event Management
             </p>
             <Button
               onClick={() => navigate(createPageUrl("StaffEvents"))}
@@ -440,14 +454,11 @@ export default function StaffVolunteers() {
                               </div>
                             )}
                             <div className="flex items-center gap-2 mt-2">
-                              {c.reason && (
+                              {c.role && (
                                 <Badge variant="outline" className="border-purple-500 text-purple-400">
-                                  {c.reason}
+                                  {c.role}
                                 </Badge>
                               )}
-                              <Badge variant="outline" className="border-[#727CFF] text-[#727CFF]">
-                                {c.num_tickets} ticket{c.num_tickets > 1 ? 's' : ''}
-                              </Badge>
                               {c.status === 'checked_in' && (
                                 <Badge className="bg-green-600 text-white">Checked In</Badge>
                               )}
@@ -646,20 +657,8 @@ export default function StaffVolunteers() {
               </div>
 
               <div>
-                <label className="block text-sm text-[#727CFF] mb-2">Number of Tickets *</label>
-                <Input
-                  name="num_tickets"
-                  type="number"
-                  min="1"
-                  defaultValue={editingComp?.num_tickets || "1"}
-                  className="bg-white/[0.05] border-white/[0.08] text-white"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm text-[#727CFF] mb-2">Reason *</label>
-                <Select name="reason" defaultValue={editingComp?.reason} required>
+                <label className="block text-sm text-[#727CFF] mb-2">Reason / Role *</label>
+                <Select name="role" defaultValue={editingComp?.role} required>
                   <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white">
                     <SelectValue placeholder="Select reason..." />
                   </SelectTrigger>

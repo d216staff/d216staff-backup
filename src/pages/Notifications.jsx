@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -32,14 +33,14 @@ export default function Notifications() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   const { data: notifications, isLoading } = useQuery({
     queryKey: ['notifications', user?.email],
-    queryFn: () => base44.entities.Notification.filter({ user_email: user.email }, '-created_date', 100),
+    queryFn: async () => {
+      const { data } = await supabase.from('notifications').select('*').eq('user_email', user.email).order('created_date', { ascending: false }).limit(100);
+      return data || [];
+    },
     initialData: [],
     enabled: !!user,
     refetchInterval: 30000,
@@ -49,33 +50,46 @@ export default function Notifications() {
     queryKey: ['notification-prefs', user?.email],
     queryFn: async () => {
       if (!user) return null;
-      const prefs = await base44.entities.NotificationPreference.filter({ user_email: user.email });
+      const { data } = await supabase.from('notification_preferences').select('*').eq('user_email', user.email);
+      const prefs = data || [];
       return prefs[0] || { in_app: true, push: true, email: true, events: true, rsvps: true, membership: true, community: true, volunteer: true, system: true };
     },
     enabled: !!user,
   });
 
   const markAsReadMutation = useMutation({
-    mutationFn: (id) => base44.entities.Notification.update(id, { is_read: true }),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('notifications').update({ is_read: true }).eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
   const markAllReadMutation = useMutation({
     mutationFn: async () => {
       const unread = notifications.filter(n => !n.is_read);
-      await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
+      await Promise.all(unread.map(async (n) => {
+        const { error } = await supabase.from('notifications').update({ is_read: true }).eq('id', n.id);
+        if (error) throw error;
+      }));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
   const deleteNotificationMutation = useMutation({
-    mutationFn: (id) => base44.entities.Notification.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('notifications').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
   const clearAllMutation = useMutation({
     mutationFn: async () => {
-      await Promise.all(notifications.map(n => base44.entities.Notification.delete(n.id)));
+      await Promise.all(notifications.map(async (n) => {
+        const { error } = await supabase.from('notifications').delete().eq('id', n.id);
+        if (error) throw error;
+      }));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
@@ -83,9 +97,13 @@ export default function Notifications() {
   const updatePrefMutation = useMutation({
     mutationFn: async (update) => {
       if (!preferences?.id) {
-        return base44.entities.NotificationPreference.create({ user_email: user.email, ...update });
+        const { data, error } = await supabase.from('notification_preferences').insert({ user_email: user.email, ...update }).select().single();
+        if (error) throw error;
+        return data;
       }
-      return base44.entities.NotificationPreference.update(preferences.id, update);
+      const { data, error } = await supabase.from('notification_preferences').update(update).eq('id', preferences.id).select().single();
+      if (error) throw error;
+      return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notification-prefs'] }),
   });

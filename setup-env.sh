@@ -83,7 +83,7 @@ echo ""
 
 echo "--- Eventbrite ---"
 prompt_var "EVENTBRITE_API_KEY" "Eventbrite Private Token" "" "true"
-prompt_var "EVENTBRITE_ORGANIZATION_ID" "Eventbrite Organization ID" "45351200643"
+prompt_var "EVENTBRITE_ORGANIZATION_ID" "Eventbrite Organization ID" "909066741563"
 echo ""
 
 echo "--- Humanitix ---"

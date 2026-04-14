@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,26 +30,34 @@ export default function MediaLibrary() {
 
   const queryClient = useQueryClient();
 
-  const { data: user, isLoading: isLoadingUser } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user, isLoadingAuth: isLoadingUser } = useAuth();
 
   const { data: mediaFiles, isLoading } = useQuery({
     queryKey: ['media-files'],
-    queryFn: () => base44.entities.MediaFile.list("-created_date"),
+    queryFn: async () => {
+      const { data } = await supabase.from('media_files').select('*').order('created_date', { ascending: false });
+      return data || [];
+    },
     initialData: [],
   });
 
   const createMediaMutation = useMutation({
-    mutationFn: (mediaData) => base44.entities.MediaFile.create(mediaData),
+    mutationFn: async (mediaData) => {
+      const { data, error } = await supabase.from('media_files').insert(mediaData).select().single();
+      if (error) throw error;
+      return data;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['media-files'] });
     },
   });
 
   const updateMediaMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.MediaFile.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('media_files').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['media-files'] });
       setEditingMedia(null);
@@ -57,7 +66,10 @@ export default function MediaLibrary() {
   });
 
   const deleteMediaMutation = useMutation({
-    mutationFn: (id) => base44.entities.MediaFile.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('media_files').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['media-files'] });
       toast.success('Media deleted successfully');
@@ -102,8 +114,12 @@ export default function MediaLibrary() {
       for (let i = 0; i < selectedFiles.length; i++) {
         const file = selectedFiles[i];
         
-        // Upload file
-        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+        // Upload file to Supabase Storage
+        const fileName = `${Date.now()}-${file.name}`;
+        const { data: uploadData, error: uploadError } = await supabase.storage.from('media').upload(fileName, file);
+        if (uploadError) throw uploadError;
+        const { data: { publicUrl } } = supabase.storage.from('media').getPublicUrl(fileName);
+        const file_url = publicUrl;
         
         // Determine file type
         const fileType = file.type.startsWith('image/') ? 'image' : 

@@ -1,21 +1,29 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { hasRole } from "@/lib/roles";
 import {
   ArrowLeft, Search, CheckCircle, Users, Gift,
   UserCheck, AlertCircle, QrCode, Hash,
-  CheckCircle2, Ticket, Package, Calendar, Clock, MapPin
+  CheckCircle2, Ticket, Package, Calendar, Clock, MapPin,
+  Plus, Trash2, Undo2
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import EventsSectionTabs from "../components/staff/EventsSectionTabs";
+import { useTonightEvent } from "@/hooks/useTonightEvent";
+
+const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 12, business: 24 };
 
 export default function StaffCheckIn() {
   const navigate = useNavigate();
@@ -23,70 +31,90 @@ export default function StaffCheckIn() {
   const [searchQuery, setSearchQuery] = useState("");
   const [pinInput, setPinInput] = useState("");
   const [checkInMethod, setCheckInMethod] = useState("search");
+  const [showAddVolunteer, setShowAddVolunteer] = useState(false);
+  const [showAddComp, setShowAddComp] = useState(false);
+  const [volunteerForm, setVolunteerForm] = useState({ name: "", email: "", phone: "", role: "", notes: "" });
+  const [compForm, setCompForm] = useState({ name: "", email: "", phone: "", role: "VIP", notes: "" });
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'volunteer')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
 
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
-    queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
-    },
-    initialData: null,
-  });
+  React.useEffect(() => {
+    if (user && !hasRole(user, 'volunteer')) {
+      navigate(createPageUrl("StaffDashboard"));
+    }
+  }, [user]);
+
+  const { data: tonightEvent } = useTonightEvent();
 
   const { data: volunteers = [] } = useQuery({
     queryKey: ['volunteers', tonightEvent?.id],
-    queryFn: () => base44.entities.Volunteer.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('volunteers').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     enabled: !!tonightEvent,
   });
 
   const { data: comps = [] } = useQuery({
     queryKey: ['comps', tonightEvent?.id],
-    queryFn: () => base44.entities.Comp.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('comps').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     enabled: !!tonightEvent,
   });
 
   const { data: rsvps = [] } = useQuery({
     queryKey: ['rsvps', tonightEvent?.id],
-    queryFn: () => base44.entities.RSVP.filter({ event_id: tonightEvent.id, status: { '$ne': 'canceled' } }),
+    queryFn: async () => {
+      const { data } = await supabase.from('rsvps').select('*').eq('event_id', tonightEvent.id).eq('status', 'going');
+      return data || [];
+    },
     enabled: !!tonightEvent,
   });
 
   const { data: vendorCheckIns = [] } = useQuery({
     queryKey: ['vendor-checkins', tonightEvent?.id],
-    queryFn: () => base44.entities.VendorCheckIn.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('vendor_check_ins').select('*').eq('event_id', tonightEvent.id);
+      return data || [];
+    },
     enabled: !!tonightEvent && tonightEvent.event_type === 'marquee',
   });
 
   const { data: allMembers = [] } = useQuery({
     queryKey: ['all-members-for-checkin'],
-    queryFn: () => base44.entities.Member.list(),
+    queryFn: async () => {
+      const { data } = await supabase.from('members').select('*');
+      return data || [];
+    },
     enabled: !!user && !!tonightEvent,
   });
 
   const { data: eventCheckIns = [] } = useQuery({
     queryKey: ['event-check-ins', tonightEvent?.id],
-    queryFn: () => base44.entities.EventCheckIn.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => {
+      const { data } = await supabase.from('event_check_ins').select('*').eq('event_id', tonightEvent.id).is('checked_out_at', null);
+      return data || [];
+    },
     enabled: !!tonightEvent,
     staleTime: 1000 * 10
   });
 
   const checkInVolunteerMutation = useMutation({
-    mutationFn: ({ id, volunteer }) => base44.entities.Volunteer.update(id, {
-      status: 'checked_in',
-      check_in_time: new Date().toISOString()
-    }),
+    mutationFn: async ({ id, volunteer }) => {
+      await supabase.from('volunteers').update({
+        status: 'checked_in',
+        check_in_time: new Date().toISOString()
+      }).eq('id', id);
+      await supabase.from('event_check_ins').insert({
+        event_id: tonightEvent.id,
+        user_email: volunteer.email,
+        user_name: volunteer.name,
+        check_in_time: new Date().toISOString(),
+        check_in_method: 'manual',
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
@@ -95,10 +123,19 @@ export default function StaffCheckIn() {
   });
 
   const checkInCompMutation = useMutation({
-    mutationFn: ({ id, comp }) => base44.entities.Comp.update(id, {
-      status: 'checked_in',
-      check_in_time: new Date().toISOString()
-    }),
+    mutationFn: async ({ id, comp }) => {
+      await supabase.from('comps').update({
+        status: 'checked_in',
+        check_in_time: new Date().toISOString()
+      }).eq('id', id);
+      await supabase.from('event_check_ins').insert({
+        event_id: tonightEvent.id,
+        user_email: comp.email,
+        user_name: comp.name,
+        check_in_time: new Date().toISOString(),
+        check_in_method: 'manual',
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['comps'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
@@ -107,10 +144,14 @@ export default function StaffCheckIn() {
   });
 
   const checkInVendorMutation = useMutation({
-    mutationFn: ({ id }) => base44.entities.VendorCheckIn.update(id, {
-      status: 'checked_in',
-      check_in_time: new Date().toISOString()
-    }),
+    mutationFn: async ({ id }) => {
+      const { data: result, error } = await supabase.from('vendor_check_ins').update({
+        status: 'checked_in',
+        check_in_time: new Date().toISOString()
+      }).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
       toast.success('Vendor checked in successfully');
@@ -125,11 +166,13 @@ export default function StaffCheckIn() {
         throw new Error('Member not found');
       }
 
-      if (member.guests_remaining <= 0) {
-        throw new Error('Member has no guest passes remaining this year');
+      const limit = GUEST_LIMITS[member.membership_tier] || 0;
+      const used = member.guests_used_this_year || 0;
+      if (used >= limit) {
+        throw new Error(`Guest limit reached (${used}/${limit} for ${member.membership_tier} tier)`);
       }
 
-      await base44.entities.GuestEntry.create({
+      await supabase.from('guest_entries').insert({
         event_id: tonightEvent.id,
         member_email: memberEmail,
         member_name: member.name || member.created_by,
@@ -138,9 +181,9 @@ export default function StaffCheckIn() {
         status: 'checked_in'
       });
 
-      await base44.entities.Member.update(member.id, {
-        guests_remaining: member.guests_remaining - 1
-      });
+      await supabase.from('members').update({
+        guests_used_this_year: used + 1
+      }).eq('id', member.id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['guest-entries'] });
@@ -153,9 +196,131 @@ export default function StaffCheckIn() {
     }
   });
 
+  // --- CRUD: Undo check-in ---
+  const undoCheckInMutation = useMutation({
+    mutationFn: async ({ userEmail, type, entityId }) => {
+      const checkIn = eventCheckIns.find(c => c.user_email === userEmail);
+      if (checkIn) {
+        await supabase.from('event_check_ins').delete().eq('id', checkIn.id);
+      }
+      // Reset volunteer/comp status if applicable
+      if (type === 'volunteer' && entityId) {
+        await supabase.from('volunteers').update({ status: 'confirmed', check_in_time: null }).eq('id', entityId);
+      }
+      if (type === 'comp' && entityId) {
+        await supabase.from('comps').update({ status: 'approved', check_in_time: null }).eq('id', entityId);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      queryClient.invalidateQueries({ queryKey: ['volunteers'] });
+      queryClient.invalidateQueries({ queryKey: ['comps'] });
+      toast.success('Check-in undone');
+    },
+    onError: (error) => toast.error(`Undo failed: ${error.message}`),
+  });
+
+  // --- CRUD: Add volunteer quick-add ---
+  const addVolunteerMutation = useMutation({
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('volunteers').insert({
+        ...data,
+        event_id: tonightEvent.id,
+        status: 'pending',
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['volunteers'] });
+      setShowAddVolunteer(false);
+      setVolunteerForm({ name: "", email: "", phone: "", role: "", notes: "" });
+      toast.success('Volunteer added');
+    },
+    onError: (error) => toast.error(`Failed to add volunteer: ${error.message}`),
+  });
+
+  // --- CRUD: Add comp quick-add ---
+  const addCompMutation = useMutation({
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('comps').insert({
+        ...data,
+        event_id: tonightEvent.id,
+        status: 'pending',
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comps'] });
+      setShowAddComp(false);
+      setCompForm({ name: "", email: "", phone: "", role: "VIP", notes: "" });
+      toast.success('Comp added');
+    },
+    onError: (error) => toast.error(`Failed to add comp: ${error.message}`),
+  });
+
+  // --- CRUD: Delete volunteer/comp/RSVP ---
+  const deleteVolunteerMutation = useMutation({
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('volunteers').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['volunteers'] });
+      toast.success('Volunteer removed');
+    },
+  });
+
+  const deleteCompMutation = useMutation({
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('comps').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['comps'] });
+      toast.success('Comp removed');
+    },
+  });
+
+  const cancelRSVPMutation = useMutation({
+    mutationFn: async (id) => {
+      const { data: result, error } = await supabase.from('rsvps').update({ status: 'not_going' }).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['rsvps'] });
+      toast.success('RSVP cancelled');
+    },
+  });
+
+  const deleteGuestEntryMutation = useMutation({
+    mutationFn: async (guestId) => {
+      const { data: guestEntries } = await supabase.from('guest_entries').select('*').eq('event_id', tonightEvent.id);
+      const guest = guestEntries?.find(g => g.id === guestId);
+      if (guest) {
+        const member = allMembers.find(m => m.created_by === guest.member_email);
+        if (member) {
+          const used = member.guests_used_this_year || 0;
+          await supabase.from('members').update({
+            guests_used_this_year: Math.max(0, used - 1)
+          }).eq('id', member.id);
+        }
+      }
+      const { error } = await supabase.from('guest_entries').delete().eq('id', guestId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['guest-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['all-members-for-checkin'] });
+      toast.success('Guest removed and pass restored');
+    },
+  });
+
   const checkInRSVPMutation = useMutation({
     mutationFn: async (rsvp) => {
-      await base44.entities.EventCheckIn.create({
+      await supabase.from('event_check_ins').insert({
         event_id: tonightEvent.id,
         user_email: rsvp.user_email,
         user_name: rsvp.user_name,
@@ -172,14 +337,16 @@ export default function StaffCheckIn() {
 
       // Send check-in confirmation email (non-blocking)
       if (rsvp.user_email) {
-        base44.functions.invoke('sendEmail', {
-          type: 'check_in_confirmation',
-          data: {
-            recipient_email: rsvp.user_email,
-            user_name: rsvp.user_name || rsvp.user_email,
-            event_title: tonightEvent?.title,
-            check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-            app_url: window.location.origin
+        supabase.functions.invoke('send-email', {
+          body: {
+            type: 'check_in_confirmation',
+            data: {
+              recipient_email: rsvp.user_email,
+              user_name: rsvp.user_name || rsvp.user_email,
+              event_title: tonightEvent?.title,
+              check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+              app_url: window.location.origin
+            }
           }
         }).catch(err => console.error('Failed to send check-in email:', err));
       }
@@ -228,7 +395,10 @@ export default function StaffCheckIn() {
 
   const getMemberGuestsRemaining = (email) => {
     const member = allMembers.find(m => m.created_by === email);
-    return member?.guests_remaining || 0;
+    if (!member) return 0;
+    const limit = GUEST_LIMITS[member.membership_tier] || 0;
+    const used = member.guests_used_this_year || 0;
+    return Math.max(0, limit - used);
   };
 
   const memberRsvps = rsvps.filter(r => {
@@ -322,6 +492,18 @@ export default function StaffCheckIn() {
           </TabsList>
 
           <TabsContent value="search" className="space-y-6 mt-6">
+            {/* Admin Quick-Add Buttons */}
+            {hasRole(user, 'manager') && (
+              <div className="flex gap-2 flex-wrap">
+                <Button onClick={() => setShowAddVolunteer(true)} size="sm" className="bg-purple-600 hover:bg-purple-700 text-white">
+                  <Plus className="w-4 h-4 mr-1" /> Add Volunteer
+                </Button>
+                <Button onClick={() => setShowAddComp(true)} size="sm" className="bg-yellow-600 hover:bg-yellow-700 text-white">
+                  <Plus className="w-4 h-4 mr-1" /> Add Comp
+                </Button>
+              </div>
+            )}
+
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#727CFF]" />
               <Input
@@ -339,31 +521,51 @@ export default function StaffCheckIn() {
                   Volunteers ({filteredVolunteers.length})
                 </h3>
                 <div className="space-y-2">
-                  {filteredVolunteers.map(volunteer => (
-                    <Card key={volunteer.id} className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-500/50 p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-semibold text-white">{volunteer.name}</p>
-                          <p className="text-sm text-purple-300">{volunteer.email}</p>
-                          <p className="text-xs text-purple-400">{volunteer.role || 'Volunteer'}</p>
+                  {filteredVolunteers.map(volunteer => {
+                    const isCheckedIn = volunteer.status === 'checked_in' || volunteer.status === 'clocked_in';
+                    return (
+                      <Card key={volunteer.id} className="bg-gradient-to-br from-purple-900/20 to-transparent border-purple-500/50 p-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="font-semibold text-white">{volunteer.name}</p>
+                            <p className="text-sm text-purple-300">{volunteer.email}</p>
+                            <p className="text-xs text-purple-400">{volunteer.role || 'Volunteer'}</p>
+                          </div>
+                          <div className="flex gap-2">
+                            {isCheckedIn && hasRole(user, 'manager') && (
+                              <Button
+                                onClick={() => {
+                                  if (window.confirm('Undo check-in for this volunteer?')) {
+                                    undoCheckInMutation.mutate({ userEmail: volunteer.email, type: 'volunteer', entityId: volunteer.id });
+                                  }
+                                }}
+                                size="sm" variant="outline" className="border-orange-500/50 text-orange-400"
+                              >
+                                <Undo2 className="w-4 h-4" />
+                              </Button>
+                            )}
+                            {hasRole(user, 'manager') && (
+                              <Button
+                                onClick={() => { if (window.confirm('Remove this volunteer?')) deleteVolunteerMutation.mutate(volunteer.id); }}
+                                size="sm" variant="ghost" className="text-red-400 hover:text-red-300"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            )}
+                            <Button
+                              onClick={() => checkInVolunteerMutation.mutate({ id: volunteer.id, volunteer })}
+                              disabled={isCheckedIn}
+                              className={isCheckedIn ? 'bg-green-600' : 'bg-purple-600 hover:bg-purple-700'}
+                            >
+                              {isCheckedIn ? (
+                                <><CheckCircle2 className="w-4 h-4 mr-2" />Checked In</>
+                              ) : 'Check In'}
+                            </Button>
+                          </div>
                         </div>
-                        <Button
-                          onClick={() => checkInVolunteerMutation.mutate({ id: volunteer.id, volunteer })}
-                          disabled={volunteer.status === 'checked_in' || volunteer.status === 'clocked_in'}
-                          className={volunteer.status === 'checked_in' || volunteer.status === 'clocked_in' ? 'bg-green-600' : 'bg-purple-600 hover:bg-purple-700'}
-                        >
-                          {volunteer.status === 'checked_in' || volunteer.status === 'clocked_in' ? (
-                            <>
-                              <CheckCircle2 className="w-4 h-4 mr-2" />
-                              Checked In
-                            </>
-                          ) : (
-                            'Check In'
-                          )}
-                        </Button>
-                      </div>
-                    </Card>
-                  ))}
+                      </Card>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -375,31 +577,51 @@ export default function StaffCheckIn() {
                   Comps ({filteredComps.length})
                 </h3>
                 <div className="space-y-2">
-                  {filteredComps.map(comp => (
-                    <Card key={comp.id} className="bg-gradient-to-br from-yellow-900/20 to-transparent border-yellow-500/50 p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-semibold text-white">{comp.name}</p>
-                          <p className="text-sm text-yellow-300">{comp.email}</p>
-                          {comp.reason && <p className="text-xs text-yellow-400">{comp.reason}</p>}
+                  {filteredComps.map(comp => {
+                    const isCheckedIn = comp.status === 'checked_in';
+                    return (
+                      <Card key={comp.id} className="bg-gradient-to-br from-yellow-900/20 to-transparent border-yellow-500/50 p-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="font-semibold text-white">{comp.name}</p>
+                            <p className="text-sm text-yellow-300">{comp.email}</p>
+                            {comp.role && <p className="text-xs text-yellow-400">{comp.role}</p>}
+                          </div>
+                          <div className="flex gap-2">
+                            {isCheckedIn && hasRole(user, 'manager') && (
+                              <Button
+                                onClick={() => {
+                                  if (window.confirm('Undo check-in for this comp?')) {
+                                    undoCheckInMutation.mutate({ userEmail: comp.email, type: 'comp', entityId: comp.id });
+                                  }
+                                }}
+                                size="sm" variant="outline" className="border-orange-500/50 text-orange-400"
+                              >
+                                <Undo2 className="w-4 h-4" />
+                              </Button>
+                            )}
+                            {hasRole(user, 'manager') && (
+                              <Button
+                                onClick={() => { if (window.confirm('Remove this comp?')) deleteCompMutation.mutate(comp.id); }}
+                                size="sm" variant="ghost" className="text-red-400 hover:text-red-300"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            )}
+                            <Button
+                              onClick={() => checkInCompMutation.mutate({ id: comp.id, comp })}
+                              disabled={isCheckedIn}
+                              className={isCheckedIn ? 'bg-green-600' : 'bg-yellow-600 hover:bg-yellow-700'}
+                            >
+                              {isCheckedIn ? (
+                                <><CheckCircle2 className="w-4 h-4 mr-2" />Checked In</>
+                              ) : 'Check In'}
+                            </Button>
+                          </div>
                         </div>
-                        <Button
-                          onClick={() => checkInCompMutation.mutate({ id: comp.id, comp })}
-                          disabled={comp.status === 'checked_in'}
-                          className={comp.status === 'checked_in' ? 'bg-green-600' : 'bg-yellow-600 hover:bg-yellow-700'}
-                        >
-                          {comp.status === 'checked_in' ? (
-                            <>
-                              <CheckCircle2 className="w-4 h-4 mr-2" />
-                              Checked In
-                            </>
-                          ) : (
-                            'Check In'
-                          )}
-                        </Button>
-                      </div>
-                    </Card>
-                  ))}
+                      </Card>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -446,19 +668,34 @@ export default function StaffCheckIn() {
                                 + Guest
                               </Button>
                             )}
+                            {alreadyCheckedIn && hasRole(user, 'manager') && (
+                              <Button
+                                onClick={() => {
+                                  if (window.confirm('Undo check-in for this member?')) {
+                                    undoCheckInMutation.mutate({ userEmail: rsvp.user_email, type: 'rsvp' });
+                                  }
+                                }}
+                                size="sm" variant="outline" className="border-orange-500/50 text-orange-400"
+                              >
+                                <Undo2 className="w-4 h-4" />
+                              </Button>
+                            )}
+                            {hasRole(user, 'manager') && (
+                              <Button
+                                onClick={() => { if (window.confirm('Cancel this RSVP?')) cancelRSVPMutation.mutate(rsvp.id); }}
+                                size="sm" variant="ghost" className="text-red-400 hover:text-red-300"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            )}
                             <Button
                               onClick={() => checkInRSVPMutation.mutate(rsvp)}
                               disabled={alreadyCheckedIn}
                               className={alreadyCheckedIn ? 'bg-green-600' : 'bg-blue-600 hover:bg-blue-700'}
                             >
                               {alreadyCheckedIn ? (
-                                <>
-                                  <CheckCircle2 className="w-4 h-4 mr-2" />
-                                  Checked In
-                                </>
-                              ) : (
-                                'Check In'
-                              )}
+                                <><CheckCircle2 className="w-4 h-4 mr-2" />Checked In</>
+                              ) : 'Check In'}
                             </Button>
                           </div>
                         </div>
@@ -486,20 +723,29 @@ export default function StaffCheckIn() {
                             <p className="font-semibold text-white">{rsvp.user_name}</p>
                             <p className="text-sm text-orange-300">{rsvp.user_email}</p>
                           </div>
-                          <Button
-                            onClick={() => checkInRSVPMutation.mutate(rsvp)}
-                            disabled={alreadyCheckedIn}
-                            className={alreadyCheckedIn ? 'bg-green-600' : 'bg-orange-600 hover:bg-orange-700'}
-                          >
-                            {alreadyCheckedIn ? (
-                              <>
-                                <CheckCircle2 className="w-4 h-4 mr-2" />
-                                Checked In
-                              </>
-                            ) : (
-                              'Check In'
+                          <div className="flex gap-2">
+                            {alreadyCheckedIn && hasRole(user, 'manager') && (
+                              <Button
+                                onClick={() => {
+                                  if (window.confirm('Undo check-in?')) {
+                                    undoCheckInMutation.mutate({ userEmail: rsvp.user_email, type: 'rsvp' });
+                                  }
+                                }}
+                                size="sm" variant="outline" className="border-orange-500/50 text-orange-400"
+                              >
+                                <Undo2 className="w-4 h-4" />
+                              </Button>
                             )}
-                          </Button>
+                            <Button
+                              onClick={() => checkInRSVPMutation.mutate(rsvp)}
+                              disabled={alreadyCheckedIn}
+                              className={alreadyCheckedIn ? 'bg-green-600' : 'bg-orange-600 hover:bg-orange-700'}
+                            >
+                              {alreadyCheckedIn ? (
+                                <><CheckCircle2 className="w-4 h-4 mr-2" />Checked In</>
+                              ) : 'Check In'}
+                            </Button>
+                          </div>
                         </div>
                       </Card>
                     );
@@ -597,6 +843,91 @@ export default function StaffCheckIn() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Quick-Add Volunteer Dialog */}
+      <Dialog open={showAddVolunteer} onOpenChange={setShowAddVolunteer}>
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-white text-2xl">Add Volunteer</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Name *</label>
+              <Input value={volunteerForm.name} onChange={(e) => setVolunteerForm({...volunteerForm, name: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" placeholder="Full name" />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Email *</label>
+              <Input value={volunteerForm.email} onChange={(e) => setVolunteerForm({...volunteerForm, email: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" placeholder="email@example.com" />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Phone</label>
+              <Input value={volunteerForm.phone} onChange={(e) => setVolunteerForm({...volunteerForm, phone: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Role / Task</label>
+              <Input value={volunteerForm.role} onChange={(e) => setVolunteerForm({...volunteerForm, role: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" placeholder="Door Greeter, Setup Crew, etc." />
+            </div>
+            <div className="flex gap-3 pt-4">
+              <Button variant="outline" onClick={() => setShowAddVolunteer(false)} className="flex-1 border-white/[0.08] text-[#727CFF]">Cancel</Button>
+              <Button
+                onClick={() => addVolunteerMutation.mutate(volunteerForm)}
+                disabled={!volunteerForm.name || !volunteerForm.email || addVolunteerMutation.isPending}
+                className="flex-1 bg-purple-600 hover:bg-purple-700 text-white"
+              >
+                {addVolunteerMutation.isPending ? 'Adding...' : 'Add Volunteer'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick-Add Comp Dialog */}
+      <Dialog open={showAddComp} onOpenChange={setShowAddComp}>
+        <DialogContent className="bg-[#0f0a2e] border-white/[0.08] max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-white text-2xl">Add Comp</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Name *</label>
+              <Input value={compForm.name} onChange={(e) => setCompForm({...compForm, name: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" placeholder="Full name" />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Email</label>
+              <Input value={compForm.email} onChange={(e) => setCompForm({...compForm, email: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" />
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Reason / Role</label>
+              <Select value={compForm.role} onValueChange={(v) => setCompForm({...compForm, role: v})}>
+                <SelectTrigger className="bg-white/[0.05] border-white/[0.08] text-white"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="VIP">VIP</SelectItem>
+                  <SelectItem value="Press">Press</SelectItem>
+                  <SelectItem value="Partner">Partner</SelectItem>
+                  <SelectItem value="Speaker">Speaker</SelectItem>
+                  <SelectItem value="Sponsor">Sponsor</SelectItem>
+                  <SelectItem value="Staff">Staff</SelectItem>
+                  <SelectItem value="Other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="block text-sm text-[#727CFF] mb-2">Notes</label>
+              <Input value={compForm.notes} onChange={(e) => setCompForm({...compForm, notes: e.target.value})} className="bg-white/[0.05] border-white/[0.08] text-white" />
+            </div>
+            <div className="flex gap-3 pt-4">
+              <Button variant="outline" onClick={() => setShowAddComp(false)} className="flex-1 border-white/[0.08] text-[#727CFF]">Cancel</Button>
+              <Button
+                onClick={() => addCompMutation.mutate(compForm)}
+                disabled={!compForm.name || addCompMutation.isPending}
+                className="flex-1 bg-yellow-600 hover:bg-yellow-700 text-white"
+              >
+                {addCompMutation.isPending ? 'Adding...' : 'Add Comp'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

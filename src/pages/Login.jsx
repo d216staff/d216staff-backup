@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '@/api/supabaseClient';
+import { useAuth } from '@/lib/AuthContext';
 import { useSearchParams } from 'react-router-dom';
 
 export default function Login() {
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get('redirect') || '/';
+  const { login, signUp, signInWithGoogle, sendMagicLink, resetPassword, isAuthenticated } = useAuth();
   const [mode, setMode] = useState('login'); // login | signup | magic
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -13,22 +14,24 @@ export default function Login() {
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
 
-  // Expose supabase client for native OAuth token injection
+  // Redirect if already authenticated
   useEffect(() => {
-    window.__supabaseClient = supabase;
-    return () => { delete window.__supabaseClient; };
-  }, []);
+    if (isAuthenticated) {
+      window.location.href = redirectTo;
+    }
+  }, [isAuthenticated, redirectTo]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const { error: err } = await supabase.auth.signInWithPassword({ email, password });
-    setLoading(false);
-    if (err) {
-      setError(err.message);
-    } else {
+    try {
+      await login(email, password);
       window.location.href = redirectTo;
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -36,16 +39,13 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const { error: err } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName } },
-    });
-    setLoading(false);
-    if (err) {
-      setError(err.message);
-    } else {
+    try {
+      await signUp(email, password, fullName);
       setMessage('Check your email for a confirmation link.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -53,30 +53,43 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const { error: err } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.origin + redirectTo },
-    });
-    setLoading(false);
-    if (err) {
-      setError(err.message);
-    } else {
+    try {
+      await sendMagicLink(email, redirectTo);
       setMessage('Check your email for a login link.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleGoogle = async () => {
     setLoading(true);
     setError(null);
-    // In native Expo wrapper, Supabase OAuth will be intercepted
-    // by the native app and opened in the system browser.
-    // The native app overrides redirect_to to the app scheme.
-    const { error: err } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin + redirectTo },
-    });
-    setLoading(false);
-    if (err) setError(err.message);
+    try {
+      await signInWithGoogle(redirectTo);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      setError('Enter your email above to reset password');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      await resetPassword(email);
+      setMessage('Check your email for a password reset link.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const onSubmit = mode === 'login' ? handleLogin : mode === 'signup' ? handleSignup : handleMagicLink;
@@ -194,6 +207,9 @@ export default function Login() {
           <div className="mt-6 space-y-2 text-center text-sm text-gray-400">
             {mode === 'login' && (
               <>
+                <button onClick={handleForgotPassword} className="block w-full hover:text-[#727CFF] transition-colors">
+                  Forgot password?
+                </button>
                 <button onClick={() => setMode('magic')} className="block w-full hover:text-[#727CFF] transition-colors">
                   Sign in with magic link instead
                 </button>

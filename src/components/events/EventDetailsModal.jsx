@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -17,16 +17,21 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
   
   const { data: rsvps } = useQuery({
     queryKey: ['rsvps', event.id],
-    queryFn: () => base44.entities.RSVP.filter({ event_id: event.id }),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('rsvps').select('*').eq('event_id', event.id);
+      if (error) throw error;
+      return data;
+    },
     initialData: [],
   });
 
   const { data: userCheckIn } = useQuery({
     queryKey: ['checkin', event.id, user?.email],
-    queryFn: () => base44.entities.EventCheckIn.filter({ 
-      event_id: event.id, 
-      user_email: user?.email 
-    }),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('event_check_ins').select('*').eq('event_id', event.id).eq('user_email', user?.email);
+      if (error) throw error;
+      return data;
+    },
     initialData: [],
     enabled: !!user,
   });
@@ -38,47 +43,52 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
   const rsvpMutation = useMutation({
     mutationFn: async (status) => {
       if (userRsvp) {
-        return base44.entities.RSVP.update(userRsvp.id, { status });
+        const { data, error } = await supabase.from('rsvps').update({ status }).eq('id', userRsvp.id).select().single();
+        if (error) throw error;
+        return data;
       } else {
         const checkInCode = `${event.id}-${user.email}-${Date.now()}`.replace(/[^a-zA-Z0-9]/g, '');
         const pin = Math.floor(10000 + Math.random() * 90000).toString();
         
-        const rsvp = await base44.entities.RSVP.create({
+        const { data: rsvp, error: rsvpError } = await supabase.from('rsvps').insert({
           event_id: event.id,
           user_email: user.email,
           user_name: user.full_name,
           status,
           check_in_code: checkInCode,
           pin: pin
-        });
+        }).select().single();
+        if (rsvpError) throw rsvpError;
 
         // Send RSVP confirmation email
         if (status === 'going') {
           try {
             const eventDate = format(new Date(event.date), "EEEE, MMMM d, yyyy");
             const eventTime = format(new Date(event.date), "h:mm a");
-            await base44.functions.invoke('sendEmail', {
-              type: 'rsvp_confirmation',
-              data: {
-                recipient_email: user.email,
-                user_name: user.full_name,
-                event_title: event.title,
-                event_date: `${eventDate} at ${eventTime}`,
-                event_location: event.location,
-                pin: pin,
-                app_url: window.location.origin + createPageUrl('Events')
+            await supabase.functions.invoke('send-email', {
+              body: {
+                type: 'rsvp_confirmation',
+                data: {
+                  recipient_email: user.email,
+                  user_name: user.full_name,
+                  event_title: event.title,
+                  event_date: `${eventDate} at ${eventTime}`,
+                  event_location: event.location,
+                  pin: pin,
+                  app_url: window.location.origin + createPageUrl('Events')
+                }
               }
             });
 
             // Create notification
-            await base44.entities.Notification.create({
+            await supabase.from('notifications').insert({
               user_email: user.email,
               title: "RSVP Confirmed!",
               message: `You're registered for ${event.title}. Check your email for your check-in PIN.`,
               type: "rsvp",
               action_url: createPageUrl('Events'),
               related_id: event.id
-            });
+            }).select().single();
           } catch (emailError) {
             console.error('Failed to send email:', emailError);
           }
@@ -98,36 +108,39 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
 
   const checkInMutation = useMutation({
     mutationFn: async () => {
-      const checkIn = await base44.entities.EventCheckIn.create({
+      const { data: checkIn, error: checkInError } = await supabase.from('event_check_ins').insert({
         event_id: event.id,
         user_email: user.email,
         user_name: user.full_name,
         check_in_time: new Date().toISOString(),
         check_in_method: 'mobile_app'
-      });
+      }).select().single();
+      if (checkInError) throw checkInError;
 
       // Send check-in confirmation email
       try {
-        await base44.functions.invoke('sendEmail', {
-          type: 'check_in_confirmation',
-          data: {
-            recipient_email: user.email,
-            user_name: user.full_name,
-            event_title: event.title,
-            check_in_time: format(new Date(), "h:mm a"),
-            app_url: window.location.origin + createPageUrl('Events')
+        await supabase.functions.invoke('send-email', {
+          body: {
+            type: 'check_in_confirmation',
+            data: {
+              recipient_email: user.email,
+              user_name: user.full_name,
+              event_title: event.title,
+              check_in_time: format(new Date(), "h:mm a"),
+              app_url: window.location.origin + createPageUrl('Events')
+            }
           }
         });
 
         // Create notification
-        await base44.entities.Notification.create({
+        await supabase.from('notifications').insert({
           user_email: user.email,
           title: "Thanks for attending!",
           message: `You've checked in to ${event.title}. We hope you enjoy the event!`,
           type: "event",
           action_url: createPageUrl('Events'),
           related_id: event.id
-        });
+        }).select().single();
       } catch (emailError) {
         console.error('Failed to send email:', emailError);
       }
@@ -142,7 +155,10 @@ export default function EventDetailsModal({ event, user, onClose, isAdmin }) {
   });
 
   const deleteEventMutation = useMutation({
-    mutationFn: () => base44.entities.Event.delete(event.id),
+    mutationFn: async () => {
+      const { error } = await supabase.from('events').delete().eq('id', event.id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
       toast.success('Event deleted');

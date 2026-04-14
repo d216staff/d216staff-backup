@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,21 +24,25 @@ export default function AdminPlans() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me(),
-  });
+  const { user } = useAuth();
 
   const { data: plans, isLoading } = useQuery({
     queryKey: ['subscription-plans'],
-    queryFn: () => base44.entities.SubscriptionPlan.list('sort_order'),
+    queryFn: async () => {
+      const { data } = await supabase.from('subscription_plans').select('*').order('sort_order', { ascending: true });
+      return data || [];
+    },
     initialData: [],
   });
 
   const isAdmin = hasRole(user, 'admin');
 
   const createPlanMutation = useMutation({
-    mutationFn: (data) => base44.entities.SubscriptionPlan.create(data),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('subscription_plans').insert(data).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscription-plans'] });
       setShowForm(false);
@@ -47,7 +52,11 @@ export default function AdminPlans() {
   });
 
   const updatePlanMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.SubscriptionPlan.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('subscription_plans').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscription-plans'] });
       setShowForm(false);
@@ -57,7 +66,10 @@ export default function AdminPlans() {
   });
 
   const deletePlanMutation = useMutation({
-    mutationFn: (id) => base44.entities.SubscriptionPlan.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('subscription_plans').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscription-plans'] });
       toast.success('Plan deleted!');
@@ -150,7 +162,8 @@ export default function AdminPlans() {
       ];
 
       for (const plan of defaultPlans) {
-        await base44.entities.SubscriptionPlan.create(plan);
+        const { error } = await supabase.from('subscription_plans').insert(plan);
+        if (error) throw error;
       }
     },
     onSuccess: () => {

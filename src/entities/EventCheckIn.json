@@ -23,9 +23,12 @@
       "type": "string",
       "enum": [
         "qr_code",
+        "qr",
+        "qr_scan",
         "manual",
         "kiosk",
-        "mobile_app"
+        "mobile_app",
+        "pin"
       ],
       "description": "Method used to check in"
     },

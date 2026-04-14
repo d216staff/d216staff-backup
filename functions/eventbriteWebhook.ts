@@ -19,9 +19,7 @@ Deno.serve(async (req) => {
     }
 
     const response = await fetch(api_url, {
-      headers: {
-        'Authorization': `Bearer ${apiKey}`
-      }
+      headers: { 'Authorization': `Bearer ${apiKey}` }
     });
 
     if (!response.ok) {
@@ -31,30 +29,37 @@ Deno.serve(async (req) => {
     const data = await response.json();
     
     // Handle different webhook actions
-    const action = config.action; // order.placed, attendee.updated, etc.
-
-    let result;
+    const action = config.action; // order.placed, attendee.updated, event.updated, etc.
 
     if (action === 'order.placed' || action === 'attendee.updated') {
-      // Extract attendee info
       const attendees = data.attendees || [data];
       
       for (const attendee of attendees) {
         const profile = attendee.profile;
-        const email = profile.email;
+        const email = profile?.email;
+        if (!email) continue;
+
         const name = `${profile.first_name || ''} ${profile.last_name || ''}`.trim();
+        const eventbriteEventId = attendee.event_id;
         
-        // Find the corresponding event in Base44
+        // Find the corresponding event
         const events = await base44.asServiceRole.entities.Event.filter({ 
-          eventbrite_id: attendee.event_id 
+          eventbrite_id: eventbriteEventId 
         });
 
         if (!events || events.length === 0) {
-          console.log(`Event not found for Eventbrite ID: ${attendee.event_id}`);
+          console.log(`Event not found for Eventbrite ID: ${eventbriteEventId}`);
           continue;
         }
 
         const event = events[0];
+
+        // Extract full attendee data
+        const cancelledOrRefunded = attendee.cancelled || attendee.refunded || false;
+        const orderId = attendee.order_id || '';
+        const attendeeId = attendee.id || '';
+        const barcode = attendee.barcodes?.[0]?.barcode || '';
+        const status = cancelledOrRefunded ? 'not_going' : 'going';
 
         // Check if RSVP already exists
         const existingRsvps = await base44.asServiceRole.entities.RSVP.filter({ 
@@ -62,28 +67,27 @@ Deno.serve(async (req) => {
           user_email: email
         });
 
-        const rsvpData = {
+        const rsvpData: any = {
           event_id: event.id,
           user_email: email,
           user_name: name || email,
-          status: 'going',
+          status,
           guest_count: 0,
-          check_in_code: `EB-${attendee.id}`,
-          pin: attendee.order_id ? attendee.order_id.toString().slice(-5) : Math.floor(10000 + Math.random() * 90000).toString()
+          check_in_code: barcode || `EB-${attendeeId}`,
+          pin: orderId ? orderId.toString().slice(-5) : Math.floor(10000 + Math.random() * 90000).toString(),
+          source: 'eventbrite',
         };
 
         if (existingRsvps && existingRsvps.length > 0) {
-          // Update existing RSVP
-          result = await base44.asServiceRole.entities.RSVP.update(existingRsvps[0].id, rsvpData);
+          await base44.asServiceRole.entities.RSVP.update(existingRsvps[0].id, rsvpData);
         } else {
-          // Create new RSVP
-          result = await base44.asServiceRole.entities.RSVP.create(rsvpData);
+          await base44.asServiceRole.entities.RSVP.create(rsvpData);
           
           // Send confirmation notification
           await base44.asServiceRole.entities.Notification.create({
             user_email: email,
             title: "Ticket Confirmed",
-            message: `Your ticket for ${event.title} has been confirmed. Check-in code: ${rsvpData.pin}`,
+            message: `Your ticket for ${event.title} has been confirmed. Check-in PIN: ${rsvpData.pin}`,
             type: "event",
             action_url: `/events`
           });
@@ -93,6 +97,53 @@ Deno.serve(async (req) => {
         await base44.asServiceRole.entities.Event.update(event.id, {
           eventbrite_last_sync: new Date().toISOString()
         });
+      }
+    } else if (action === 'event.updated' || action === 'event.created' || action === 'event.published') {
+      // Sync event metadata when event itself is updated in Eventbrite
+      const eventbriteEventId = data.id;
+      if (!eventbriteEventId) {
+        return Response.json({ success: true, message: 'No event ID in payload' });
+      }
+
+      // Fetch full event details with expansions
+      const eventResp = await fetch(
+        `https://www.eventbriteapi.com/v3/events/${eventbriteEventId}/?expand=venue,ticket_classes`,
+        { headers: { 'Authorization': `Bearer ${apiKey}` } }
+      );
+
+      if (eventResp.ok) {
+        const eb = await eventResp.json();
+
+        const events = await base44.asServiceRole.entities.Event.filter({ eventbrite_id: eventbriteEventId });
+        if (events.length > 0) {
+          const venue = eb.venue;
+          const addr = venue?.address || {};
+          const fullAddress = [addr.address_1, addr.address_2, addr.city, addr.region, addr.postal_code]
+            .filter(Boolean).join(', ');
+
+          const ticketClasses = eb.ticket_classes || [];
+          const paidTickets = ticketClasses.filter((t: any) => !t.free && t.cost);
+          const lowestPrice = paidTickets.length > 0
+            ? Math.min(...paidTickets.map((t: any) => parseFloat(t.cost?.major_value || '0')))
+            : 0;
+          const totalCapacity = ticketClasses.reduce((sum: number, t: any) => sum + (t.quantity_total || 0), 0);
+
+          const update: any = {
+            eventbrite_last_sync: new Date().toISOString(),
+          };
+          if (eb.name?.text) update.title = eb.name.text;
+          if (eb.description?.text) update.description = eb.description.text;
+          if (eb.start?.local) update.date = eb.start.local;
+          if (eb.end?.local) update.end_date = eb.end.local;
+          if (venue?.name) update.venue = venue.name;
+          if (fullAddress) update.location = fullAddress;
+          if (eb.logo?.url) update.image_url = eb.logo.url;
+          if (eb.url) update.eventbrite_url = eb.url;
+          if (totalCapacity > 0) update.capacity = totalCapacity;
+          if (lowestPrice > 0) update.ticket_price = lowestPrice;
+
+          await base44.asServiceRole.entities.Event.update(events[0].id, update);
+        }
       }
     }
 

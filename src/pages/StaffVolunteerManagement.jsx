@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -47,49 +48,61 @@ export default function StaffVolunteerManagement() {
 
   const [showBulkMessage, setShowBulkMessage] = useState(false);
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'manager')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
+
+  React.useEffect(() => {
+    if (user && !hasRole(user, 'manager')) {
+      navigate(createPageUrl("StaffDashboard"));
+    }
+  }, [user]);
 
   const { data: roles = [] } = useQuery({
     queryKey: ['volunteer-roles'],
-    queryFn: () => base44.entities.VolunteerRole.list('-created_date'),
+    queryFn: async () => {
+      const { data } = await supabase.from('volunteer_roles').select('*').order('created_date', { ascending: false });
+      return data || [];
+    },
     enabled: !!user,
   });
 
   const { data: shifts = [] } = useQuery({
     queryKey: ['volunteer-shifts'],
-    queryFn: () => base44.entities.VolunteerShift.list('-start_time'),
+    queryFn: async () => {
+      const { data } = await supabase.from('volunteer_shifts').select('*').order('start_time', { ascending: false });
+      return data || [];
+    },
     enabled: !!user,
   });
 
   const { data: assignments = [] } = useQuery({
     queryKey: ['volunteer-assignments'],
-    queryFn: () => base44.entities.VolunteerAssignment.list('-created_date'),
+    queryFn: async () => {
+      const { data } = await supabase.from('volunteer_assignments').select('*').order('created_date', { ascending: false });
+      return data || [];
+    },
     enabled: !!user,
   });
 
   const { data: events = [] } = useQuery({
     queryKey: ['events-for-volunteers'],
-    queryFn: () => base44.entities.Event.list('-date', 50),
+    queryFn: async () => {
+      const { data } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(50);
+      return data || [];
+    },
     enabled: !!user,
   });
 
   // Role Mutations
   const createRoleMutation = useMutation({
-    mutationFn: (data) => base44.entities.VolunteerRole.create({
-      ...data,
-      required_skills: data.required_skills.split(',').map(s => s.trim()).filter(Boolean),
-      positions_needed: parseInt(data.positions_needed)
-    }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('volunteer_roles').insert({
+        ...data,
+        required_skills: data.required_skills.split(',').map(s => s.trim()).filter(Boolean),
+        positions_needed: parseInt(data.positions_needed)
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-roles'] });
       setShowRoleDialog(false);
@@ -99,11 +112,15 @@ export default function StaffVolunteerManagement() {
   });
 
   const updateRoleMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.VolunteerRole.update(id, {
-      ...data,
-      required_skills: data.required_skills.split(',').map(s => s.trim()).filter(Boolean),
-      positions_needed: parseInt(data.positions_needed)
-    }),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('volunteer_roles').update({
+        ...data,
+        required_skills: data.required_skills.split(',').map(s => s.trim()).filter(Boolean),
+        positions_needed: parseInt(data.positions_needed)
+      }).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-roles'] });
       setShowRoleDialog(false);
@@ -114,7 +131,10 @@ export default function StaffVolunteerManagement() {
   });
 
   const deleteRoleMutation = useMutation({
-    mutationFn: (id) => base44.entities.VolunteerRole.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('volunteer_roles').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-roles'] });
       toast.success('Role deleted successfully');
@@ -123,11 +143,15 @@ export default function StaffVolunteerManagement() {
 
   // Shift Mutations
   const createShiftMutation = useMutation({
-    mutationFn: (data) => base44.entities.VolunteerShift.create({
-      ...data,
-      positions_available: parseInt(data.positions_available),
-      positions_filled: 0
-    }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('volunteer_shifts').insert({
+        ...data,
+        positions_available: parseInt(data.positions_available),
+        positions_filled: 0
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-shifts'] });
       setShowShiftDialog(false);
@@ -137,10 +161,14 @@ export default function StaffVolunteerManagement() {
   });
 
   const updateShiftMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.VolunteerShift.update(id, {
-      ...data,
-      positions_available: parseInt(data.positions_available)
-    }),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('volunteer_shifts').update({
+        ...data,
+        positions_available: parseInt(data.positions_available)
+      }).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-shifts'] });
       setShowShiftDialog(false);
@@ -151,7 +179,10 @@ export default function StaffVolunteerManagement() {
   });
 
   const deleteShiftMutation = useMutation({
-    mutationFn: (id) => base44.entities.VolunteerShift.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('volunteer_shifts').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-shifts'] });
       toast.success('Shift deleted successfully');
@@ -164,16 +195,17 @@ export default function StaffVolunteerManagement() {
       const shift = shifts.find(s => s.id === data.shift_id);
       const role = roles.find(r => r.id === shift?.role_id);
       
-      await base44.entities.VolunteerAssignment.create({
+      const { data: result, error } = await supabase.from('volunteer_assignments').insert({
         ...data,
         role_name: role?.name || "Unknown Role"
-      });
+      }).select().single();
+      if (error) throw error;
       
       // Update shift filled count
       if (shift) {
-        await base44.entities.VolunteerShift.update(shift.id, {
+        await supabase.from('volunteer_shifts').update({
           positions_filled: (shift.positions_filled || 0) + 1
-        });
+        }).eq('id', shift.id);
       }
     },
     onSuccess: () => {
@@ -186,7 +218,11 @@ export default function StaffVolunteerManagement() {
   });
 
   const updateAssignmentMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.VolunteerAssignment.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('volunteer_assignments').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-assignments'] });
       toast.success('Assignment updated successfully');
@@ -195,14 +231,14 @@ export default function StaffVolunteerManagement() {
 
   const deleteAssignmentMutation = useMutation({
     mutationFn: async (assignment) => {
-      await base44.entities.VolunteerAssignment.delete(assignment.id);
+      await supabase.from('volunteer_assignments').delete().eq('id', assignment.id);
       
       // Update shift filled count
       const shift = shifts.find(s => s.id === assignment.shift_id);
       if (shift && shift.positions_filled > 0) {
-        await base44.entities.VolunteerShift.update(shift.id, {
+        await supabase.from('volunteer_shifts').update({
           positions_filled: shift.positions_filled - 1
-        });
+        }).eq('id', shift.id);
       }
     },
     onSuccess: () => {
@@ -217,16 +253,26 @@ export default function StaffVolunteerManagement() {
       const event = events.find(e => e.id === assignment.event_id);
       const shift = shifts.find(s => s.id === assignment.shift_id);
       
-      await base44.integrations.Core.SendEmail({
-        to: assignment.volunteer_email,
-        subject: `Volunteer Reminder: ${event?.title}`,
-        body: `Hi ${assignment.volunteer_name},\n\nThis is a reminder about your upcoming volunteer shift:\n\nEvent: ${event?.title}\nRole: ${assignment.role_name}\nTime: ${format(new Date(shift?.start_time), "MMM d, yyyy 'at' h:mm a")} - ${format(new Date(shift?.end_time), "h:mm a")}\n${shift?.location ? `Location: ${shift.location}\n` : ''}${shift?.special_instructions ? `\nInstructions: ${shift.special_instructions}\n` : ''}\nThank you for volunteering!\n\nDistrict 216`
+      await supabase.functions.invoke('send-email', {
+        body: {
+          type: 'volunteer_reminder',
+          data: {
+            recipient_email: assignment.volunteer_email,
+            user_name: assignment.volunteer_name,
+            event_title: event?.title,
+            role_name: assignment.role_name,
+            shift_start: shift?.start_time,
+            shift_end: shift?.end_time,
+            shift_location: shift?.location,
+            special_instructions: shift?.special_instructions,
+          }
+        }
       });
       
-      await base44.entities.VolunteerAssignment.update(assignment.id, {
+      await supabase.from('volunteer_assignments').update({
         reminder_sent: true,
         reminder_sent_date: new Date().toISOString()
-      });
+      }).eq('id', assignment.id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-assignments'] });

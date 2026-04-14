@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -10,6 +11,7 @@ import EventDetailsModal from "../components/events/EventDetailsModal";
 import EventFormModal from "../components/events/EventFormModal";
 import { toast } from "sonner";
 import { createPageUrl } from "@/utils";
+import { EventGridSkeleton } from "@/components/shared/Skeletons";
 import { Input } from "@/components/ui/input";
 
 export default function Events() {
@@ -19,20 +21,23 @@ export default function Events() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   const { data: events, isLoading } = useQuery({
     queryKey: ['events'],
-    queryFn: () => base44.entities.Event.list('-date', 100),
+    queryFn: async () => {
+      const { data } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(100);
+      return data || [];
+    },
     initialData: [],
   });
 
   const { data: allRsvps } = useQuery({
     queryKey: ['all-rsvps'],
-    queryFn: () => base44.entities.RSVP.filter({ user_email: user?.email }),
+    queryFn: async () => {
+      const { data } = await supabase.from('rsvps').select('*').eq('user_email', user?.email);
+      return data || [];
+    },
     initialData: [],
     enabled: !!user,
   });
@@ -44,36 +49,39 @@ export default function Events() {
       const existingRsvp = allRsvps.find(r => r.event_id === eventId);
       
       if (existingRsvp) {
-        return base44.entities.RSVP.update(existingRsvp.id, { status });
+        const { data } = await supabase.from('rsvps').update({ status }).eq('id', existingRsvp.id).select().single();
+        return data;
       } else {
         const event = events.find(e => e.id === eventId);
         const checkInCode = `${eventId}-${user.email}-${Date.now()}`.replace(/[^a-zA-Z0-9]/g, '');
         const pin = Math.floor(10000 + Math.random() * 90000).toString();
         
-        const rsvp = await base44.entities.RSVP.create({
+        const { data: rsvp } = await supabase.from('rsvps').insert({
           event_id: eventId,
           user_email: user.email,
           user_name: user.full_name,
           status,
           check_in_code: checkInCode,
           pin: pin
-        });
+        }).select().single();
 
         // Send RSVP confirmation email
         if (status === 'going' && event) {
           try {
             const eventDate = format(new Date(event.date), "EEEE, MMMM d, yyyy");
             const eventTime = format(new Date(event.date), "h:mm a");
-            await base44.functions.invoke('sendEmail', {
-              type: 'rsvp_confirmation',
-              data: {
-                recipient_email: user.email,
-                user_name: user.full_name,
-                event_title: event.title,
-                event_date: `${eventDate} at ${eventTime}`,
-                event_location: event.location,
-                pin: pin,
-                app_url: window.location.origin + createPageUrl('Events')
+            await supabase.functions.invoke('send-email', {
+              body: {
+                type: 'rsvp_confirmation',
+                data: {
+                  recipient_email: user.email,
+                  user_name: user.full_name,
+                  event_title: event.title,
+                  event_date: `${eventDate} at ${eventTime}`,
+                  event_location: event.location,
+                  pin: pin,
+                  app_url: window.location.origin + createPageUrl('Events')
+                }
               }
             });
           } catch (emailError) {
@@ -118,7 +126,7 @@ export default function Events() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="text-[#727CFF]">Loading events...</div>
+        return <EventGridSkeleton count={8} />;
       </div>
     );
   }

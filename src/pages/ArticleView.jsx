@@ -1,5 +1,5 @@
 import React from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { format } from "date-fns";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import ReactMarkdown from "react-markdown";
+import Breadcrumb from "@/components/shared/Breadcrumb";
 
 export default function ArticleView() {
   const navigate = useNavigate();
@@ -17,8 +18,8 @@ export default function ArticleView() {
   const { data: article, isLoading } = useQuery({
     queryKey: ['article', articleId],
     queryFn: async () => {
-      const articles = await base44.entities.Article.filter({ id: articleId });
-      return articles[0];
+      const { data } = await supabase.from('articles').select('*').eq('id', articleId).single();
+      return data;
     },
     enabled: !!articleId,
   });
@@ -26,7 +27,14 @@ export default function ArticleView() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="text-white/80">Loading...</div>
+        <div className="max-w-3xl mx-auto w-full px-4 space-y-6 py-12">
+          <div className="animate-pulse space-y-4">
+            <div className="h-6 w-24 bg-white/[0.06] rounded" />
+            <div className="h-10 w-3/4 bg-white/[0.06] rounded" />
+            <div className="h-4 w-1/3 bg-white/[0.06] rounded" />
+            <div className="h-64 w-full bg-white/[0.06] rounded-2xl" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -51,6 +59,10 @@ export default function ArticleView() {
   return (
     <div className="d216-page-bottom">
       <div className="px-4 lg:px-8 pt-6">
+        <Breadcrumb items={[
+          { label: 'Journal', href: createPageUrl('Journal') },
+          { label: article?.title || 'Article' },
+        ]} />
         <Button
           variant="ghost"
           onClick={() => navigate(createPageUrl("Journal"))}

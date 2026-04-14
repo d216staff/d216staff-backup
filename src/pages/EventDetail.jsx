@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,8 @@ import { format } from "date-fns";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { toast } from "sonner";
+import Breadcrumb from "@/components/shared/Breadcrumb";
+import { EventDetailSkeleton } from "@/components/shared/Skeletons";
 
 export default function EventDetail() {
   const [searchParams] = useSearchParams();
@@ -17,14 +20,15 @@ export default function EventDetail() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   const { data: event, isLoading } = useQuery({
     queryKey: ['event-detail', eventId],
-    queryFn: () => base44.entities.Event.get(eventId),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('events').select('*').eq('id', eventId).single();
+      if (error) throw error;
+      return data;
+    },
     enabled: !!eventId,
   });
 
@@ -32,8 +36,8 @@ export default function EventDetail() {
     queryKey: ['my-rsvp', eventId, user?.email],
     queryFn: async () => {
       if (!user) return null;
-      const rsvps = await base44.entities.RSVP.filter({ event_id: parseInt(eventId), user_email: user.email });
-      return rsvps[0] || null;
+      const { data: rsvps } = await supabase.from('rsvps').select('*').eq('event_id', eventId).eq('user_email', user.email);
+      return rsvps?.[0] || null;
     },
     enabled: !!user && !!eventId,
   });
@@ -41,8 +45,8 @@ export default function EventDetail() {
   const { data: rsvpCount } = useQuery({
     queryKey: ['rsvp-count', eventId],
     queryFn: async () => {
-      const rsvps = await base44.entities.RSVP.filter({ event_id: parseInt(eventId), status: 'going' });
-      return rsvps.length;
+      const { data: rsvps } = await supabase.from('rsvps').select('*').eq('event_id', eventId).eq('status', 'going');
+      return (rsvps || []).length;
     },
     enabled: !!eventId,
     initialData: 0,
@@ -51,19 +55,22 @@ export default function EventDetail() {
   const rsvpMutation = useMutation({
     mutationFn: async () => {
       if (myRsvp?.status === 'going') {
-        return base44.entities.RSVP.update(myRsvp.id, { status: 'not_going' });
+        const { data } = await supabase.from('rsvps').update({ status: 'not_going' }).eq('id', myRsvp.id).select().single();
+        return data;
       }
       if (myRsvp) {
-        return base44.entities.RSVP.update(myRsvp.id, { status: 'going' });
+        const { data } = await supabase.from('rsvps').update({ status: 'going' }).eq('id', myRsvp.id).select().single();
+        return data;
       }
-      return base44.entities.RSVP.create({
-        event_id: parseInt(eventId),
+      const { data } = await supabase.from('rsvps').insert({
+        event_id: eventId,
         user_email: user.email,
         user_name: user.full_name || user.email,
         status: 'going',
         source: 'web',
         rsvp_date: new Date().toISOString(),
-      });
+      }).select().single();
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-rsvp'] });
@@ -73,7 +80,7 @@ export default function EventDetail() {
   });
 
   if (isLoading) {
-    return <div className="flex items-center justify-center min-h-[60vh] text-[#727CFF]">Loading event...</div>;
+    return <EventDetailSkeleton />;
   }
 
   if (!event) {
@@ -100,8 +107,12 @@ export default function EventDetail() {
 
   return (
     <div className="d216-page-bottom max-w-5xl mx-auto">
-      {/* Back button */}
+      {/* Breadcrumb */}
       <div className="px-4 lg:px-8 pt-4">
+        <Breadcrumb items={[
+          { label: 'Events', href: createPageUrl('Events') },
+          { label: event?.title || 'Event' },
+        ]} />
         <Button variant="ghost" onClick={() => navigate(-1)} className="text-white/50 hover:text-white -ml-2">
           <ArrowLeft className="w-4 h-4 mr-2" /> Back
         </Button>

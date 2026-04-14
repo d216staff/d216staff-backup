@@ -97,6 +97,45 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const login = async (email, password) => {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    if (data.user) await loadUserProfile(data.user);
+  };
+
+  const signUp = async (email, password, fullName) => {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: fullName || '' } },
+    });
+    if (error) throw error;
+    if (data.user && data.session) await loadUserProfile(data.user);
+  };
+
+  const signInWithGoogle = async (redirectTo = '/') => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin + redirectTo },
+    });
+    if (error) throw error;
+  };
+
+  const sendMagicLink = async (email, redirectTo = '/') => {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin + redirectTo },
+    });
+    if (error) throw error;
+  };
+
+  const resetPassword = async (email) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + '/Login',
+    });
+    if (error) throw error;
+  };
+
   const logout = async (shouldRedirect = true) => {
     setUser(null);
     setIsAuthenticated(false);
@@ -119,6 +158,11 @@ export const AuthProvider = ({ children }) => {
       authError,
       appPublicSettings,
       logout,
+      login,
+      signUp,
+      signInWithGoogle,
+      sendMagicLink,
+      resetPassword,
       navigateToLogin,
       checkAppState: checkSession,
     }}>

@@ -1,6 +1,5 @@
 
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -49,8 +48,10 @@ export default function Profile() {
   const { data: user, isLoading } = useQuery({
     queryKey: ['user'],
     queryFn: async () => {
-      const user = await base44.auth.me();
-      return user || null;
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) return null;
+      const { data: profile } = await supabase.from('users').select('*').eq('id', authUser.id).single();
+      return { id: authUser.id, email: authUser.email, ...(profile || {}) };
     },
     enabled: isAuthenticated,
   });
@@ -59,8 +60,8 @@ export default function Profile() {
     queryKey: ['member-data'],
     queryFn: async () => {
       if (!user) return null;
-      const members = await base44.entities.Member.filter({ created_by: user.email });
-      return members[0];
+      const { data: members } = await supabase.from('members').select('*').eq('created_by', user.email);
+      return members?.[0];
     },
     enabled: !!user,
   });
@@ -69,8 +70,8 @@ export default function Profile() {
     queryKey: ['subscription'],
     queryFn: async () => {
       if (!user) return null;
-      const subs = await base44.entities.Subscription.filter({ user_email: user.email, status: 'active' });
-      return subs[0];
+      const { data: subs } = await supabase.from('subscriptions').select('*').eq('user_email', user.email).eq('status', 'active');
+      return subs?.[0];
     },
     enabled: !!user,
     initialData: null,
@@ -80,7 +81,8 @@ export default function Profile() {
     queryKey: ['orders'],
     queryFn: async () => {
       if (!user) return [];
-      return base44.entities.Order.filter({ user_email: user.email }, '-created_date', 10);
+      const { data } = await supabase.from('orders').select('*').eq('user_email', user.email).order('created_date', { ascending: false }).limit(10);
+      return data || [];
     },
     enabled: !!user,
     initialData: [],
@@ -90,7 +92,8 @@ export default function Profile() {
     queryKey: ['addresses'],
     queryFn: async () => {
       if (!user) return [];
-      return base44.entities.Address.filter({ user_email: user.email });
+      const { data } = await supabase.from('addresses').select('*').eq('user_email', user.email);
+      return data || [];
     },
     enabled: !!user,
     initialData: [],
@@ -100,7 +103,8 @@ export default function Profile() {
     queryKey: ['payment-methods'],
     queryFn: async () => {
       if (!user) return [];
-      return base44.entities.PaymentMethod.filter({ user_email: user.email });
+      const { data } = await supabase.from('payment_methods').select('*').eq('user_email', user.email);
+      return data || [];
     },
     enabled: !!user,
     initialData: [],
@@ -110,7 +114,8 @@ export default function Profile() {
     queryKey: ['my-rsvps'],
     queryFn: async () => {
       if (!user) return [];
-      return base44.entities.RSVP.filter({ user_email: user.email, status: 'going' });
+      const { data } = await supabase.from('rsvps').select('*').eq('user_email', user.email).eq('status', 'going');
+      return data || [];
     },
     initialData: [],
     enabled: !!user,
@@ -118,7 +123,10 @@ export default function Profile() {
 
   const { data: events } = useQuery({
     queryKey: ['events-for-rsvps'],
-    queryFn: () => base44.entities.Event.list(),
+    queryFn: async () => {
+      const { data } = await supabase.from('events').select('*');
+      return data || [];
+    },
     initialData: [],
     enabled: rsvps.length > 0,
   });
@@ -127,7 +135,8 @@ export default function Profile() {
     queryKey: ['gallery-photos', user?.email],
     queryFn: async () => {
       if (!user) return [];
-      return base44.entities.GalleryPhoto.filter({ user_email: user.email }, '-created_date');
+      const { data } = await supabase.from('gallery_photos').select('*').eq('user_email', user.email).order('created_date', { ascending: false });
+      return data || [];
     },
     enabled: !!user,
     initialData: [],
@@ -137,7 +146,8 @@ export default function Profile() {
     queryKey: ['profile-updates', user?.email],
     queryFn: async () => {
       if (!user) return [];
-      return base44.entities.ProfileUpdate.filter({ user_email: user.email }, '-created_date', 20);
+      const { data } = await supabase.from('profile_updates').select('*').eq('user_email', user.email).order('created_date', { ascending: false }).limit(20);
+      return data || [];
     },
     enabled: !!user,
     initialData: [],
@@ -146,8 +156,8 @@ export default function Profile() {
   const { data: videoCount } = useQuery({
     queryKey: ['video-count'],
     queryFn: async () => {
-      const videos = await base44.entities.Video.list();
-      return videos.length;
+      const { data: videos } = await supabase.from('videos').select('id');
+      return (videos || []).length;
     },
     enabled: !!user,
     initialData: 0,
@@ -157,8 +167,8 @@ export default function Profile() {
     queryKey: ['message-count', user?.email],
     queryFn: async () => {
       if (!user) return 0;
-      const messages = await base44.entities.ChatMessage.filter({ user_email: user.email });
-      return messages.length;
+      const { data: messages } = await supabase.from('chat_messages').select('id').eq('user_email', user.email);
+      return (messages || []).length;
     },
     enabled: !!user,
     initialData: 0,
@@ -167,7 +177,14 @@ export default function Profile() {
   const myEvents = events.filter(e => rsvps.some(r => r.event_id === e.id));
 
   const updateProfileMutation = useMutation({
-    mutationFn: (data) => base44.auth.updateMe(data),
+    mutationFn: async (data) => {
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) throw new Error('Not authenticated');
+      if (data.full_name) await supabase.auth.updateUser({ data: { full_name: data.full_name } });
+      const { data: result, error } = await supabase.from('users').update(data).eq('id', authUser.id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user'] });
       setEditingProfile(false);
@@ -176,12 +193,15 @@ export default function Profile() {
   });
 
   const updateMemberMutation = useMutation({
-    mutationFn: (data) => {
+    mutationFn: async (data) => {
       if (memberData) {
-        return base44.entities.Member.update(memberData.id, data);
+        const { data: result, error } = await supabase.from('members').update(data).eq('id', memberData.id).select().single();
+        if (error) throw error;
+        return result;
       } else {
-        // If memberData doesn't exist, create it. Need user's email for this.
-        return base44.entities.Member.create({ ...data, created_by: user.email });
+        const { data: result, error } = await supabase.from('members').insert({ ...data, created_by: user.email }).select().single();
+        if (error) throw error;
+        return result;
       }
     },
     onSuccess: () => {
@@ -192,7 +212,11 @@ export default function Profile() {
   });
 
   const createAddressMutation = useMutation({
-    mutationFn: (data) => base44.entities.Address.create({ ...data, user_email: user.email }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('addresses').insert({ ...data, user_email: user.email }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['addresses'] });
       setAddingAddress(false);
@@ -201,7 +225,10 @@ export default function Profile() {
   });
 
   const deleteAddressMutation = useMutation({
-    mutationFn: (id) => base44.entities.Address.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('addresses').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['addresses'] });
       toast.success('Address deleted');
@@ -209,7 +236,11 @@ export default function Profile() {
   });
 
   const createPaymentMutation = useMutation({
-    mutationFn: (data) => base44.entities.PaymentMethod.create({ ...data, user_email: user.email }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('payment_methods').insert({ ...data, user_email: user.email }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payment-methods'] });
       setAddingPayment(false);
@@ -218,7 +249,10 @@ export default function Profile() {
   });
 
   const deletePaymentMutation = useMutation({
-    mutationFn: (id) => base44.entities.PaymentMethod.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('payment_methods').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payment-methods'] });
       toast.success('Payment method deleted');
@@ -226,7 +260,11 @@ export default function Profile() {
   });
 
   const createGalleryPhotoMutation = useMutation({
-    mutationFn: (data) => base44.entities.GalleryPhoto.create({ ...data, user_email: user.email }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('gallery_photos').insert({ ...data, user_email: user.email }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gallery-photos'] });
       setAddingGalleryPhoto(false);
@@ -235,7 +273,10 @@ export default function Profile() {
   });
 
   const deleteGalleryPhotoMutation = useMutation({
-    mutationFn: (id) => base44.entities.GalleryPhoto.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('gallery_photos').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gallery-photos'] });
       toast.success('Photo deleted');
@@ -243,13 +284,17 @@ export default function Profile() {
   });
 
   const createProfileUpdateMutation = useMutation({
-    mutationFn: (data) => base44.entities.ProfileUpdate.create({
-      ...data,
-      user_email: user.email,
-      user_name: user.full_name,
-      likes: 0, // Initialize likes
-      created_date: new Date().toISOString(), // Add created_date
-    }),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('profile_updates').insert({
+        ...data,
+        user_email: user.email,
+        user_name: user.full_name,
+        likes: 0,
+        created_date: new Date().toISOString(),
+      }).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-updates'] });
       setAddingUpdate(false);
@@ -258,7 +303,10 @@ export default function Profile() {
   });
 
   const deleteProfileUpdateMutation = useMutation({
-    mutationFn: (id) => base44.entities.ProfileUpdate.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('profile_updates').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-updates'] });
       toast.success('Update deleted');
@@ -266,8 +314,11 @@ export default function Profile() {
   });
 
   const likeUpdateMutation = useMutation({
-    mutationFn: ({ id, currentLikes }) => 
-      base44.entities.ProfileUpdate.update(id, { likes: currentLikes + 1 }),
+    mutationFn: async ({ id, currentLikes }) => {
+      const { data, error } = await supabase.from('profile_updates').update({ likes: currentLikes + 1 }).eq('id', id).select().single();
+      if (error) throw error;
+      return data;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profile-updates'] });
     },
@@ -278,12 +329,15 @@ export default function Profile() {
   });
 
   const updateProfilePhotoMutation = useMutation({
-    mutationFn: (photoUrl) => {
+    mutationFn: async (photoUrl) => {
       if (memberData) {
-        return base44.entities.Member.update(memberData.id, { profile_photo_url: photoUrl });
+        const { data, error } = await supabase.from('members').update({ profile_photo_url: photoUrl }).eq('id', memberData.id).select().single();
+        if (error) throw error;
+        return data;
       } else {
-        // If memberData doesn't exist, create it with the photo URL
-        return base44.entities.Member.create({ created_by: user.email, profile_photo_url: photoUrl });
+        const { data, error } = await supabase.from('members').insert({ created_by: user.email, profile_photo_url: photoUrl }).select().single();
+        if (error) throw error;
+        return data;
       }
     },
     onSuccess: () => {
@@ -317,8 +371,8 @@ export default function Profile() {
     });
   };
 
-  const handleLogout = () => {
-    base44.auth.logout();
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
     navigate(createPageUrl("StaffDashboard"));
   };
 

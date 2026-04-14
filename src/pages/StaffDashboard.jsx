@@ -1,5 +1,6 @@
 import React, { useState, useRef } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,8 @@ import {
   Calendar, Users, CheckSquare, Package, 
   ListChecks, UserCheck, ShoppingBag, Settings,
   ArrowRight, AlertCircle, Star,
-  CalendarDays, CalendarCheck, MapPin, Clock
+  CalendarDays, CalendarCheck, MapPin, Clock,
+  CheckCircle2, UserPlus, LogIn
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -24,6 +26,7 @@ import SearchFilterBar from "../components/staff/SearchFilterBar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
+import { useTonightEvent } from "@/hooks/useTonightEvent";
 
 export default function StaffDashboard() {
   const navigate = useNavigate();
@@ -36,6 +39,7 @@ export default function StaffDashboard() {
   const [activeWidget, setActiveWidget] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("tonight");
+  const [showGuestInput, setShowGuestInput] = useState(false);
   const [filters, setFilters] = useState({
     eventType: "all",
     category: "all",
@@ -43,66 +47,30 @@ export default function StaffDashboard() {
     location: "all"
   });
 
-  const { data: user, isLoading } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'manager')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
+  const isLoading = !user;
 
   const { data: allEvents = [] } = useQuery({
     queryKey: ['all-staff-events'],
-    queryFn: () => base44.entities.Event.list('-date', 100),
-    enabled: !!user,
-  });
-
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-list'],
     queryFn: async () => {
-      const now = new Date();
-      
-      // First check if any event is marked as tonight's list
-      const markedEvents = await base44.entities.Event.filter({ is_tonight_list: true });
-      if (markedEvents.length > 0) {
-        const markedEvent = markedEvents[0];
-        const markedDate = new Date(markedEvent.date);
-        
-        // Only use marked event if it's today or in the future
-        if (markedDate >= startOfDay(now)) {
-          return markedEvent;
-        }
-      }
-      
-      // Find the closest upcoming event (today or future only)
-      const allEvents = await base44.entities.Event.list('date', 100);
-      const upcomingEvents = allEvents.filter(e => {
-        const eventDate = new Date(e.date);
-        return eventDate >= startOfDay(now);
-      });
-      
-      if (upcomingEvents.length > 0) {
-        // Sort by date ascending to get the closest event
-        upcomingEvents.sort((a, b) => new Date(a.date) - new Date(b.date));
-        return upcomingEvents[0];
-      }
-      
-      return null;
+      const { data } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(100);
+      return data || [];
     },
     enabled: !!user,
   });
 
+  const { data: tonightEvent } = useTonightEvent();
+
   const deleteEventMutation = useMutation({
-    mutationFn: (eventId) => base44.entities.Event.delete(eventId),
+    mutationFn: async (eventId) => {
+      const { error } = await supabase.from('events').delete().eq('id', eventId);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-staff-events'] });
       queryClient.invalidateQueries({ queryKey: ['today-events'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
-      queryClient.invalidateQueries({ queryKey: ['tonight-list'] });
+      queryClient.invalidateQueries({ queryKey: ['tonight-event'] });
       setViewingEvent(null);
       toast.success('Event deleted successfully');
     },
@@ -110,6 +78,107 @@ export default function StaffDashboard() {
       toast.error(`Failed to delete event: ${error.message}`);
     }
   });
+
+  // ── Self-check-in data ──
+  const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 12, business: 24 };
+
+  const { data: myCheckIn } = useQuery({
+    queryKey: ['my-check-in', tonightEvent?.id, user?.email],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('event_check_ins')
+        .select('*')
+        .eq('event_id', tonightEvent.id)
+        .eq('user_email', user.email)
+        .is('checked_out_at', null)
+        .limit(1);
+      return data?.[0] || null;
+    },
+    enabled: !!tonightEvent && !!user?.email,
+  });
+
+  const { data: myMember } = useQuery({
+    queryKey: ['my-member-record', user?.email],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('members')
+        .select('*')
+        .eq('created_by', user.email)
+        .limit(1);
+      return data?.[0] || null;
+    },
+    enabled: !!user?.email,
+  });
+
+  const { data: myGuestEntries = [] } = useQuery({
+    queryKey: ['my-guest-entries', tonightEvent?.id, user?.email],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('guest_entries')
+        .select('*')
+        .eq('event_id', tonightEvent.id)
+        .eq('member_email', user.email);
+      return data || [];
+    },
+    enabled: !!tonightEvent && !!user?.email,
+  });
+
+  const selfCheckInMutation = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('event_check_ins').insert({
+        event_id: tonightEvent.id,
+        user_email: user.email,
+        user_name: user.full_name || user.email,
+        check_in_time: new Date().toISOString(),
+        check_in_method: 'mobile_app',
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-check-in'] });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      toast.success("You're checked in! Enjoy the event.");
+    },
+    onError: (error) => toast.error(`Check-in failed: ${error.message}`),
+  });
+
+  const addGuestMutation = useMutation({
+    mutationFn: async (guestName) => {
+      if (!myMember) throw new Error('No member record found');
+      const limit = GUEST_LIMITS[myMember.membership_tier] || 0;
+      const used = myMember.guests_used_this_year || 0;
+      if (used >= limit) throw new Error(`Guest limit reached (${used}/${limit} for ${myMember.membership_tier} tier)`);
+
+      const { error: e1 } = await supabase.from('guest_entries').insert({
+        event_id: tonightEvent.id,
+        member_email: user.email,
+        member_name: user.full_name || user.email,
+        guest_name: guestName,
+        check_in_time: new Date().toISOString(),
+        status: 'checked_in',
+      });
+      if (e1) throw e1;
+
+      const { error: e2 } = await supabase.from('members').update({
+        guests_used_this_year: used + 1,
+      }).eq('id', myMember.id);
+      if (e2) throw e2;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-guest-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['my-member-record'] });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      setShowGuestInput(false);
+      toast.success('Guest checked in!');
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const isStaff = user && hasRole(user, 'volunteer');
+  const amICheckedIn = !!myCheckIn;
+  const myGuestLimit = myMember ? (GUEST_LIMITS[myMember.membership_tier] || 0) : 0;
+  const myGuestsUsed = myMember?.guests_used_this_year || 0;
+  const myGuestsRemaining = Math.max(0, myGuestLimit - myGuestsUsed);
 
   const filteredEvents = allEvents.filter(event => {
     const now = new Date();
@@ -400,6 +469,137 @@ export default function StaffDashboard() {
             />
           </motion.div>
         </div>
+
+        {/* ── Self Check-In Card ── */}
+        {isStaff && tonightEvent && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="mb-6"
+          >
+            <Card className={`p-6 border-2 transition-all ${
+              amICheckedIn
+                ? 'bg-gradient-to-br from-green-900/30 to-emerald-900/10 border-green-500/60'
+                : 'bg-gradient-to-br from-[#3210FC]/25 to-purple-900/15 border-[#3210FC]/60 hover:border-[#3210FC]'
+            }`}>
+              <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
+                {/* Left: status icon + info */}
+                <div className="flex items-center gap-4 flex-1 min-w-0">
+                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 ${
+                    amICheckedIn ? 'bg-green-500/20' : 'bg-[#3210FC]/20'
+                  }`}>
+                    {amICheckedIn ? (
+                      <CheckCircle2 className="w-9 h-9 text-green-400" />
+                    ) : (
+                      <LogIn className="w-9 h-9 text-[#727CFF]" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-xl font-bold text-white truncate">
+                      {amICheckedIn ? "You're Checked In!" : "Check Yourself In"}
+                    </h3>
+                    <p className="text-sm text-white/50 truncate">
+                      {tonightEvent.title} — {format(new Date(tonightEvent.date), "h:mm a")}
+                    </p>
+                    {myMember?.membership_tier && (
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge className="bg-[#3210FC]/30 text-[#727CFF] capitalize text-xs">
+                          {myMember.membership_tier} member
+                        </Badge>
+                        {myGuestLimit > 0 && (
+                          <span className="text-xs text-white/40">
+                            {myGuestsRemaining}/{myGuestLimit} guest pass{myGuestLimit !== 1 ? 'es' : ''} left
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {/* Show guests already added */}
+                    {myGuestEntries.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {myGuestEntries.map(g => (
+                          <Badge key={g.id} variant="outline" className="border-green-500/40 text-green-300 text-xs">
+                            <Users className="w-3 h-3 mr-1" />{g.guest_name}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right: action buttons */}
+                <div className="flex gap-3 w-full md:w-auto">
+                  {!amICheckedIn && (
+                    <Button
+                      onClick={() => selfCheckInMutation.mutate()}
+                      disabled={selfCheckInMutation.isPending}
+                      className="bg-[#3210FC] hover:bg-[#3210FC]/90 text-white text-lg px-8 py-6 flex-1 md:flex-none"
+                    >
+                      <LogIn className="w-5 h-5 mr-2" />
+                      {selfCheckInMutation.isPending ? 'Checking In…' : "I'm Here!"}
+                    </Button>
+                  )}
+                  {amICheckedIn && myGuestsRemaining > 0 && !showGuestInput && (
+                    <Button
+                      onClick={() => setShowGuestInput(true)}
+                      variant="outline"
+                      className="border-green-500/50 text-green-400 hover:bg-green-500/10 px-6 py-6 flex-1 md:flex-none"
+                    >
+                      <UserPlus className="w-5 h-5 mr-2" />
+                      Add Guest ({myGuestsRemaining} left)
+                    </Button>
+                  )}
+                  {amICheckedIn && !showGuestInput && (
+                    <Button
+                      onClick={() => navigate(createPageUrl("StaffCheckIn"))}
+                      variant="ghost"
+                      className="text-white/50 hover:text-white"
+                    >
+                      Go to Check-In Station
+                      <ArrowRight className="w-4 h-4 ml-1" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Guest name input */}
+              {showGuestInput && (
+                <div className="mt-4 flex gap-3 items-end">
+                  <div className="flex-1">
+                    <label className="block text-sm text-green-300 mb-1">Guest's Full Name</label>
+                    <input
+                      id="self-guest-name"
+                      autoFocus
+                      placeholder="Enter your guest's name…"
+                      className="w-full bg-white/[0.06] border border-green-500/30 rounded-lg px-4 py-3 text-white placeholder:text-white/25 focus:outline-none focus:border-green-400"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && e.target.value.trim()) {
+                          addGuestMutation.mutate(e.target.value.trim());
+                        }
+                      }}
+                    />
+                  </div>
+                  <Button
+                    onClick={() => {
+                      const input = document.getElementById('self-guest-name');
+                      if (input?.value?.trim()) addGuestMutation.mutate(input.value.trim());
+                    }}
+                    disabled={addGuestMutation.isPending}
+                    className="bg-green-600 hover:bg-green-700 text-white py-3"
+                  >
+                    {addGuestMutation.isPending ? 'Adding…' : 'Add Guest'}
+                  </Button>
+                  <Button
+                    onClick={() => setShowGuestInput(false)}
+                    variant="ghost"
+                    className="text-white/40"
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+            </Card>
+          </motion.div>
+        )}
 
         <div className="sticky top-16 z-40 bg-[#0f0a2e]/95 backdrop-blur-md py-4 -mx-4 md:-mx-6 px-4 md:px-6 mb-4">
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 md:gap-4">

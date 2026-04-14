@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Calendar, MapPin, Users, Download, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
 import { format } from "date-fns";
@@ -20,7 +20,7 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
 
   const fetchEventbriteMutation = useMutation({
     mutationFn: async () => {
-      const response = await base44.functions.invoke('fetchEventbriteEvents');
+      const response = await supabase.functions.invoke('fetch-eventbrite-events');
       return response.data;
     },
     onSuccess: (data) => {
@@ -68,14 +68,12 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
         const ebEvent = eventbriteEvents.find(e => e.id === eventId);
         if (!ebEvent) continue;
 
-        // Check if event already exists
-        const existingEvents = await base44.entities.Event.filter({ 
-          eventbrite_id: ebEvent.id 
-        });
+        const { data: existingEvents, error: filterError } = await supabase.from('events').select('*').eq('eventbrite_id', ebEvent.id);
+        if (filterError) throw filterError;
 
         if (existingEvents.length > 0) {
           // Update existing event
-          await base44.entities.Event.update(existingEvents[0].id, {
+          const { error: updateError } = await supabase.from('events').update({
             title: ebEvent.name?.text || ebEvent.title,
             description: ebEvent.description?.text || ebEvent.description || '',
             date: ebEvent.start?.local || ebEvent.date,
@@ -84,14 +82,15 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
             eventbrite_url: ebEvent.url,
             eventbrite_last_sync: new Date().toISOString(),
             image_url: ebEvent.logo?.url || ebEvent.image_url || null
-          });
+          }).eq('id', existingEvents[0].id).select().single();
+          if (updateError) throw updateError;
         } else {
           // Create new event
-          await base44.entities.Event.create({
+          const { error: createError } = await supabase.from('events').insert({
             title: ebEvent.name?.text || ebEvent.title,
             description: ebEvent.description?.text || ebEvent.description || '',
-            event_type: 'district_house', // Default, can be changed later
-            category: 'interview', // Default, can be changed later
+            event_type: 'district_house',
+            category: 'interview',
             date: ebEvent.start?.local || ebEvent.date,
             location: ebEvent.venue?.name || ebEvent.location || 'The District House',
             eventbrite_id: ebEvent.id,
@@ -99,7 +98,8 @@ export default function BulkEventbriteImport({ isOpen, onClose }) {
             eventbrite_last_sync: new Date().toISOString(),
             image_url: ebEvent.logo?.url || ebEvent.image_url || null,
             max_attendees: ebEvent.capacity || null
-          });
+          }).select().single();
+          if (createError) throw createError;
         }
         imported++;
       } catch (error) {

@@ -2,7 +2,8 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,16 +23,13 @@ export default function Home() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   const { data: heroSettings } = useQuery({
     queryKey: ['hero-background'],
     queryFn: async () => {
-      const settings = await base44.entities.AppSettings.filter({ setting_key: 'hero_background' });
-      return settings[0] || null;
+      const { data: settings } = await supabase.from('app_settings').select('*').eq('setting_key', 'hero_background');
+      return settings?.[0] || null;
     },
     initialData: null,
   });
@@ -39,15 +37,15 @@ export default function Home() {
   const updateHeroMutation = useMutation({
     mutationFn: async (imageUrl) => {
       if (heroSettings) {
-        return await base44.entities.AppSettings.update(heroSettings.id, {
-          setting_value: imageUrl
-        });
+        const { data } = await supabase.from('app_settings').update({ setting_value: imageUrl }).eq('id', heroSettings.id).select().single();
+        return data;
       } else {
-        return await base44.entities.AppSettings.create({
+        const { data } = await supabase.from('app_settings').insert({
           setting_key: 'hero_background',
           setting_value: imageUrl,
           description: 'Homepage hero background image'
-        });
+        }).select().single();
+        return data;
       }
     },
     onSuccess: () => {
@@ -66,8 +64,8 @@ export default function Home() {
   const { data: upcomingEvents } = useQuery({
     queryKey: ['upcoming-events'],
     queryFn: async () => {
-      const events = await base44.entities.Event.list("-date", 3);
-      return events.filter(e => new Date(e.date) >= new Date());
+      const { data: events } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(3);
+      return (events || []).filter(e => new Date(e.date) >= new Date());
     },
     initialData: [],
   });
@@ -75,8 +73,8 @@ export default function Home() {
   const { data: pastMarqueeEvents } = useQuery({
     queryKey: ['past-marquee-events'],
     queryFn: async () => {
-      const events = await base44.entities.Event.list("-date", 10);
-      return events.filter(e => 
+      const { data: events } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(10);
+      return (events || []).filter(e => 
         new Date(e.date) < new Date() && 
         e.event_type === 'marquee'
       );
@@ -86,19 +84,28 @@ export default function Home() {
 
   const { data: recentVideos } = useQuery({
     queryKey: ['recent-videos'],
-    queryFn: () => base44.entities.Video.list("-created_date", 6),
+    queryFn: async () => {
+      const { data } = await supabase.from('videos').select('*').order('created_date', { ascending: false }).limit(6);
+      return data || [];
+    },
     initialData: [],
   });
 
   const { data: latestArticles } = useQuery({
     queryKey: ['latest-articles'],
-    queryFn: () => base44.entities.Article.list("-published_date", 3),
+    queryFn: async () => {
+      const { data } = await supabase.from('articles').select('*').order('published_date', { ascending: false }).limit(3);
+      return data || [];
+    },
     initialData: [],
   });
 
   const { data: plans } = useQuery({
     queryKey: ['membership-plans'],
-    queryFn: () => base44.entities.SubscriptionPlan.list("sort_order"),
+    queryFn: async () => {
+      const { data } = await supabase.from('subscription_plans').select('*').order('sort_order', { ascending: true });
+      return data || [];
+    },
     initialData: [],
   });
 
@@ -439,6 +446,7 @@ export default function Home() {
             </div>
             
             <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-6">
+              {upcomingEvents.map((event, index) => (
                 <motion.div
                   key={event.id}
                   initial={{ opacity: 0, y: 25 }}
@@ -513,6 +521,7 @@ export default function Home() {
             </div>
             
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {latestArticles.map((article, index) => (
                 <motion.div
                   key={article.id}
                   initial={{ opacity: 0, y: 25 }}

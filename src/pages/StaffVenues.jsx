@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -38,32 +39,38 @@ export default function StaffVenues() {
     is_active: true
   });
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'manager')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
+
+  React.useEffect(() => {
+    if (user && !hasRole(user, 'manager')) {
+      navigate(createPageUrl("StaffDashboard"));
+    }
+  }, [user]);
 
   const { data: venues = [] } = useQuery({
     queryKey: ['venues'],
-    queryFn: () => base44.entities.Venue.list('-created_date'),
+    queryFn: async () => {
+      const { data } = await supabase.from('venues').select('*').order('created_date', { ascending: false });
+      return data || [];
+    },
     enabled: !!user,
   });
 
   const { data: events = [] } = useQuery({
     queryKey: ['events-with-venues'],
-    queryFn: () => base44.entities.Event.list('-date', 100),
+    queryFn: async () => {
+      const { data } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(100);
+      return data || [];
+    },
     enabled: !!user,
   });
 
   const createVenueMutation = useMutation({
-    mutationFn: (data) => base44.entities.Venue.create(data),
+    mutationFn: async (data) => {
+      const { data: result, error } = await supabase.from('venues').insert(data).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['venues'] });
       setShowDialog(false);
@@ -73,7 +80,11 @@ export default function StaffVenues() {
   });
 
   const updateVenueMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Venue.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      const { data: result, error } = await supabase.from('venues').update(data).eq('id', id).select().single();
+      if (error) throw error;
+      return result;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['venues'] });
       setShowDialog(false);
@@ -84,7 +95,10 @@ export default function StaffVenues() {
   });
 
   const deleteVenueMutation = useMutation({
-    mutationFn: (id) => base44.entities.Venue.delete(id),
+    mutationFn: async (id) => {
+      const { error } = await supabase.from('venues').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['venues'] });
       toast.success('Venue deleted successfully');

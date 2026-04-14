@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -51,15 +52,12 @@ export default function GoogleCalendar() {
     localStorage.setItem(GCAL_STORAGE_KEY, JSON.stringify(newSettings));
   };
 
-  const { data: user } = useQuery({
-    queryKey: ["user"],
-    queryFn: () => base44.auth.me().catch(() => null),
-  });
+  const { user } = useAuth();
 
   const { data: upcomingEvents = [] } = useQuery({
     queryKey: ["upcoming-events-gcal"],
     queryFn: async () => {
-      const events = await base44.entities.Event.list("-date", 10);
+      const { data: events } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(10);
       const now = new Date();
       return events.filter((e) => new Date(e.date) >= now).slice(0, 8);
     },
@@ -68,7 +66,10 @@ export default function GoogleCalendar() {
 
   const { data: myRSVPs = [] } = useQuery({
     queryKey: ["my-rsvps-gcal"],
-    queryFn: () => base44.entities.RSVP.filter({ user_email: user?.email }),
+    queryFn: async () => {
+      const { data } = await supabase.from('rsvps').select('*').eq('user_email', user?.email);
+      return data || [];
+    },
     enabled: !!user && settings.syncRSVPs,
   });
 

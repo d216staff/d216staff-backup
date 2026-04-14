@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
+import { useAuth } from "@/lib/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,24 +23,20 @@ export default function StaffDoorSales() {
   const [qrCodeUrl, setQrCodeUrl] = useState("");
   const [copied, setCopied] = useState(false);
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const user = await base44.auth.me();
-      if (!user || !hasRole(user, 'manager')) {
-        navigate(createPageUrl("StaffDashboard"));
-        return null;
-      }
-      return user;
-    },
-  });
+  const { user } = useAuth();
+
+  React.useEffect(() => {
+    if (user && !hasRole(user, 'manager')) {
+      navigate(createPageUrl("StaffDashboard"));
+    }
+  }, [user]);
 
   const { data: events } = useQuery({
     queryKey: ['ticket-events'],
     queryFn: async () => {
-      const allEvents = await base44.entities.Event.list('-date', 30);
+      const { data: allEvents } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(30);
       const now = new Date();
-      return allEvents.filter(e => 
+      return (allEvents || []).filter(e => 
         new Date(e.date) >= now && 
         (e.eventbrite_url || e.eventbrite_discount_url || e.humanitix_url)
       );

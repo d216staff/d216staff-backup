@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sparkles, UserCheck, Calendar, Heart, ArrowRight, MessageCircle, Send, Bot, User } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { base44 } from "@/api/base44Client";
+import { supabase } from "@/api/supabaseClient";
 import Assessment from "../components/concierge/Assessment";
 
 const TABS = [
@@ -40,8 +40,8 @@ export default function Concierge() {
     setInput('');
     setLoading(true);
     try {
-      const { data } = await base44.functions.invoke('conciergeChat', {
-        messages: newMessages.map(m => ({ role: m.role, content: m.content })),
+      const { data } = await supabase.functions.invoke('concierge-chat', {
+        body: { messages: newMessages.map(m => ({ role: m.role, content: m.content })) },
       });
       const assistantMsg = { role: 'assistant', content: data?.reply || data?.message || 'I appreciate your question! Let me think about that.' };
       setMessages(prev => [...prev, assistantMsg]);
