@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { supabase } from "@/api/supabaseClient";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/AuthContext";
@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Search, CheckCircle2, UserPlus, Ticket, Crown, Mail, Phone,
-  Star, Users, Undo2, ShieldCheck
+  Star, Users, Undo2, ShieldCheck, ExternalLink
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -82,28 +82,19 @@ export default function EventStaffPanel({ event }) {
     queryKey: ["event-staff-panel-rsvps", event.id],
     queryFn: async () => {
       const { data } = await supabase.from("rsvps")
-        .select("id, user_email, user_name, status, source")
+        .select("id, user_email, user_name, status, source, guest_count, check_in_code")
         .eq("event_id", event.id);
       return data || [];
     },
     enabled: canUse,
   });
 
-  const { data: ticketOrders = [] } = useQuery({
-    queryKey: ["event-staff-panel-orders", event.id],
-    queryFn: async () => {
-      // Try eventbrite_orders first; fall back silently if table absent
-      try {
-        const { data } = await supabase.from("eventbrite_orders")
-          .select("id, name, email, ticket_type, order_id, eventbrite_event_id")
-          .or(`eventbrite_event_id.eq.${event.eventbrite_id || ""}`);
-        return data || [];
-      } catch {
-        return [];
-      }
-    },
-    enabled: canUse && !!event.eventbrite_id,
-  });
+  // Eventbrite/Humanitix attendees are stored in `rsvps` with source set
+  // by the sync functions — surface those as "ticket holders"
+  const ticketOrders = useMemo(
+    () => rsvps.filter((r) => r.source === "eventbrite" || r.source === "humanitix"),
+    [rsvps]
+  );
 
   const { data: checkIns = [] } = useQuery({
     queryKey: ["event-staff-panel-checkins", event.id],
@@ -118,6 +109,26 @@ export default function EventStaffPanel({ event }) {
     enabled: canUse,
     refetchInterval: 5000,
   });
+
+  // Realtime: instantly reflect webhook-driven RSVP and check-in changes
+  // so staff never need to manually press "sync".
+  useEffect(() => {
+    if (!canUse || !event?.id) return;
+    const channel = supabase
+      .channel(`event-staff-${event.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "rsvps", filter: `event_id=eq.${event.id}` },
+        () => queryClient.invalidateQueries({ queryKey: ["event-staff-panel-rsvps", event.id] })
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "event_check_ins", filter: `event_id=eq.${event.id}` },
+        () => queryClient.invalidateQueries({ queryKey: ["event-staff-panel-checkins", event.id] })
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [canUse, event?.id, queryClient]);
 
   // Build a unified searchable index of subjects
   const subjects = useMemo(() => {
@@ -149,22 +160,20 @@ export default function EventStaffPanel({ event }) {
         name: r.user_name || email,
         rsvp_status: r.status,
         rsvp_source: r.source,
-      });
-    });
-
-    ticketOrders.forEach((o) => {
-      const email = (o.email || "").toLowerCase();
-      put(email, {
-        email,
-        name: o.name || email,
-        ticket_type: o.ticket_type,
-        ticket_order_id: o.order_id,
-        kind: "ticket_holder",
+        // If RSVP came from Eventbrite/Humanitix, surface as ticket holder
+        ...(r.source === "eventbrite" || r.source === "humanitix"
+          ? {
+              kind: "ticket_holder",
+              ticket_source: r.source,
+              ticket_order_id: r.check_in_code,
+              guest_count: r.guest_count,
+            }
+          : {}),
       });
     });
 
     return Array.from(map.values());
-  }, [members, rsvps, ticketOrders]);
+  }, [members, rsvps]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -265,15 +274,34 @@ export default function EventStaffPanel({ event }) {
     return Math.max(0, limit - (m?.guests_used || 0));
   };
 
+  const ticketBuyUrl = event.eventbrite_url || event.humanitix_url || event.ticket_url;
+
   return (
     <Card className="d216-glass rounded-xl p-4 mt-6 border border-[#3210FC]/30">
-      <div className="flex items-center gap-2 mb-3">
+      <div className="flex items-center gap-2 mb-3 flex-wrap">
         <ShieldCheck className="w-4 h-4 text-[#727CFF]" />
         <h3 className="text-white font-semibold text-sm">Staff Console</h3>
         <Badge className="ml-auto bg-emerald-500/15 text-emerald-300 border-0 text-xs">
           {checkedInCount} checked in
         </Badge>
       </div>
+
+      {ticketBuyUrl && (
+        <div className="flex flex-wrap gap-2 mb-3">
+          <a
+            href={ticketBuyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3210FC] hover:bg-[#3210FC]/80 text-white text-xs font-medium"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            Buy tickets on {event.eventbrite_id ? "Eventbrite" : event.humanitix_id ? "Humanitix" : "the web"}
+          </a>
+          <Badge className="bg-white/5 text-white/60 border-0 text-[10px] self-center">
+            Auto-syncing
+          </Badge>
+        </div>
+      )}
 
       <Tabs defaultValue="search" className="w-full">
         <TabsList className="grid grid-cols-3 bg-white/5 mb-3">
@@ -328,13 +356,14 @@ export default function EventStaffPanel({ event }) {
                           {s.role}
                         </Badge>
                       )}
-                      {s.rsvp_status === "going" && (
+                      {s.rsvp_status === "going" && s.rsvp_source !== "eventbrite" && s.rsvp_source !== "humanitix" && (
                         <Badge className="bg-emerald-500/20 text-emerald-300 border-0 text-[10px]">RSVP</Badge>
                       )}
-                      {s.ticket_type && (
+                      {s.kind === "ticket_holder" && (
                         <Badge className="bg-orange-500/20 text-orange-300 border-0 text-[10px]">
                           <Ticket className="w-3 h-3 mr-1" />
-                          {s.ticket_type}
+                          {s.ticket_source === "humanitix" ? "Humanitix" : "Eventbrite"}
+                          {s.guest_count > 0 ? ` +${s.guest_count}` : ""}
                         </Badge>
                       )}
                     </div>
@@ -419,18 +448,22 @@ export default function EventStaffPanel({ event }) {
           {!event.eventbrite_id && !event.humanitix_id && (
             <p className="text-white/50 text-sm">No external ticket integration linked to this event.</p>
           )}
-          {event.eventbrite_id && ticketOrders.length === 0 && (
-            <p className="text-white/50 text-sm">No ticket orders synced yet.</p>
+          {(event.eventbrite_id || event.humanitix_id) && ticketOrders.length === 0 && (
+            <p className="text-white/50 text-sm">
+              No ticket orders synced yet. Run a sync from Staff → Sync.
+            </p>
           )}
           {ticketOrders.map((o) => {
-            const checkedIn = isCheckedIn((o.email || "").toLowerCase());
+            const email = (o.user_email || "").toLowerCase();
+            const checkedIn = isCheckedIn(email);
             return (
               <div key={o.id} className="flex items-center gap-3 p-2 rounded-lg bg-white/5">
-                <Ticket className="w-4 h-4 text-orange-400" />
+                <Ticket className={`w-4 h-4 ${o.source === "humanitix" ? "text-green-400" : "text-orange-400"}`} />
                 <div className="flex-1 min-w-0">
-                  <p className="text-white text-sm truncate">{o.name || o.email}</p>
+                  <p className="text-white text-sm truncate">{o.user_name || o.user_email}</p>
                   <p className="text-white/40 text-xs">
-                    {o.ticket_type} · #{o.order_id}
+                    {o.source} · {o.check_in_code}
+                    {o.guest_count > 0 ? ` · +${o.guest_count} guests` : ""}
                   </p>
                 </div>
                 {checkedIn ? (
@@ -439,7 +472,11 @@ export default function EventStaffPanel({ event }) {
                   <Button
                     size="sm"
                     className="bg-emerald-600 hover:bg-emerald-700 text-white h-7"
-                    onClick={() => checkInMutation.mutate({ email: (o.email || "").toLowerCase(), name: o.name })}
+                    onClick={() => checkInMutation.mutate({
+                      email,
+                      name: o.user_name || email,
+                      ticket_source: o.source,
+                    })}
                   >
                     Check in
                   </Button>

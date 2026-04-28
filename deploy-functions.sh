@@ -35,6 +35,7 @@ FUNCTIONS=(
   "eventbriteWebhook"
   "syncHumanitix"
   "humanitixWebhook"
+  "scheduledSyncTickets"
 )
 
 echo ""

@@ -4,10 +4,20 @@ Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
 
-        // Verify user authentication
-        const user = await base44.auth.me();
-        if (!user || user.role !== 'admin') {
-            return Response.json({ error: 'Unauthorized' }, { status: 401 });
+        // Allow scheduled/system caller via shared cron secret OR service-role key
+        const cronSecret = Deno.env.get('CRON_SECRET');
+        const providedCron = req.headers.get('x-cron-secret');
+        const providedAuth = req.headers.get('Authorization') || '';
+        const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+        const isSystemCall =
+            (cronSecret && providedCron === cronSecret) ||
+            (serviceRoleKey && providedAuth === `Bearer ${serviceRoleKey}`);
+
+        if (!isSystemCall) {
+            const user = await base44.auth.me();
+            if (!user || user.role !== 'admin') {
+                return Response.json({ error: 'Unauthorized' }, { status: 401 });
+            }
         }
 
         // Get request data

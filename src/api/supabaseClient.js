@@ -226,6 +226,7 @@ const FN_MAP = {
   syncEventbrite: 'sync-eventbrite',
   syncHumanitix: 'sync-humanitix',
   scheduledSyncCircle: 'scheduled-sync-circle',
+  scheduledSyncTickets: 'scheduled-sync-tickets',
   sendBulkVolunteerMessage: 'send-bulk-volunteer-message',
   sendEmail: 'send-email',
   sendVolunteerReminders: 'send-volunteer-reminders',

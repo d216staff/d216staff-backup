@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CheckCircle, Search, Loader2, UserCheck } from "lucide-react";
+import { CheckCircle, Search, Loader2, UserCheck, ExternalLink } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 
@@ -123,6 +123,26 @@ export default function EventCheckInKiosk() {
     if (kioskPinValue === null) setKioskUnlocked(true);
   }, [kioskPinValue]);
 
+  // Realtime: keep RSVPs and check-ins fresh without polling so new ticket
+  // purchases appear instantly on the kiosk.
+  useEffect(() => {
+    if (!event?.id) return;
+    const channel = supabase
+      .channel(`kiosk-${event.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "rsvps", filter: `event_id=eq.${event.id}` },
+        () => queryClient.invalidateQueries({ queryKey: ["rsvps", event.id] })
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "event_check_ins", filter: `event_id=eq.${event.id}` },
+        () => queryClient.invalidateQueries({ queryKey: ["check-ins", event.id] })
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [event?.id, queryClient]);
+
   if (!kioskUnlocked) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#0f0a2e] to-[#3210FC]/20 flex items-center justify-center p-4">
@@ -196,6 +216,17 @@ export default function EventCheckInKiosk() {
                 <UserCheck className="w-16 h-16 text-[#3210FC] mx-auto mb-4" />
                 <h1 className="text-3xl font-bold text-white mb-2">{event.title}</h1>
                 <p className="text-[#727CFF]">Check-In Kiosk</p>
+                {(event.eventbrite_url || event.humanitix_url || event.ticket_url) && (
+                  <a
+                    href={event.eventbrite_url || event.humanitix_url || event.ticket_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white/80 text-sm"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    No ticket? Buy one now
+                  </a>
+                )}
               </div>
 
               <div className="mb-6">

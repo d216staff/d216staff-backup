@@ -12,7 +12,7 @@ import {
   ListChecks, UserCheck, ShoppingBag, Settings,
   ArrowRight, AlertCircle, Star,
   CalendarDays, CalendarCheck, MapPin, Clock,
-  CheckCircle2, UserPlus, LogIn, CheckCircle
+  CheckCircle2, UserPlus, LogIn, CheckCircle, ExternalLink
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -807,6 +807,18 @@ export default function StaffDashboard() {
                               <Badge variant="outline" className="border-white/[0.08] text-[#727CFF] capitalize">
                                 {event.category}
                               </Badge>
+                            )}
+                            {(event.eventbrite_url || event.humanitix_url || event.ticket_url) && (
+                              <a
+                                href={event.eventbrite_url || event.humanitix_url || event.ticket_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#3210FC]/30 border border-[#3210FC]/50 text-white text-xs hover:bg-[#3210FC]/50"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                Buy tickets
+                              </a>
                             )}
                           </div>
                         </div>
