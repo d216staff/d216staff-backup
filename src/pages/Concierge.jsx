@@ -86,7 +86,7 @@ export default function Concierge() {
         {/* ==================== AI CHAT TAB ==================== */}
         {activeTab === 'chat' && (
           <motion.div key="chat" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="flex flex-col" style={{ minHeight: 'calc(100vh - 220px)' }}>
-            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 w-full max-w-3xl mx-auto">
               {/* Welcome message */}
               {messages.length === 0 && (
                 <div className="text-center py-12">
