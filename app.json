@@ -27,7 +27,9 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["CAMERA"]
+      "permissions": [
+        "CAMERA"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -49,11 +51,47 @@
       "expo-sharing",
       "expo-web-browser",
       [
+        "expo-quick-actions",
+        {
+          "iosActions": [
+            {
+              "id": "0",
+              "title": "Check In",
+              "subtitle": "Open the staff check-in console",
+              "icon": "compose",
+              "params": { "href": "/staffcheckin" }
+            },
+            {
+              "id": "1",
+              "title": "Kiosk",
+              "subtitle": "Open Event Check-In Kiosk",
+              "icon": "favorite",
+              "params": { "href": "/kiosk" }
+            },
+            {
+              "id": "2",
+              "title": "Scan Tickets",
+              "subtitle": "Open the QR scanner",
+              "icon": "search",
+              "params": { "href": "/scanner" }
+            },
+            {
+              "id": "3",
+              "title": "Tonight's Events",
+              "subtitle": "View tonight's events",
+              "icon": "play",
+              "params": { "href": "/dashboard" }
+            }
+          ]
+        }
+      ],
+      [
         "@react-native-google-signin/google-signin",
         {
           "iosUrlScheme": "com.googleusercontent.apps.421332116936-v84hh9mj4dqad6qgsfdalagaq4k7hvrq"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ]
   }
 }

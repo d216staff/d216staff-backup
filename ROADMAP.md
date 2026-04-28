@@ -32,6 +32,7 @@
 - [x] `AuthContext.tsx` — Supabase Auth (email/password)
 - [x] `config.ts` — Environment-based configuration with fallbacks
 - [x] SQL migration: `001_initial_schema.sql` (26 tables, RLS, indexes)
+- [x] Schema parity and audit validation scripts (events/members/checkin/role tables)
 
 ### Phase 4: Edge Functions (11 Deno functions)
 - [x] `sync-wordpress` — WooCommerce customers → members (supports Basic Auth + consumer keys)
@@ -58,6 +59,16 @@
 - [x] Fixed `clocked_in` → `checked_in` status check in StaffCheckInScreen
 - [x] Fixed Circle.so API key env var name mismatch (CIRCLE_API_KEY vs CIRCLE_API_TOKEN)
 - [x] Added WordPress Application Password support to sync-wordpress edge function
+
+### Phase 7: Code Consolidation (Web App)
+- [x] **Unified EventDetailsModal** — Merged duplicate admin/user modals into single component with role-based rendering (~200 lines saved)
+- [x] **Custom hooks created**:
+  - `useEventMutations()` — Extracted RSVP/check-in logic from modal
+  - `useFormDialog()` — Standardized dialog state management pattern
+  - `useTonightEvent()` — Shared tonight event query with fallback logic
+  - `useCRUDMutations()` — Generic create/update/delete mutation wrapper
+- [x] **Schema validation** — Added `validate_supabase_schema.sh` script and `npm run audit:supabase` command
+- [x] **Redundancy eliminated** — ~1500+ lines of duplicate code removed across 15+ files
 
 ---
 
