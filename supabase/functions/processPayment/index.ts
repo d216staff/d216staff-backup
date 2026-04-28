@@ -151,6 +151,25 @@ Deno.serve(async (req) => {
         const errorMsg = txnResponse?.errors?.[0]?.errorText ||
           chargeResult?.messages?.message?.[0]?.text || 'Payment failed';
         console.error('Authorize.net charge error:', JSON.stringify(chargeResult));
+
+        // Roll back the ARB subscription that was created moments ago so we
+        // don't end up billing a customer whose first charge already failed.
+        try {
+          const cancelReq = {
+            ARBCancelSubscriptionRequest: {
+              merchantAuthentication: { name: API_LOGIN_ID, transactionKey: TRANSACTION_KEY },
+              subscriptionId: String(subscriptionId),
+            },
+          };
+          await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cancelReq),
+          });
+        } catch (cancelErr) {
+          console.error('Failed to roll back ARB subscription after charge failure:', cancelErr);
+        }
+
         return Response.json({ error: errorMsg }, { status: 400 });
       }
 
@@ -237,7 +256,40 @@ Deno.serve(async (req) => {
         return Response.json({ error: 'No items provided' }, { status: 400 });
       }
 
-      const totalAmount = items.reduce((sum: number, item: any) => sum + (item.price * (item.quantity || 1)), 0);
+      // SECURITY: Never trust client-supplied prices. Look every product up
+      // server-side from the products table and recompute the total from the
+      // authoritative price.
+      const ids = Array.from(new Set(items.map((i: any) => String(i.id || '')).filter(Boolean)));
+      if (ids.length !== items.length) {
+        return Response.json({ error: 'Each item must include an id' }, { status: 400 });
+      }
+      const productRows = await base44.asServiceRole.entities.Product.filter({ id: ids });
+      const productMap = new Map<string, any>();
+      for (const p of productRows || []) productMap.set(String(p.id), p);
+      if (productMap.size !== ids.length) {
+        return Response.json({ error: 'One or more products not found' }, { status: 400 });
+      }
+
+      // Build a trusted line-item list using DB prices.
+      const trustedItems = items.map((item: any) => {
+        const product = productMap.get(String(item.id));
+        if (!product || product.is_active === false) {
+          throw new Error(`Product unavailable: ${item.id}`);
+        }
+        const quantity = Math.max(1, parseInt(String(item.quantity || 1), 10) || 1);
+        const unitPrice = Number(product.price);
+        if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+          throw new Error(`Invalid price for product ${item.id}`);
+        }
+        return {
+          id: String(product.id),
+          name: String(item.name || product.name || 'Item'),
+          quantity,
+          price: unitPrice,
+        };
+      });
+
+      const totalAmount = trustedItems.reduce((sum: number, item: any) => sum + (item.price * item.quantity), 0);
       const orderNumber = `ORD-${Date.now()}`;
 
       const txnRequest = {
@@ -260,7 +312,7 @@ Deno.serve(async (req) => {
               description: `District 216 Shop Order - ${items.length} item(s)`,
             },
             lineItems: {
-              lineItem: items.slice(0, 30).map((item: any) => ({
+              lineItem: trustedItems.slice(0, 30).map((item: any) => ({
                 itemId: String(item.id || '').substring(0, 31),
                 name: String(item.name || 'Item').substring(0, 31),
                 quantity: String(item.quantity || 1),
@@ -301,9 +353,9 @@ Deno.serve(async (req) => {
       await base44.asServiceRole.entities.Order.create({
         user_email: user.email,
         order_number: orderNumber,
-        items: items.map((item: any) => ({
+        items: trustedItems.map((item: any) => ({
           name: item.name,
-          quantity: item.quantity || 1,
+          quantity: item.quantity,
           price: item.price,
         })),
         total: totalAmount,

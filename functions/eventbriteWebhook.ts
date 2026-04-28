@@ -1,7 +1,32 @@
 import { createClientFromRequest } from './_shared/base44-compat.ts';
 
+// Constant-time string comparison to avoid timing-attack leakage of
+// shared-secret tokens.
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
+
 Deno.serve(async (req) => {
   try {
+    // Eventbrite does not sign webhooks; the standard hardening pattern is to
+    // (a) require a shared secret token presented by Eventbrite (configured in
+    // the webhook URL or a custom header) and (b) validate the api_url points
+    // at eventbriteapi.com so the function only fetches data from Eventbrite.
+    const expectedSecret = Deno.env.get('EVENTBRITE_WEBHOOK_TOKEN');
+    if (expectedSecret) {
+      const url = new URL(req.url);
+      const provided =
+        url.searchParams.get('token') ||
+        req.headers.get('x-eventbrite-token') ||
+        '';
+      if (!safeEqual(provided, expectedSecret)) {
+        return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+    }
+
     const payload = await req.json();
     const base44 = createClientFromRequest(req);
 
@@ -10,6 +35,16 @@ Deno.serve(async (req) => {
 
     if (!api_url) {
       return Response.json({ error: 'Invalid webhook payload' }, { status: 400 });
+    }
+
+    // Defence-in-depth: only ever fetch from Eventbrite's API host.
+    try {
+      const parsed = new URL(api_url);
+      if (parsed.hostname !== 'www.eventbriteapi.com' && parsed.hostname !== 'eventbriteapi.com') {
+        return Response.json({ error: 'Invalid api_url host' }, { status: 400 });
+      }
+    } catch {
+      return Response.json({ error: 'Malformed api_url' }, { status: 400 });
     }
 
     // Fetch the actual data from the API URL

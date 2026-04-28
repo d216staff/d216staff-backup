@@ -22,8 +22,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import EventsSectionTabs from "../components/staff/EventsSectionTabs";
 import { useTonightEvent } from "@/hooks/useTonightEvent";
-
-const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 8, business: 12 };
+import { GUEST_LIMITS } from "@/lib/membership";
 
 export default function StaffCheckIn() {
   const navigate = useNavigate();
@@ -166,13 +165,11 @@ export default function StaffCheckIn() {
         throw new Error('Member not found');
       }
 
-      const limit = GUEST_LIMITS[member.membership_tier] || 0;
-      const used = member.guests_used_this_year || 0;
-      if (used >= limit) {
-        throw new Error(`Guest limit reached (${used}/${limit} for ${member.membership_tier} tier)`);
-      }
+      // Atomic increment + limit check (race-safe). RPC throws if over limit.
+      const { error: rpcErr } = await supabase.rpc('increment_guests_used', { p_member_id: member.id });
+      if (rpcErr) throw new Error(rpcErr.message);
 
-      await supabase.from('guest_entries').insert({
+      const { error: insertErr } = await supabase.from('guest_entries').insert({
         event_id: tonightEvent.id,
         member_email: memberEmail,
         member_name: member.name || member.created_by,
@@ -180,10 +177,10 @@ export default function StaffCheckIn() {
         check_in_time: new Date().toISOString(),
         status: 'checked_in'
       });
-
-      await supabase.from('members').update({
-        guests_used_this_year: used + 1
-      }).eq('id', member.id);
+      if (insertErr) {
+        await supabase.rpc('decrement_guests_used', { p_member_id: member.id });
+        throw insertErr;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['guest-entries'] });
@@ -302,10 +299,7 @@ export default function StaffCheckIn() {
       if (guest) {
         const member = allMembers.find(m => m.created_by === guest.member_email);
         if (member) {
-          const used = member.guests_used_this_year || 0;
-          await supabase.from('members').update({
-            guests_used_this_year: Math.max(0, used - 1)
-          }).eq('id', member.id);
+          await supabase.rpc('decrement_guests_used', { p_member_id: member.id });
         }
       }
       const { error } = await supabase.from('guest_entries').delete().eq('id', guestId);

@@ -18,7 +18,22 @@ export default function EventCheckInKiosk() {
 
   const urlParams = new URLSearchParams(window.location.search);
   const eventId = urlParams.get('eventId');
-  const urlPin = urlParams.get('pin');
+
+  // Kiosk PIN is configured via app_settings.setting_key='kiosk_pin'.
+  // We deliberately do NOT support a `?pin=` URL bypass: anyone could read
+  // it from browser history or shared links.
+  const { data: kioskPinValue } = useQuery({
+    queryKey: ['app-setting', 'kiosk_pin'],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('app_settings')
+        .select('setting_value')
+        .eq('setting_key', 'kiosk_pin')
+        .maybeSingle();
+      return data?.setting_value || null;
+    },
+    staleTime: 60_000,
+  });
 
   const { data: event } = useQuery({
     queryKey: ['event', eventId],
@@ -102,14 +117,11 @@ export default function EventCheckInKiosk() {
     });
   };
 
-  // Kiosk PIN protection — require a 4-digit PIN to unlock
-  const KIOSK_PIN = '2160'; // Default kiosk PIN
-  
+  // Kiosk PIN protection — require the configured PIN to unlock.
   useEffect(() => {
-    if (urlPin === KIOSK_PIN) {
-      setKioskUnlocked(true);
-    }
-  }, [urlPin]);
+    // Auto-unlock only if no PIN is configured at all (open-kiosk mode).
+    if (kioskPinValue === null) setKioskUnlocked(true);
+  }, [kioskPinValue]);
 
   if (!kioskUnlocked) {
     return (
@@ -125,7 +137,7 @@ export default function EventCheckInKiosk() {
             value={kioskPin}
             onChange={(e) => setKioskPin(e.target.value.replace(/\D/g, ''))}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && kioskPin === KIOSK_PIN) setKioskUnlocked(true);
+              if (e.key === 'Enter' && kioskPinValue && kioskPin === kioskPinValue) setKioskUnlocked(true);
               else if (e.key === 'Enter') toast.error('Incorrect PIN');
             }}
             className="bg-white/[0.05] border-white/[0.08] text-white text-center text-2xl tracking-[0.5em] mb-4"
@@ -133,7 +145,7 @@ export default function EventCheckInKiosk() {
             autoFocus
           />
           <Button
-            onClick={() => kioskPin === KIOSK_PIN ? setKioskUnlocked(true) : toast.error('Incorrect PIN')}
+            onClick={() => (kioskPinValue && kioskPin === kioskPinValue) ? setKioskUnlocked(true) : toast.error('Incorrect PIN')}
             className="w-full bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
           >
             Unlock Kiosk

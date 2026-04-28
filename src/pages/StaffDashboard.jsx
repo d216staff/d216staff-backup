@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { supabase } from "@/api/supabaseClient";
 import { useAuth } from "@/lib/AuthContext";
+import { GUEST_LIMITS } from "@/lib/membership";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -80,7 +81,6 @@ export default function StaffDashboard() {
   });
 
   // ── Self-check-in data ──
-  const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 8, business: 12 };
 
   const { data: myCheckIn } = useQuery({
     queryKey: ['my-check-in', tonightEvent?.id, user?.email],
@@ -145,9 +145,10 @@ export default function StaffDashboard() {
   const addGuestMutation = useMutation({
     mutationFn: async (guestName) => {
       if (!myMember) throw new Error('No member record found');
-      const limit = GUEST_LIMITS[myMember.membership_tier] || 0;
-      const used = myMember.guests_used_this_year || 0;
-      if (used >= limit) throw new Error(`Guest limit reached (${used}/${limit} for ${myMember.membership_tier} tier)`);
+
+      // Atomic increment + limit check (race-safe). RPC throws if over limit.
+      const { error: rpcErr } = await supabase.rpc('increment_guests_used', { p_member_id: myMember.id });
+      if (rpcErr) throw new Error(rpcErr.message);
 
       const { error: e1 } = await supabase.from('guest_entries').insert({
         event_id: tonightEvent.id,
@@ -157,12 +158,11 @@ export default function StaffDashboard() {
         check_in_time: new Date().toISOString(),
         status: 'checked_in',
       });
-      if (e1) throw e1;
-
-      const { error: e2 } = await supabase.from('members').update({
-        guests_used_this_year: used + 1,
-      }).eq('id', myMember.id);
-      if (e2) throw e2;
+      if (e1) {
+        // Roll back the counter so the failed insert doesn't burn a pass.
+        await supabase.rpc('decrement_guests_used', { p_member_id: myMember.id });
+        throw e1;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-guest-entries'] });

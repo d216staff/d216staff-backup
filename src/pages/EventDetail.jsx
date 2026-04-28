@@ -208,12 +208,12 @@ export default function EventDetail() {
         )}
 
         {/* Integration badges */}
-        {(event.eventbrite_event_id || event.humanitix_event_id) && (
+        {(event.eventbrite_id || event.humanitix_id) && (
           <div className="flex gap-2">
-            {event.eventbrite_event_id && (
+            {event.eventbrite_id && (
               <Badge variant="outline" className="text-orange-400 border-orange-400/30 text-xs">via Eventbrite</Badge>
             )}
-            {event.humanitix_event_id && (
+            {event.humanitix_id && (
               <Badge variant="outline" className="text-green-400 border-green-400/30 text-xs">via Humanitix</Badge>
             )}
           </div>

@@ -20,8 +20,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import EventsSectionTabs from "../components/staff/EventsSectionTabs";
 import { useTonightEvent } from "@/hooks/useTonightEvent";
-
-const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 8, business: 12 };
+import { GUEST_LIMITS } from "@/lib/membership";
 
 export default function StaffTonightList() {
   const navigate = useNavigate();
@@ -136,10 +135,7 @@ export default function StaffTonightList() {
       if (guest) {
         const member = members.find(m => m.created_by === guest.member_email);
         if (member) {
-          const used = member.guests_used_this_year || 0;
-          await supabase.from('members').update({
-            guests_used_this_year: Math.max(0, used - 1)
-          }).eq('id', member.id);
+          await supabase.rpc('decrement_guests_used', { p_member_id: member.id });
         }
       }
       const { error } = await supabase.from('guest_entries').delete().eq('id', guestId);

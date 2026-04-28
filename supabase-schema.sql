@@ -62,14 +62,7 @@ CREATE TRIGGER on_auth_user_created
 -- Role helper functions (must come after users table)
 CREATE OR REPLACE FUNCTION public.get_user_role()
 RETURNS TEXT AS $$
-  SELECT COALESCE(
-    (SELECT role FROM public.members
-     WHERE created_by = (SELECT email FROM auth.users WHERE id = auth.uid())
-     AND role IS NOT NULL AND role != 'member'
-     LIMIT 1),
-    (SELECT role FROM public.users WHERE id = auth.uid()),
-    'member'
-  );
+  SELECT role FROM public.users WHERE id = auth.uid();
 $$ LANGUAGE sql SECURITY DEFINER STABLE;
 
 CREATE OR REPLACE FUNCTION public.is_admin()

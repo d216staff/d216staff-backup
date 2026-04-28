@@ -72,14 +72,14 @@ export const AuthProvider = ({ children }) => {
         .from('users')
         .select('*')
         .eq('id', authUser.id)
-        .single();
+        .maybeSingle();
 
       // Also check members table for role (members table is the source of truth)
       const { data: memberProfile } = await supabase
         .from('members')
         .select('role, membership_tier, name')
         .eq('created_by', authUser.email)
-        .single();
+        .maybeSingle();
 
       const mergedUser = {
         id: authUser.id,

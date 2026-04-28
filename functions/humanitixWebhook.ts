@@ -1,32 +1,50 @@
 import { createClientFromRequest } from './_shared/base44-compat.ts';
 
+// Constant-time hex string comparison.
+function safeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
+
 Deno.serve(async (req) => {
     try {
         // Create Base44 client with service role for webhook operations
         const base44 = createClientFromRequest(req);
 
-        // Parse webhook payload from Humanitix
-        const payload = await req.json();
+        // Read raw body so signature verification is computed over the exact
+        // bytes Humanitix signed (re-serialising via JSON.stringify is not
+        // guaranteed to round-trip identically).
+        const rawBody = await req.text();
+        const payload = JSON.parse(rawBody);
 
         console.log('Humanitix webhook received:', JSON.stringify(payload, null, 2));
 
-        // Humanitix webhook validation (only enforce if signature header is present)
-        const humanitixSignature = req.headers.get('x-humanitix-signature');
+        // Webhook validation — secret is REQUIRED. We never accept an
+        // unsigned webhook in production.
+        const humanitixSignature = req.headers.get('x-humanitix-signature') || '';
         const webhookSecret = Deno.env.get('HUMANITIX_WEBHOOK_SECRET');
-        
-        if (webhookSecret && humanitixSignature) {
-            // HMAC-SHA256 signature verification
-            const encoder = new TextEncoder();
-            const key = await crypto.subtle.importKey(
-                'raw', encoder.encode(webhookSecret),
-                { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
-            );
-            const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(JSON.stringify(payload)));
-            const computed = Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
-            if (computed !== humanitixSignature) {
-                console.error('Invalid Humanitix webhook signature');
-                return Response.json({ error: 'Invalid signature' }, { status: 401 });
-            }
+
+        if (!webhookSecret) {
+            console.error('HUMANITIX_WEBHOOK_SECRET not configured — rejecting webhook');
+            return Response.json({ error: 'Webhook not configured' }, { status: 500 });
+        }
+        if (!humanitixSignature) {
+            return Response.json({ error: 'Missing signature' }, { status: 401 });
+        }
+
+        // HMAC-SHA256 signature verification (constant-time compare)
+        const encoder = new TextEncoder();
+        const key = await crypto.subtle.importKey(
+            'raw', encoder.encode(webhookSecret),
+            { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+        );
+        const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(rawBody));
+        const computed = Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
+        if (!safeEqualHex(computed, humanitixSignature)) {
+            console.error('Invalid Humanitix webhook signature');
+            return Response.json({ error: 'Invalid signature' }, { status: 401 });
         }
 
         // Handle different Humanitix event types

@@ -15,6 +15,7 @@ import {
 import { format, formatDistanceToNow } from "date-fns";
 import { motion } from "framer-motion";
 import { hasRole, getRoleLabel, getRoleBadgeColor } from "@/lib/roles";
+import { GUEST_LIMITS } from "@/lib/membership";
 
 const TIER_COLORS = {
   online: "bg-green-500",
@@ -29,8 +30,6 @@ const TIER_LABELS = {
   marquee: "Marquee",
   business: "Business",
 };
-
-const GUEST_LIMITS = { online: 0, tdh: 6, marquee: 8, business: 12 };
 
 export default function MemberProfile() {
   const navigate = useNavigate();
