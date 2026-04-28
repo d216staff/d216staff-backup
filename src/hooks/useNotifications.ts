@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { Platform, AppState } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44, supabase } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 
 // ── Notification queries ─────────────────────────────────────
@@ -11,7 +11,11 @@ export function useNotifications(limit = 50) {
 
   const { data: notifications = [], isLoading, refetch } = useQuery({
     queryKey: ['notifications', user?.email],
-    queryFn: () => base44.entities.Notification.filter({ user_email: user.email }),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('notifications').select('*').eq('user_email', user.email);
+      if (error) throw error;
+      return data ?? [];
+    },
     enabled: !!user?.email,
     refetchInterval: 30000,
   });
@@ -57,26 +61,37 @@ export function useNotifications(limit = 50) {
   }, [refetch]);
 
   const markAsRead = useMutation({
-    mutationFn: (id: string) => base44.entities.Notification.update(id, { is_read: true }),
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('notifications').update({ is_read: true }).eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
   const markAllAsRead = useMutation({
     mutationFn: async () => {
       const ids = unread.map((n: any) => n.id);
-      await Promise.all(ids.map((id: string) => base44.entities.Notification.update(id, { is_read: true })));
+      if (ids.length === 0) return;
+      const { error } = await supabase.from('notifications').update({ is_read: true }).in('id', ids);
+      if (error) throw error;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
   const deleteNotification = useMutation({
-    mutationFn: (id: string) => base44.entities.Notification.delete(id),
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('notifications').delete().eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
   const clearAll = useMutation({
     mutationFn: async () => {
-      await Promise.all(sorted.map((n: any) => base44.entities.Notification.delete(n.id)));
+      const ids = sorted.map((n: any) => n.id);
+      if (ids.length === 0) return;
+      const { error } = await supabase.from('notifications').delete().in('id', ids);
+      if (error) throw error;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
@@ -103,8 +118,9 @@ export function useNotificationPreferences() {
   const { data: prefs, isLoading } = useQuery({
     queryKey: ['notification-prefs', user?.email],
     queryFn: async () => {
-      const results = await base44.entities.NotificationPreference.filter({ user_email: user.email });
-      return results[0] || null;
+      const { data, error } = await supabase.from('notification_preferences').select('*').eq('user_email', user.email).limit(1);
+      if (error) throw error;
+      return data?.[0] || null;
     },
     enabled: !!user?.email,
   });
@@ -112,12 +128,11 @@ export function useNotificationPreferences() {
   const updatePrefs = useMutation({
     mutationFn: async (updates: Record<string, any>) => {
       if (prefs?.id) {
-        return base44.entities.NotificationPreference.update(prefs.id, updates);
+        const { error } = await supabase.from('notification_preferences').update(updates).eq('id', prefs.id);
+        if (error) throw error;
       } else {
-        return base44.entities.NotificationPreference.create({
-          user_email: user.email,
-          ...updates,
-        });
+        const { error } = await supabase.from('notification_preferences').insert({ user_email: user.email, ...updates });
+        if (error) throw error;
       }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notification-prefs'] }),
@@ -130,23 +145,24 @@ export function useNotificationPreferences() {
 export function usePushTokenRegistration() {
   const { user } = useAuth();
   const registered = useRef(false);
-
+  // Reset registration flag whenever the signed-in user changes so a new
+  // user gets their own token mapping rather than inheriting the previous
+  // one.
+  useEffect(() => {
+    registered.current = false;
+  }, [user?.email]);
   const registerToken = useCallback(async (token: string) => {
     if (!user?.email || registered.current) return;
 
     try {
       // Check if token already exists
-      const existing = await base44.entities.PushToken.filter({ token });
-      if (existing.length > 0) {
-        // Update to current user if needed
+      const { data: existing } = await supabase.from('push_tokens').select('*').eq('token', token).limit(1);
+      if (existing && existing.length > 0) {
         if (existing[0].user_email !== user.email) {
-          await base44.entities.PushToken.update(existing[0].id, {
-            user_email: user.email,
-            active: true,
-          });
+          await supabase.from('push_tokens').update({ user_email: user.email, active: true }).eq('id', existing[0].id);
         }
       } else {
-        await base44.entities.PushToken.create({
+        await supabase.from('push_tokens').insert({
           user_email: user.email,
           token,
           platform: Platform.OS as 'ios' | 'android',

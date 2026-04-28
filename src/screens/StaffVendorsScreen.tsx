@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Modal } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -10,6 +10,7 @@ import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
 import { HeaderBack, SearchBar, StatsCard, LoadingScreen } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
+import { useTonightEvent } from '../hooks/useTonightEvent';
 
 const VENDOR_STATUSES = ['pending', 'checked_in', 'setup_complete', 'checked_out'] as const;
 const STATUS_COLORS: Record<string, string> = {
@@ -38,25 +39,23 @@ export default function StaffVendorsScreen({ navigation, route }: any) {
     }
   }, [route?.params?.openCreate]);
 
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
-    queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
-    },
-    enabled: !!user,
-  });
+  const { data: tonightEvent } = useTonightEvent();
 
   const { data: vendorCheckIns = [] } = useQuery({
     queryKey: ['vendor-checkins', tonightEvent?.id],
-    queryFn: () => base44.entities.VendorCheckIn.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => { const { data, error } = await supabase.from('vendor_check_ins').select('*').eq('event_id', tonightEvent.id); if (error) throw error; return data ?? []; },
     enabled: !!tonightEvent,
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data: any) => {
-      if (editingCheckIn) return base44.entities.VendorCheckIn.update(editingCheckIn.id, data);
-      return base44.entities.VendorCheckIn.create({ ...data, event_id: tonightEvent.id, status: 'pending' });
+    mutationFn: async (data: any) => {
+      if (editingCheckIn) {
+        const { error } = await supabase.from('vendor_check_ins').update(data).eq('id', editingCheckIn.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('vendor_check_ins').insert({ ...data, event_id: tonightEvent.id, status: 'pending' });
+        if (error) throw error;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
@@ -69,11 +68,12 @@ export default function StaffVendorsScreen({ navigation, route }: any) {
   });
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) => {
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
       const update: any = { status };
       if (status === 'checked_in') update.check_in_time = new Date().toISOString();
       if (status === 'checked_out') update.check_out_time = new Date().toISOString();
-      return base44.entities.VendorCheckIn.update(id, update);
+      const { error } = await supabase.from('vendor_check_ins').update(update).eq('id', id);
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
@@ -81,7 +81,7 @@ export default function StaffVendorsScreen({ navigation, route }: any) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => base44.entities.VendorCheckIn.delete(id),
+    mutationFn: async (id: string) => { const { error } = await supabase.from('vendor_check_ins').delete().eq('id', id); if (error) throw error; },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] }),
   });
 
@@ -121,7 +121,7 @@ export default function StaffVendorsScreen({ navigation, route }: any) {
         <Card style={{ padding: SPACING.xl, alignItems: 'center' }}>
           <Icon name="warning" size={48} color={COLORS.warning} />
           <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginTop: SPACING.md, marginBottom: SPACING.sm }}>No Event Selected</Text>
-          <Button title="Go to Events" onPress={() => navigation.navigate('StaffEvents')} />
+          <Button title="Go to Events" onPress={() => navigation.navigate('MainTabs', { screen: 'Events' })} />
         </Card>
       ) : (
         <>

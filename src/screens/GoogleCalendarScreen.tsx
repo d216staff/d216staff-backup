@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Alert, Linking, Switch, ImageBackground } from 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -53,9 +53,9 @@ export default function GoogleCalendarScreen({ navigation }: any) {
   const { data: upcomingEvents = [] } = useQuery({
     queryKey: ['upcoming-events-gcal'],
     queryFn: async () => {
-      const events = await base44.entities.Event.list('-date', 10);
+      const { data: evts } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(10);
       const now = new Date();
-      return events.filter((e: any) => new Date(e.date) >= now).slice(0, 5);
+      return (evts ?? []).filter((e: any) => new Date(e.date) >= now).slice(0, 5);
     },
     enabled: !!user,
   });
@@ -64,7 +64,9 @@ export default function GoogleCalendarScreen({ navigation }: any) {
   const { data: myRSVPs = [] } = useQuery({
     queryKey: ['my-rsvps-gcal'],
     queryFn: async () => {
-      return base44.entities.RSVP.filter({ user_email: user?.email });
+      const { data, error } = await supabase.from('rsvps').select('*').eq('user_email', user?.email ?? '');
+      if (error) throw error;
+      return data ?? [];
     },
     enabled: !!user && settings.syncRSVPs,
   });

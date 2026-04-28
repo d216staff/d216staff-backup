@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, RefreshControl } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -44,31 +44,33 @@ export default function AdminScreen({ navigation }: any) {
   // ── Data Queries ──
   const { data: members = [], isRefetching, refetch } = useQuery({
     queryKey: ['admin-members'],
-    queryFn: () => base44.entities.Member.list('-created_date', 500),
+    queryFn: async () => { const { data, error } = await supabase.from('members').select('*').order('created_date', { ascending: false }).limit(500); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const { data: events = [] } = useQuery({
     queryKey: ['admin-events'],
-    queryFn: () => base44.entities.Event.list('-date', 100),
+    queryFn: async () => { const { data, error } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(100); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const { data: subscriptions = [] } = useQuery({
     queryKey: ['admin-subscriptions'],
-    queryFn: () => base44.entities.Subscription.list('-created_date', 200),
+    queryFn: async () => { const { data, error } = await supabase.from('subscriptions').select('*').order('created_date', { ascending: false }).limit(200); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const { data: plans = [] } = useQuery({
     queryKey: ['admin-plans'],
-    queryFn: () => base44.entities.SubscriptionPlan.list(),
+    queryFn: async () => { const { data, error } = await supabase.from('subscription_plans').select('*'); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const roleUpdateMutation = useMutation({
-    mutationFn: ({ id, role }: { id: string; role: string }) =>
-      base44.entities.Member.update(id, { role }),
+    mutationFn: async ({ id, role }: { id: string; role: string }) => {
+      const { error } = await supabase.from('members').update({ role }).eq('id', id);
+      if (error) throw error;
+    },
     onSuccess: (_: any, vars: any) => {
       queryClient.invalidateQueries({ queryKey: ['admin-members'] });
       setRolePickerMember(null);
@@ -109,7 +111,7 @@ export default function AdminScreen({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.xl }}>
         <StatsCard
           title="Members" value={members.length} subtitle="total" color={COLORS.primary}
-          onPress={() => navigation.navigate('StaffMembers')}
+          onPress={() => navigation.navigate('MainTabs', { screen: 'People' })}
         />
         <StatsCard
           title="Active" value={activeSubs} subtitle="subscribed" color={COLORS.success}
@@ -117,7 +119,7 @@ export default function AdminScreen({ navigation }: any) {
         />
         <StatsCard
           title="Events" value={events.length} subtitle="total" color={COLORS.purple}
-          onPress={() => navigation.navigate('StaffEvents')}
+          onPress={() => navigation.navigate('MainTabs', { screen: 'Events' })}
         />
       </View>
 
@@ -127,7 +129,7 @@ export default function AdminScreen({ navigation }: any) {
       </Text>
 
       <TouchableOpacity
-        onPress={() => navigation.navigate('StaffDashboard')}
+        onPress={() => navigation.navigate('MainTabs', { screen: 'Dashboard' })}
         activeOpacity={0.8}
       >
         <Card variant="highlighted" style={{ marginBottom: SPACING.md, padding: SPACING.lg }}>
@@ -163,10 +165,10 @@ export default function AdminScreen({ navigation }: any) {
             </View>
           )}
           <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
-            <QuickAction icon="clipboard" color={COLORS.purple} label="Tonight" onPress={() => navigation.navigate('StaffTonightList')} />
-            <QuickAction icon="calendar" color={COLORS.blue} label="Events" onPress={() => navigation.navigate('StaffEvents')} />
-            <QuickAction icon="people" color={COLORS.success} label="Members" onPress={() => navigation.navigate('StaffMembers')} />
+            <QuickAction icon="calendar" color={COLORS.blue} label="Events" onPress={() => navigation.navigate('MainTabs', { screen: 'Events' })} />
+            <QuickAction icon="people" color={COLORS.success} label="Members" onPress={() => navigation.navigate('MainTabs', { screen: 'People' })} />
             <QuickAction icon="check-circle" color={COLORS.green} label="Check-In" onPress={() => navigation.navigate('StaffCheckIn')} />
+            <QuickAction icon="scan" color={COLORS.purple} label="Scanner" onPress={() => navigation.navigate('EventScanner')} />
           </View>
         </Card>
       </TouchableOpacity>
@@ -265,35 +267,6 @@ export default function AdminScreen({ navigation }: any) {
             <QuickAction icon="search" color={COLORS.blue} label="Search" onPress={() => navigation.navigate('AdminSubscriptions')} />
             <QuickAction icon="analytics" color={COLORS.purple} label="Plans" onPress={() => navigation.navigate('AdminPlans')} />
             <QuickAction icon="download" color={COLORS.cyan} label="Export" onPress={() => Alert.alert('Coming Soon', 'Export feature coming in a future update')} />
-          </View>
-        </Card>
-      </TouchableOpacity>
-
-      {/* ═══ Media Library Card ═══ */}
-      <TouchableOpacity
-        onPress={() => navigation.navigate('MediaLibrary')}
-        activeOpacity={0.8}
-      >
-        <Card style={{ marginBottom: SPACING.md, padding: SPACING.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.md }}>
-            <View style={{
-              width: 44, height: 44, borderRadius: 22,
-              backgroundColor: COLORS.pink + '25', alignItems: 'center', justifyContent: 'center',
-              marginRight: SPACING.md,
-            }}>
-              <Icon name="images" size={22} color={COLORS.pink} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: 'bold' }}>Media Library</Text>
-              <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>Photos, videos & files</Text>
-            </View>
-            <Icon name="forward" size={18} color={COLORS.textMuted} />
-          </View>
-          <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
-            <QuickAction icon="cloud-upload" color={COLORS.pink} label="Upload" onPress={() => navigation.navigate('MediaLibrary')} />
-            <QuickAction icon="folder-open" color={COLORS.blue} label="Browse" onPress={() => navigation.navigate('MediaLibrary')} />
-            <QuickAction icon="videocam" color={COLORS.purple} label="Videos" onPress={() => navigation.navigate('MainTabs', { screen: 'Videos' })} />
-            <QuickAction icon="camera" color={COLORS.cyan} label="Gallery" onPress={() => navigation.navigate('MediaLibrary')} />
           </View>
         </Card>
       </TouchableOpacity>
@@ -434,7 +407,7 @@ export default function AdminScreen({ navigation }: any) {
           );
         })}
         {accessMembers.length > 15 && (
-          <TouchableOpacity onPress={() => navigation.navigate('StaffMembers')} style={{ alignItems: 'center', paddingVertical: SPACING.md }}>
+          <TouchableOpacity onPress={() => navigation.navigate('MainTabs', { screen: 'People' })} style={{ alignItems: 'center', paddingVertical: SPACING.md }}>
             <Text style={{ color: COLORS.secondary, fontSize: 13 }}>
               View all {accessMembers.length} members →
             </Text>

@@ -112,11 +112,11 @@ function handleNotificationNavigation(navigation: any, actionUrl: string) {
   if (url.includes('/events') || url.includes('/event')) {
     navigation.navigate('MainTabs', { screen: 'Events' });
   } else if (url.includes('/community') || url.includes('/message')) {
-    navigation.navigate('MainTabs', { screen: 'Community' });
+    navigation.navigate('MainTabs', { screen: 'Dashboard' });
   } else if (url.includes('/profile')) {
     navigation.navigate('MainTabs', { screen: 'Profile' });
   } else if (url.includes('/membership')) {
-    navigation.navigate('Memberships');
+    navigation.navigate('MainTabs', { screen: 'People' });
   } else if (url.includes('/notification')) {
     navigation.navigate('Notifications');
   } else {

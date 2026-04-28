@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Modal } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -37,22 +37,27 @@ export default function StaffVenuesScreen({ navigation, route }: any) {
 
   const { data: venues = [], isLoading } = useQuery({
     queryKey: ['venues'],
-    queryFn: () => base44.entities.Venue.list(),
+    queryFn: async () => { const { data, error } = await supabase.from('venues').select('*'); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const { data: events = [] } = useQuery({
     queryKey: ['events'],
-    queryFn: () => base44.entities.Event.list(),
+    queryFn: async () => { const { data, error } = await supabase.from('events').select('*'); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data: any) => {
+    mutationFn: async (data: any) => {
       const payload = { ...data };
       if (payload.capacity) payload.capacity = parseInt(payload.capacity, 10);
-      if (editingVenue) return base44.entities.Venue.update(editingVenue.id, payload);
-      return base44.entities.Venue.create(payload);
+      if (editingVenue) {
+        const { error } = await supabase.from('venues').update(payload).eq('id', editingVenue.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('venues').insert(payload);
+        if (error) throw error;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['venues'] });
@@ -65,7 +70,7 @@ export default function StaffVenuesScreen({ navigation, route }: any) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => base44.entities.Venue.delete(id),
+    mutationFn: async (id: string) => { const { error } = await supabase.from('venues').delete().eq('id', id); if (error) throw error; },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['venues'] });
       Alert.alert('Venue deleted');

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, ScrollView, Alert } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -37,31 +37,31 @@ export default function StaffSyncScreen({ navigation }: any) {
   };
 
   const syncWordPressMutation = useMutation({
-    mutationFn: () => base44.functions.invoke('syncWordPress', {}),
+    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('sync-wordpress', { body: {} }); if (error) throw error; return data; },
     onSuccess: (result) => showSyncResult('WordPress Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncCircleMutation = useMutation({
-    mutationFn: () => base44.functions.invoke('syncCircleSo', {}),
+    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('sync-circle', { body: {} }); if (error) throw error; return data; },
     onSuccess: (result) => showSyncResult('Circle.so Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncEventbriteMutation = useMutation({
-    mutationFn: () => base44.functions.invoke('syncEventbrite', {}),
+    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('sync-eventbrite', { body: {} }); if (error) throw error; return data; },
     onSuccess: (result) => showSyncResult('Eventbrite Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncHumanitixMutation = useMutation({
-    mutationFn: () => base44.functions.invoke('syncHumanitix', {}),
+    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('sync-humanitix', { body: {} }); if (error) throw error; return data; },
     onSuccess: (result) => showSyncResult('Humanitix Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncScheduledMutation = useMutation({
-    mutationFn: () => base44.functions.invoke('scheduledSyncCircle', {}),
+    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('scheduled-sync-circle', { body: {} }); if (error) throw error; return data; },
     onSuccess: (result) => showSyncResult('Circle Scheduled Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });

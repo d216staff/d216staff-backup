@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, Image, ImageBackground } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, ImageBackground, Switch, Platform } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -26,6 +28,7 @@ export default function StaffEventsScreen({ navigation, route }: any) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [filterTonight, setFilterTonight] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingEvent, setEditingEvent] = useState<any>(null);
   const [eventForm, setEventForm] = useState({ ...EMPTY_FORM });
@@ -41,27 +44,26 @@ export default function StaffEventsScreen({ navigation, route }: any) {
 
   const { data: events = [], isLoading } = useQuery({
     queryKey: ['events'],
-    queryFn: () => base44.entities.Event.list('-date', 200),
+    queryFn: async () => { const { data, error } = await supabase.from('events').select('*').order('date', { ascending: false }).limit(200); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const { data: venues = [] } = useQuery({
     queryKey: ['venues'],
-    queryFn: () => base44.entities.Venue.list(),
+    queryFn: async () => { const { data, error } = await supabase.from('venues').select('*'); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const setTonightListMutation = useMutation({
     mutationFn: async (eventId: string) => {
-      const allEvents = await base44.entities.Event.list();
-      const updates: Promise<any>[] = [];
-      for (const e of allEvents) {
-        if (e.is_tonight_list && e.id !== eventId) {
-          updates.push(base44.entities.Event.update(e.id, { is_tonight_list: false }));
-        }
-      }
+      const { data: allEvents, error } = await supabase.from('events').select('*');
+      if (error) throw error;
+      const updates = (allEvents ?? []).filter((e: any) => e.is_tonight_list && e.id !== eventId).map((e: any) =>
+        supabase.from('events').update({ is_tonight_list: false }).eq('id', e.id)
+      );
       await Promise.all(updates);
-      return base44.entities.Event.update(eventId, { is_tonight_list: true });
+      const { error: e2 } = await supabase.from('events').update({ is_tonight_list: true }).eq('id', eventId);
+      if (e2) throw e2;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
@@ -71,7 +73,7 @@ export default function StaffEventsScreen({ navigation, route }: any) {
   });
 
   const deleteEventMutation = useMutation({
-    mutationFn: (eventId: string) => base44.entities.Event.delete(eventId),
+    mutationFn: async (eventId: string) => { const { error } = await supabase.from('events').delete().eq('id', eventId); if (error) throw error; },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
       Alert.alert('Event deleted');
@@ -79,12 +81,20 @@ export default function StaffEventsScreen({ navigation, route }: any) {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data: any) => {
-      const payload = { ...data };
+    mutationFn: async (formData: any) => {
+      const payload = { ...formData };
       if (payload.capacity) payload.capacity = parseInt(payload.capacity, 10);
       if (payload.ticket_price) payload.ticket_price = parseFloat(payload.ticket_price);
-      if (editingEvent) return base44.entities.Event.update(editingEvent.id, payload);
-      return base44.entities.Event.create(payload);
+      // Nullify ALL empty strings — prevents UUID/NUMERIC/TIMESTAMPTZ column type errors in Postgres
+      Object.keys(payload).forEach(k => { if (payload[k] === '') payload[k] = null; });
+      if (editingEvent) {
+        const { data, error } = await supabase.from('events').update(payload).eq('id', editingEvent.id).select().single();
+        if (error) throw error;
+        return data;
+      }
+      const { data, error } = await supabase.from('events').insert(payload).select().single();
+      if (error) throw error;
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
@@ -97,7 +107,7 @@ export default function StaffEventsScreen({ navigation, route }: any) {
   });
 
   const syncEventbriteMutation = useMutation({
-    mutationFn: async (eventId: string) => base44.functions.invoke('syncEventbrite', { event_id: eventId }),
+    mutationFn: async (eventId: string) => { const { data, error } = await supabase.functions.invoke('sync-eventbrite', { body: { event_id: eventId } }); if (error) throw error; return data; },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
       Alert.alert('Eventbrite data synced!');
@@ -106,7 +116,7 @@ export default function StaffEventsScreen({ navigation, route }: any) {
   });
 
   const syncHumanitixMutation = useMutation({
-    mutationFn: async (eventId: string) => base44.functions.invoke('syncHumanitix', { event_id: eventId }),
+    mutationFn: async (eventId: string) => { const { data, error } = await supabase.functions.invoke('sync-humanitix', { body: { event_id: eventId } }); if (error) throw error; return data; },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
       Alert.alert('Humanitix sync completed!');
@@ -139,15 +149,49 @@ export default function StaffEventsScreen({ navigation, route }: any) {
 
   if (isLoading) return <LoadingScreen message="Loading Events..." />;
 
+  // Boundaries: start of today (midnight) and start of tomorrow (midnight)
   const now = new Date();
-  const filteredEvents = events.filter((e: any) =>
-    !searchTerm || e.title?.toLowerCase().includes(searchTerm.toLowerCase())
+  const todayStart = new Date(now); todayStart.setHours(0, 0, 0, 0);
+  const tomorrowStart = new Date(todayStart); tomorrowStart.setDate(todayStart.getDate() + 1);
+
+  const searchFiltered = events.filter((e: any) =>
+    (!searchTerm || e.title?.toLowerCase().includes(searchTerm.toLowerCase())) &&
+    (!filterTonight || e.is_tonight_list)
   );
-  const upcomingEvents = filteredEvents.filter((e: any) => new Date(e.date) >= now)
+
+  // Tonight: flagged as is_tonight_list OR happening today — but never past events
+  const tonightEvents = searchFiltered
+    .filter((e: any) => {
+      const d = new Date(e.date);
+      if (d < todayStart) return false;
+      return e.is_tonight_list || d < tomorrowStart;
+    })
     .sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  const pastEvents = filteredEvents.filter((e: any) => new Date(e.date) < now);
+
+  // Upcoming: future events (after today), excluding ones pulled into Tonight by flag
+  const upcomingEvents = searchFiltered
+    .filter((e: any) => {
+      const d = new Date(e.date);
+      return d >= tomorrowStart && !e.is_tonight_list;
+    })
+    .sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  // Past: before today started (includes stale is_tonight_list events)
+  const pastEvents = searchFiltered
+    .filter((e: any) => new Date(e.date) < todayStart)
+    .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const updateField = (key: string, val: any) => setEventForm((f) => ({ ...f, [key]: val }));
+
+  const EventSection = ({ title, icon, children, count }: any) => (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.xl, marginBottom: SPACING.md }}>
+        <Icon name={icon} size={20} color={COLORS.white} style={{ marginRight: SPACING.xs }} />
+        <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold' }}>{title} ({count})</Text>
+      </View>
+      {children}
+    </>
+  );
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: COLORS.background }} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}>
@@ -156,7 +200,7 @@ export default function StaffEventsScreen({ navigation, route }: any) {
       <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg }}>
         <StatsCard title="Upcoming" value={upcomingEvents.length} color={COLORS.primary} />
         <StatsCard title="Total" value={events.length} color={COLORS.secondary} />
-        <StatsCard title="Tonight" value={events.filter((e: any) => e.is_tonight_list).length} color={COLORS.warning} />
+        <StatsCard title="Tonight" value={events.filter((e: any) => { const d = new Date(e.date); return d >= todayStart && (e.is_tonight_list || d < tomorrowStart); }).length} color={filterTonight ? COLORS.warning : COLORS.cardBorder} onPress={() => setFilterTonight(f => !f)} />
       </View>
 
       <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg }}>
@@ -165,137 +209,309 @@ export default function StaffEventsScreen({ navigation, route }: any) {
 
       <SearchBar value={searchTerm} onChangeText={setSearchTerm} placeholder="Search events..." />
 
+      {/* Tonight */}
+      {tonightEvents.length > 0 && (
+        <EventSection title="Tonight" icon="star" count={tonightEvents.length}>
+          {tonightEvents.map((event: any) => (
+            <EventCard
+              key={event.id} event={event}
+              onPress={() => navigation.navigate('EventDetail', { event })}
+              onEdit={() => openEdit(event)}
+              onDelete={() => Alert.alert('Delete Event', `Delete "${event.title}"?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteEventMutation.mutate(event.id) }])}
+              onSetTonight={!event.is_tonight_list ? () => setTonightListMutation.mutate(event.id) : undefined}
+              onSyncEB={event.eventbrite_event_id ? () => syncEventbriteMutation.mutate(event.id) : undefined}
+              onSyncHX={event.humanitix_event_id ? () => syncHumanitixMutation.mutate(event.id) : undefined}
+              highlight
+            />
+          ))}
+        </EventSection>
+      )}
+
       {/* Upcoming */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.xl, marginBottom: SPACING.md }}>
-        <Icon name="calendar" size={20} color={COLORS.white} style={{ marginRight: SPACING.xs }} />
-        <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold' }}>Upcoming ({upcomingEvents.length})</Text>
-      </View>
-      {upcomingEvents.map((event: any) => (
-        <EventCard
-          key={event.id} event={event} onEdit={() => openEdit(event)}
-          onDelete={() => Alert.alert('Delete Event', `Delete "${event.title}"?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteEventMutation.mutate(event.id) }])}
-          onSetTonight={() => setTonightListMutation.mutate(event.id)}
-          onSyncEB={event.eventbrite_event_id ? () => syncEventbriteMutation.mutate(event.id) : undefined}
-          onSyncHX={event.humanitix_event_id ? () => syncHumanitixMutation.mutate(event.id) : undefined}
-        />
-      ))}
+      <EventSection title="Upcoming" icon="calendar" count={upcomingEvents.length}>
+        {upcomingEvents.map((event: any) => (
+          <EventCard
+            key={event.id} event={event}
+            onPress={() => navigation.navigate('EventDetail', { event })}
+            onEdit={() => openEdit(event)}
+            onDelete={() => Alert.alert('Delete Event', `Delete "${event.title}"?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteEventMutation.mutate(event.id) }])}
+            onSetTonight={() => setTonightListMutation.mutate(event.id)}
+            onSyncEB={event.eventbrite_event_id ? () => syncEventbriteMutation.mutate(event.id) : undefined}
+            onSyncHX={event.humanitix_event_id ? () => syncHumanitixMutation.mutate(event.id) : undefined}
+          />
+        ))}
+        {upcomingEvents.length === 0 && (
+          <Text style={{ color: COLORS.textMuted, fontSize: 13, textAlign: 'center', paddingVertical: SPACING.md }}>No upcoming events</Text>
+        )}
+      </EventSection>
 
       {/* Past */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.xl, marginBottom: SPACING.md }}>
-        <Icon name="document" size={20} color={COLORS.white} style={{ marginRight: SPACING.xs }} />
-        <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold' }}>Past Events ({pastEvents.length})</Text>
-      </View>
-      {pastEvents.slice(0, 20).map((event: any) => (
-        <EventCard key={event.id} event={event} onEdit={() => openEdit(event)}
-          onDelete={() => Alert.alert('Delete Event', `Delete "${event.title}"?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteEventMutation.mutate(event.id) }])}
-          past
+      <EventSection title="Past Events" icon="document" count={pastEvents.length}>
+        {pastEvents.slice(0, 20).map((event: any) => (
+          <EventCard key={event.id} event={event}
+            onPress={() => navigation.navigate('EventDetail', { event })}
+            onEdit={() => openEdit(event)}
+            onDelete={() => Alert.alert('Delete Event', `Delete "${event.title}"?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteEventMutation.mutate(event.id) }])}
+            past
+          />
+        ))}
+      </EventSection>
+
+      {/* ── Full-screen Event Form ── */}
+      <Modal visible={showForm} animationType="slide" presentationStyle="fullScreen">
+        <EventFormModal
+          editingEvent={editingEvent}
+          eventForm={eventForm}
+          updateField={updateField}
+          venues={venues}
+          saving={saveMutation.isPending}
+          onSave={() => {
+            if (!eventForm.title || !eventForm.date) { Alert.alert('Error', 'Title and date are required'); return; }
+            saveMutation.mutate(eventForm);
+          }}
+          onCancel={() => { setShowForm(false); setEditingEvent(null); }}
         />
-      ))}
-
-      {/* Create / Edit Modal */}
-      <Modal visible={showForm} animationType="slide" transparent>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
-          <ScrollView bounces={false}>
-            <Card style={{ padding: SPACING.xl }}>
-              <Text style={{ color: COLORS.white, fontSize: 22, fontWeight: 'bold', marginBottom: SPACING.lg }}>
-                {editingEvent ? 'Edit Event' : 'Create Event'}
-              </Text>
-
-              <Input label="Title *" value={eventForm.title} onChangeText={(v: string) => updateField('title', v)} />
-              <Input label="Start Date (YYYY-MM-DD HH:MM)" value={eventForm.date} onChangeText={(v: string) => updateField('date', v)} style={{ marginTop: SPACING.md }} placeholder="2025-06-15 20:00" />
-              <Input label="End Date (optional)" value={eventForm.end_date} onChangeText={(v: string) => updateField('end_date', v)} style={{ marginTop: SPACING.md }} />
-              <Input label="Location" value={eventForm.location} onChangeText={(v: string) => updateField('location', v)} style={{ marginTop: SPACING.md }} />
-              <Input label="Description" value={eventForm.description} onChangeText={(v: string) => updateField('description', v)} multiline style={{ marginTop: SPACING.md }} />
-              <Input label="Image URL" value={eventForm.image_url} onChangeText={(v: string) => updateField('image_url', v)} style={{ marginTop: SPACING.md }} />
-
-              <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginTop: SPACING.md, marginBottom: SPACING.xs }}>Event Type</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                {EVENT_TYPES.map((type) => (
-                  <TouchableOpacity key={type} onPress={() => updateField('event_type', type)}
-                    style={{ paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.full, backgroundColor: eventForm.event_type === type ? COLORS.primary : COLORS.cardBg, marginRight: SPACING.sm }}>
-                    <Text style={{ color: COLORS.white, textTransform: 'capitalize' }}>{type}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-
-              <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginTop: SPACING.md, marginBottom: SPACING.xs }}>Category</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                {CATEGORIES.map((cat) => (
-                  <TouchableOpacity key={cat} onPress={() => updateField('category', cat)}
-                    style={{ paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.full, backgroundColor: eventForm.category === cat ? COLORS.secondary : COLORS.cardBg, marginRight: SPACING.sm }}>
-                    <Text style={{ color: COLORS.white, textTransform: 'capitalize' }}>{cat}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-
-              {venues.length > 0 && (
-                <>
-                  <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginTop: SPACING.md, marginBottom: SPACING.xs }}>Venue</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <TouchableOpacity onPress={() => updateField('venue_id', '')}
-                      style={{ paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.full, backgroundColor: !eventForm.venue_id ? COLORS.primary : COLORS.cardBg, marginRight: SPACING.sm }}>
-                      <Text style={{ color: COLORS.white }}>None</Text>
-                    </TouchableOpacity>
-                    {venues.map((v: any) => (
-                      <TouchableOpacity key={v.id} onPress={() => updateField('venue_id', v.id)}
-                        style={{ paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.full, backgroundColor: eventForm.venue_id === v.id ? COLORS.primary : COLORS.cardBg, marginRight: SPACING.sm }}>
-                        <Text style={{ color: COLORS.white }}>{v.name}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </>
-              )}
-
-              <View style={{ flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.md }}>
-                <Input label="Capacity" value={eventForm.capacity} onChangeText={(v: string) => updateField('capacity', v)} keyboardType="number-pad" style={{ flex: 1 }} />
-                <Input label="Ticket Price" value={eventForm.ticket_price} onChangeText={(v: string) => updateField('ticket_price', v)} keyboardType="decimal-pad" style={{ flex: 1 }} />
-              </View>
-
-              <Input label="Ticket URL" value={eventForm.ticket_url} onChangeText={(v: string) => updateField('ticket_url', v)} style={{ marginTop: SPACING.md }} />
-
-              <View style={{ flexDirection: 'row', gap: SPACING.lg, marginTop: SPACING.lg }}>
-                <TouchableOpacity onPress={() => updateField('is_featured', !eventForm.is_featured)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={{ width: 22, height: 22, borderRadius: 4, borderWidth: 2, borderColor: eventForm.is_featured ? COLORS.warning : COLORS.textMuted, backgroundColor: eventForm.is_featured ? COLORS.warning : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                    {eventForm.is_featured && <Text style={{ color: COLORS.white, fontWeight: 'bold', fontSize: 12 }}>✓</Text>}
-                  </View>
-                  <Text style={{ color: COLORS.white, fontSize: 13 }}>Featured</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => updateField('is_members_only', !eventForm.is_members_only)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={{ width: 22, height: 22, borderRadius: 4, borderWidth: 2, borderColor: eventForm.is_members_only ? COLORS.purple : COLORS.textMuted, backgroundColor: eventForm.is_members_only ? COLORS.purple : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                    {eventForm.is_members_only && <Text style={{ color: COLORS.white, fontWeight: 'bold', fontSize: 12 }}>✓</Text>}
-                  </View>
-                  <Text style={{ color: COLORS.white, fontSize: 13 }}>Members Only</Text>
-                </TouchableOpacity>
-              </View>
-
-              <Input label="Eventbrite Event ID (optional)" value={eventForm.eventbrite_event_id} onChangeText={(v: string) => updateField('eventbrite_event_id', v)} style={{ marginTop: SPACING.md }} />
-              <Input label="Humanitix Event ID (optional)" value={eventForm.humanitix_event_id} onChangeText={(v: string) => updateField('humanitix_event_id', v)} style={{ marginTop: SPACING.md }} />
-
-              <View style={{ flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.xl }}>
-                <Button title="Cancel" variant="outline" onPress={() => { setShowForm(false); setEditingEvent(null); }} style={{ flex: 1 }} />
-                <Button
-                  title={editingEvent ? 'Update' : 'Create'}
-                  onPress={() => {
-                    if (!eventForm.title || !eventForm.date) { Alert.alert('Error', 'Title and date are required'); return; }
-                    saveMutation.mutate(eventForm);
-                  }}
-                  loading={saveMutation.isPending}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            </Card>
-          </ScrollView>
-        </View>
       </Modal>
     </ScrollView>
   );
 }
 
-function EventCard({ event, onEdit, onDelete, onSetTonight, onSyncEB, onSyncHX, past }: any) {
+
+/* ═══════════════════════════════════════════════════════════
+   EventFormModal — Full-screen opaque form with sticky header
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── DateTimePickerField ─────────────────────────────────────────────── */
+function DateTimePickerField({
+  label, value, onChange, optional = false,
+}: { label: string; value: string; onChange: (iso: string) => void; optional?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [tempDate, setTempDate] = useState<Date>(new Date());
+
+  const parsed = value && value.trim() ? new Date(value) : null;
+  const isValid = parsed !== null && !isNaN(parsed.getTime());
+
+  const handleOpen = () => {
+    setTempDate(isValid && parsed ? parsed : new Date());
+    setOpen(true);
+  };
+
+  const handleDone = () => {
+    onChange(tempDate.toISOString());
+    setOpen(false);
+  };
+
+  const handleClear = () => {
+    onChange('');
+    setOpen(false);
+  };
+
+  return (
+    <>
+      <TouchableOpacity
+        onPress={handleOpen}
+        activeOpacity={0.75}
+        style={{
+          flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+          backgroundColor: COLORS.inputBg, borderRadius: RADIUS.md, borderWidth: 1,
+          borderColor: COLORS.inputBorder, paddingHorizontal: 14, paddingVertical: 12,
+          marginBottom: SPACING.md,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: COLORS.textSecondary, fontSize: 11, marginBottom: 3 }}>{label}</Text>
+          <Text style={{ color: isValid ? COLORS.white : COLORS.textMuted, fontSize: 14 }}>
+            {isValid && parsed ? format(parsed, "EEE, MMM d yyyy  ·  h:mm a") : `Tap to set ${label.replace(' *', '').toLowerCase()}`}
+          </Text>
+        </View>
+        <Icon name="calendar" size={18} color={COLORS.primary} />
+      </TouchableOpacity>
+
+      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+        <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setOpen(false)} />
+        <View style={{
+          backgroundColor: '#12063a',
+          borderTopLeftRadius: 22, borderTopRightRadius: 22,
+          paddingTop: 16, paddingBottom: 40, paddingHorizontal: 20,
+          borderTopWidth: 1, borderColor: COLORS.cardBorder,
+        }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            {optional ? (
+              <TouchableOpacity onPress={handleClear} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+                <Text style={{ color: COLORS.error, fontSize: 16 }}>Clear</Text>
+              </TouchableOpacity>
+            ) : <View style={{ width: 56 }} />}
+            <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: '700' }}>{label.replace(' *', '')}</Text>
+            <TouchableOpacity onPress={handleDone} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <Text style={{ color: COLORS.primary, fontSize: 16, fontWeight: '700' }}>Done</Text>
+            </TouchableOpacity>
+          </View>
+          <DateTimePicker
+            value={tempDate}
+            mode="datetime"
+            display="spinner"
+            onChange={(_, d) => { if (d) setTempDate(d); }}
+            themeVariant="dark"
+            accentColor={COLORS.primary}
+            style={{ width: '100%' }}
+          />
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+function EventFormModal({ editingEvent, eventForm, updateField, venues, saving, onSave, onCancel }: any) {
+  const insets = useSafeAreaInsets();
+
+  const SectionLabel = ({ children }: { children: string }) => (
+    <Text style={{ color: COLORS.textSecondary, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: SPACING.xl, marginBottom: SPACING.sm }}>
+      {children}
+    </Text>
+  );
+
+  const ChipRow = ({ items, selected, onSelect, color = COLORS.primary }: any) => (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING.xs }}>
+      {items.map((item: string) => (
+        <TouchableOpacity key={item} onPress={() => onSelect(item)}
+          style={{
+            paddingHorizontal: 14, paddingVertical: 8, borderRadius: RADIUS.full, marginRight: 8,
+            backgroundColor: selected === item ? color : COLORS.cardBg,
+            borderWidth: 1, borderColor: selected === item ? color : COLORS.cardBorder,
+          }}>
+          <Text style={{ color: COLORS.white, fontSize: 13, textTransform: 'capitalize' }}>{item}</Text>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: COLORS.background }}>
+      {/* ── Sticky header bar ── */}
+      <View style={{
+        paddingTop: insets.top + 8,
+        paddingBottom: 12,
+        paddingHorizontal: SPACING.lg,
+        backgroundColor: COLORS.cardBg,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.cardBorder,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      }}>
+        <TouchableOpacity onPress={onCancel} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <Text style={{ color: COLORS.textSecondary, fontSize: 16 }}>Cancel</Text>
+        </TouchableOpacity>
+        <Text style={{ color: COLORS.white, fontSize: 17, fontWeight: '700' }}>
+          {editingEvent ? 'Edit Event' : 'New Event'}
+        </Text>
+        <TouchableOpacity onPress={onSave} disabled={saving} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <Text style={{ color: saving ? COLORS.textMuted : COLORS.primary, fontSize: 16, fontWeight: '700' }}>
+            {saving ? 'Saving…' : 'Save'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* ── Scrollable form body ── */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: SPACING.lg, paddingBottom: insets.bottom + 40 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Basics */}
+        <SectionLabel>Basic Info</SectionLabel>
+        <Input label="Title *" value={eventForm.title} onChangeText={(v: string) => updateField('title', v)} placeholder="Event name" />
+        <Input label="Description" value={eventForm.description} onChangeText={(v: string) => updateField('description', v)} multiline numberOfLines={3} containerStyle={{ marginTop: SPACING.md }} placeholder="What is this event about?" />
+
+        {/* Date & Time */}
+        <SectionLabel>Date & Time</SectionLabel>
+        <DateTimePickerField label="Start Date *" value={eventForm.date} onChange={(v: string) => updateField('date', v)} />
+        <DateTimePickerField label="End Date" value={eventForm.end_date} onChange={(v: string) => updateField('end_date', v)} optional />
+
+        {/* Location */}
+        <SectionLabel>Location</SectionLabel>
+        <Input label="Location" value={eventForm.location} onChangeText={(v: string) => updateField('location', v)} placeholder="Address or venue name" />
+        {venues.length > 0 && (
+          <View style={{ marginTop: SPACING.md }}>
+            <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginBottom: SPACING.sm }}>Venue</Text>
+            <ChipRow
+              items={['None', ...venues.map((v: any) => v.name)]}
+              selected={eventForm.venue_id ? venues.find((v: any) => v.id === eventForm.venue_id)?.name : 'None'}
+              onSelect={(name: string) => {
+                if (name === 'None') updateField('venue_id', '');
+                else {
+                  const found = venues.find((v: any) => v.name === name);
+                  if (found) updateField('venue_id', found.id);
+                }
+              }}
+            />
+          </View>
+        )}
+
+        {/* Type & Category */}
+        <SectionLabel>Classification</SectionLabel>
+        <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginBottom: SPACING.sm }}>Event Type</Text>
+        <ChipRow items={EVENT_TYPES} selected={eventForm.event_type} onSelect={(v: string) => updateField('event_type', v)} />
+        <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginTop: SPACING.md, marginBottom: SPACING.sm }}>Category</Text>
+        <ChipRow items={CATEGORIES} selected={eventForm.category} onSelect={(v: string) => updateField('category', v)} color={COLORS.secondary} />
+
+        {/* Capacity & Tickets */}
+        <SectionLabel>Capacity & Tickets</SectionLabel>
+        <View style={{ flexDirection: 'row', gap: SPACING.md }}>
+          <View style={{ flex: 1 }}>
+            <Input label="Capacity" value={eventForm.capacity} onChangeText={(v: string) => updateField('capacity', v)} keyboardType="number-pad" placeholder="0" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Input label="Ticket Price ($)" value={eventForm.ticket_price} onChangeText={(v: string) => updateField('ticket_price', v)} keyboardType="decimal-pad" placeholder="0.00" />
+          </View>
+        </View>
+        <Input label="Ticket URL" value={eventForm.ticket_url} onChangeText={(v: string) => updateField('ticket_url', v)} containerStyle={{ marginTop: SPACING.md }} placeholder="https://" />
+
+        {/* Image */}
+        <SectionLabel>Media</SectionLabel>
+        <Input label="Image URL" value={eventForm.image_url} onChangeText={(v: string) => updateField('image_url', v)} placeholder="https://" />
+
+        {/* Toggles */}
+        <SectionLabel>Options</SectionLabel>
+        <View style={{
+          backgroundColor: COLORS.cardBg, borderRadius: RADIUS.md, borderWidth: 1, borderColor: COLORS.cardBorder,
+          overflow: 'hidden',
+        }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: SPACING.md, borderBottomWidth: 1, borderBottomColor: COLORS.cardBorder }}>
+            <Text style={{ color: COLORS.white, fontSize: 15 }}>Featured Event</Text>
+            <Switch
+              value={eventForm.is_featured}
+              onValueChange={(v: boolean) => updateField('is_featured', v)}
+              trackColor={{ false: COLORS.inputBg, true: COLORS.warning + '80' }}
+              thumbColor={eventForm.is_featured ? COLORS.warning : COLORS.textMuted}
+            />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: SPACING.md }}>
+            <Text style={{ color: COLORS.white, fontSize: 15 }}>Members Only</Text>
+            <Switch
+              value={eventForm.is_members_only}
+              onValueChange={(v: boolean) => updateField('is_members_only', v)}
+              trackColor={{ false: COLORS.inputBg, true: COLORS.purple + '80' }}
+              thumbColor={eventForm.is_members_only ? COLORS.purple : COLORS.textMuted}
+            />
+          </View>
+        </View>
+
+        {/* Integrations */}
+        <SectionLabel>Integrations (optional)</SectionLabel>
+        <Input label="Eventbrite Event ID" value={eventForm.eventbrite_event_id} onChangeText={(v: string) => updateField('eventbrite_event_id', v)} placeholder="123456789" />
+        <Input label="Humanitix Event ID" value={eventForm.humanitix_event_id} onChangeText={(v: string) => updateField('humanitix_event_id', v)} containerStyle={{ marginTop: SPACING.md }} placeholder="evt_abc123" />
+      </ScrollView>
+    </View>
+  );
+}
+
+
+function EventCard({ event, onPress, onEdit, onDelete, onSetTonight, onSyncEB, onSyncHX, past, highlight }: any) {
   const eventDate = new Date(event.date);
   return (
-    <Card style={{ marginBottom: SPACING.md, padding: SPACING.md, opacity: past ? 0.7 : 1 }}>
-      <TouchableOpacity onPress={onEdit} activeOpacity={0.7}>
+    <Card style={{ marginBottom: SPACING.md, padding: SPACING.md, opacity: past ? 0.7 : 1, borderColor: highlight ? COLORS.warning : undefined, borderWidth: highlight ? 1.5 : undefined }}>
+      <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           {/* Thumbnail with date overlay */}
           <View style={{ width: 64, height: 64, borderRadius: RADIUS.sm, overflow: 'hidden', marginRight: SPACING.md, backgroundColor: COLORS.primary + '20' }}>
@@ -318,6 +534,7 @@ function EventCard({ event, onEdit, onDelete, onSetTonight, onSyncEB, onSyncHX, 
               <Icon name="calendar" size={12} color={COLORS.textSecondary} style={{ marginRight: 4 }} />
               <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>
                 {format(eventDate, "MMM d, yyyy 'at' h:mm a")}
+                {event.end_date ? ` – ${format(new Date(event.end_date), 'h:mm a')}` : ''}
               </Text>
             </View>
             {event.location && (

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, Linking } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -30,18 +30,23 @@ export default function AdminPlansScreen({ navigation }: any) {
 
   const { data: plans = [], isLoading } = useQuery({
     queryKey: ['subscription-plans'],
-    queryFn: () => base44.entities.SubscriptionPlan.list(),
+    queryFn: async () => { const { data, error } = await supabase.from('subscription_plans').select('*'); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data: any) => {
+    mutationFn: async (data: any) => {
       const payload = { ...data };
       if (payload.monthly_price) payload.monthly_price = parseFloat(payload.monthly_price);
       if (payload.yearly_price) payload.yearly_price = parseFloat(payload.yearly_price);
       if (payload.guest_passes) payload.guest_passes = parseInt(payload.guest_passes, 10);
-      if (editingPlan) return base44.entities.SubscriptionPlan.update(editingPlan.id, payload);
-      return base44.entities.SubscriptionPlan.create(payload);
+      if (editingPlan) {
+        const { error } = await supabase.from('subscription_plans').update(payload).eq('id', editingPlan.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('subscription_plans').insert(payload);
+        if (error) throw error;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscription-plans'] });
@@ -52,7 +57,7 @@ export default function AdminPlansScreen({ navigation }: any) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => base44.entities.SubscriptionPlan.delete(id),
+    mutationFn: async (id: string) => { const { error } = await supabase.from('subscription_plans').delete().eq('id', id); if (error) throw error; },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscription-plans'] });
       Alert.alert('Plan deleted');
@@ -62,7 +67,8 @@ export default function AdminPlansScreen({ navigation }: any) {
   const createDefaultsMutation = useMutation({
     mutationFn: async () => {
       for (const plan of DEFAULT_PLANS) {
-        await base44.entities.SubscriptionPlan.create(plan);
+        const { error } = await supabase.from('subscription_plans').insert(plan);
+        if (error) throw error;
       }
     },
     onSuccess: () => {

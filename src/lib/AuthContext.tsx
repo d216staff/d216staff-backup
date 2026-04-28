@@ -1,9 +1,9 @@
-import React, { createContext, useState, useContext, useEffect, useRef, ReactNode } from 'react';
+import React, { createContext, useState, useContext, useEffect, ReactNode } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
-import Constants from 'expo-constants';
 import { GoogleSignin, isErrorWithCode, statusCodes } from '@react-native-google-signin/google-signin';
-import { supabase } from '../api/base44Client';
+import { useQueryClient } from '@tanstack/react-query';
+import { supabase } from '../api/supabase';
 import { GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID } from '../config';
 
 // Dismisses the web browser popup if left open
@@ -33,11 +33,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [authError, setAuthError] = useState<{ type: string; message: string } | null>(null);
-  const profileLoadingRef = useRef(false);
+  const queryClient = useQueryClient();
 
-  // Configure native Google Sign-In only when not running in Expo Go
+  // Configure Google Sign-In once
   useEffect(() => {
-    if (Constants.appOwnership !== 'expo' && GOOGLE_WEB_CLIENT_ID) {
+    if (GOOGLE_WEB_CLIENT_ID) {
       GoogleSignin.configure({
         webClientId: GOOGLE_WEB_CLIENT_ID,
         iosClientId: GOOGLE_IOS_CLIENT_ID || undefined,
@@ -47,51 +47,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    initAuth();
+    // Safety: never hang more than 8s on initial load
+    const timeout = setTimeout(() => {
+      console.warn('[Auth] Safety timeout — forcing isLoadingAuth=false');
+      setIsLoadingAuth(false);
+    }, 8000);
 
-    // Listen for auth state changes (sign in / sign out / token refresh)
-    // This is the SINGLE source of truth for auth state transitions
+    // Listen for auth state changes — SINGLE source of truth
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
+        console.log('[Auth] onAuthStateChange:', event, session?.user?.email ?? 'no-user');
         if (session?.user) {
           await loadProfile(session.user);
-          setIsLoadingAuth(false);
         } else {
           setUser(null);
           setIsAuthenticated(false);
-          setIsLoadingAuth(false);
         }
+        setIsLoadingAuth(false);
       },
     );
 
-    return () => subscription.unsubscribe();
+    // Check for existing session on mount
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      console.log('[Auth] getSession:', session?.user?.email ?? 'no-session');
+      if (session?.user) {
+        loadProfile(session.user).finally(() => setIsLoadingAuth(false));
+      } else {
+        setIsLoadingAuth(false);
+      }
+    }).catch(() => {
+      setIsLoadingAuth(false);
+    });
+
+    return () => {
+      clearTimeout(timeout);
+      subscription.unsubscribe();
+    };
   }, []);
 
-  const initAuth = async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        await loadProfile(session.user);
-      }
-    } catch {
-      // no stored session
-    } finally {
-      setIsLoadingAuth(false);
-    }
-  };
-
   const loadProfile = async (authUser: any) => {
-    // Guard against duplicate concurrent calls (e.g. signInWithIdToken + onAuthStateChange)
-    if (profileLoadingRef.current) return;
-    profileLoadingRef.current = true;
-
+    console.log('[Auth] loadProfile for:', authUser.email);
     try {
       // Fetch profile from users table
       const { data: profile, error } = await supabase
         .from('users')
         .select('*')
         .eq('id', authUser.id)
-        .single();
+        .maybeSingle();
+
+      if (error) {
+        console.warn('[Auth] users table query error:', error.message);
+      }
+
+      // Also check members table for role (members table is the source of truth)
+      const { data: memberProfile } = await supabase
+        .from('members')
+        .select('role, membership_tier, name')
+        .eq('created_by', authUser.email)
+        .maybeSingle();
 
       const merged = {
         id: authUser.id,
@@ -99,6 +112,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         full_name: authUser.user_metadata?.full_name || authUser.email,
         role: 'member',
         ...(profile ?? {}),
+        // Members table role takes priority
+        ...(memberProfile?.role ? { role: memberProfile.role } : {}),
       };
 
       // Ensure super-admin promotion
@@ -107,23 +122,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         SUPER_ADMINS.includes(merged.email.toLowerCase()) &&
         merged.role !== 'admin'
       ) {
-        try {
-          await supabase.from('users').update({ role: 'admin' }).eq('id', merged.id);
-          merged.role = 'admin';
-        } catch (e) {
-          console.warn('Failed to set super-admin role:', e);
-        }
+        await supabase.from('users').update({ role: 'admin' }).eq('id', merged.id).then(({ error: upErr }) => {
+          if (upErr) console.warn('[Auth] super-admin promotion failed:', upErr.message);
+          else merged.role = 'admin';
+        });
       }
 
+      console.log('[Auth] Authenticated as:', merged.email, 'role:', merged.role);
       setUser(merged);
       setIsAuthenticated(true);
       setAuthError(null);
-    } catch {
+    } catch (err: any) {
+      console.error('[Auth] loadProfile error:', err?.message);
       // Still set basic auth info even if profile fetch fails
       setUser({ id: authUser.id, email: authUser.email, role: 'member' });
       setIsAuthenticated(true);
-    } finally {
-      profileLoadingRef.current = false;
     }
   };
 
@@ -147,21 +160,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const login = async (email: string, password: string) => {
+    console.log('[Auth] login attempt:', email);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    // Directly load profile instead of redundant checkAuth() which can hang
-    if (data.user) await loadProfile(data.user);
+    if (error) {
+      console.error('[Auth] signInWithPassword error:', error.message);
+      throw error;
+    }
+    console.log('[Auth] signInWithPassword success:', data.user?.email);
+    // onAuthStateChange handles loadProfile — single source of truth
   };
 
   const signUp = async (email: string, password: string, fullName?: string) => {
+    console.log('[Auth] signUp attempt:', email);
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { full_name: fullName || '' } },
     });
-    if (error) throw error;
-    // If sign-up auto-confirms (no email verification), load profile directly
-    if (data.user && data.session) await loadProfile(data.user);
+    if (error) {
+      console.error('[Auth] signUp error:', error.message);
+      throw error;
+    }
+    console.log('[Auth] signUp success, session?', !!data.session);
+    // onAuthStateChange handles loadProfile when session is created
   };
 
   /** Extract auth tokens/code from a callback URL and set the session */
@@ -210,60 +231,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, []);
 
-  /** Google Sign-In — native sheet if configured, browser fallback */
+  /** Google Sign-In — native ID token passed to Supabase (no browser redirect) */
   const signInWithGoogle = async () => {
     setIsLoadingAuth(true);
+    try {
+      // Step 1: Get ID token from native Google Sign-In
+      await GoogleSignin.hasPlayServices();
+      const response = await GoogleSignin.signIn();
 
-    // Try native Google Sign-In first when module is available (not Expo Go)
-    if (Constants.appOwnership !== 'expo' && GOOGLE_WEB_CLIENT_ID) {
-      try {
-        await GoogleSignin.hasPlayServices();
-        const response = await GoogleSignin.signIn();
-        const idToken = response.data?.idToken;
-        if (!idToken) throw new Error('No ID token from Google');
-
-        const { error } = await supabase.auth.signInWithIdToken({
-          provider: 'google',
-          token: idToken,
-        });
-        if (error) throw error;
-        // onAuthStateChange listener will call loadProfile & set isAuthenticated
-        return;
-      } catch (err: any) {
-        if (isErrorWithCode(err) && err.code === statusCodes.SIGN_IN_CANCELLED) {
-          setIsLoadingAuth(false);
-          throw new Error('Sign in was cancelled');
-        }
-        // Fall through to browser-based approach on other errors
-        console.warn('Native Google Sign-In failed or unsupported, trying browser:', err?.message || err);
+      if (isErrorWithCode(response) && (response as any).code === statusCodes.SIGN_IN_CANCELLED) {
+        throw new Error('Sign in was cancelled');
       }
-    }
 
-    // Browser-based fallback
-    const redirectUri = Linking.createURL('auth/callback');
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: redirectUri,
-        skipBrowserRedirect: true,
-      },
-    });
-    if (error) {
-      setIsLoadingAuth(false);
-      throw error;
-    }
-    if (!data?.url) {
-      setIsLoadingAuth(false);
-      throw new Error('No OAuth URL returned');
-    }
+      const idToken = response.data?.idToken;
+      if (!idToken) {
+        throw new Error('No ID token received from Google');
+      }
 
-    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUri);
-
-    if (result.type === 'success' && result.url) {
-      await handleAuthUrl(result.url);
-    } else if (result.type === 'cancel') {
+      // Step 2: Exchange native ID token with Supabase
+      // iOS sometimes drops network briefly after the Google Sign-In sheet
+      // dismisses, so retry up to 3 times with a delay.
+      let lastError: any = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        // Only delay on retry attempts; first attempt fires immediately.
+        if (attempt > 0) {
+          await new Promise((r) => setTimeout(r, attempt * 1000));
+        }
+        try {
+          const { error } = await supabase.auth.signInWithIdToken({
+            provider: 'google',
+            token: idToken,
+          });
+          if (!error) {
+            console.log('[Auth] Google sign-in with ID token succeeded');
+            // onAuthStateChange will pick up the new session and call loadProfile
+            lastError = null;
+            break;
+          }
+          lastError = error;
+        } catch (fetchErr: any) {
+          // fetch itself can throw TypeError on network failures
+          console.log(`[Auth] signInWithIdToken attempt ${attempt + 1} threw: ${fetchErr.message}`);
+          lastError = fetchErr;
+        }
+      }
+      if (lastError) throw lastError;
+    } catch (err: any) {
+      if (isErrorWithCode(err) && err.code === statusCodes.SIGN_IN_CANCELLED) {
+        throw new Error('Sign in was cancelled');
+      }
+      console.warn('[Auth] Google sign-in error:', err.message);
+      throw err;
+    } finally {
       setIsLoadingAuth(false);
-      throw new Error('Sign in was cancelled');
     }
   };
 
@@ -290,6 +310,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     setUser(null);
     setIsAuthenticated(false);
+    // Clear all cached queries so the next user doesn't see stale data
+    queryClient.clear();
   };
 
   return (

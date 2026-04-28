@@ -8,10 +8,9 @@ import { LiquidGlass } from './LiquidGlass';
 type IoniconsName = keyof typeof Ionicons.glyphMap;
 
 const TAB_ICONS: Record<string, { active: IoniconsName; inactive: IoniconsName }> = {
-  Home: { active: 'home', inactive: 'home-outline' },
+  Dashboard: { active: 'grid', inactive: 'grid-outline' },
   Events: { active: 'calendar', inactive: 'calendar-outline' },
-  Videos: { active: 'videocam', inactive: 'videocam-outline' },
-  Community: { active: 'chatbubbles', inactive: 'chatbubbles-outline' },
+  People: { active: 'people', inactive: 'people-outline' },
   Profile: { active: 'person', inactive: 'person-outline' },
 };
 

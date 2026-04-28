@@ -20,7 +20,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const MENU_WIDTH = Math.min(SCREEN_WIDTH * 0.82, 340);
 
 /** Screens that live inside the bottom tab navigator */
-const TAB_SCREENS = new Set(['Home', 'Events', 'Videos', 'Community', 'Profile']);
+const TAB_SCREENS = new Set(['Dashboard', 'Events', 'People', 'Profile']);
 
 /** Navigate correctly whether the target is a tab screen or a stack screen */
 function navigateScreen(navigation: any, screen: string) {
@@ -38,34 +38,25 @@ const isAdmin = (u: any) => hasRole(u, 'admin');
 const isManager = (u: any) => hasRole(u, 'manager');
 const isVolunteer = (u: any) => hasRole(u, 'volunteer');
 
-/* ──────────── menu items (mirrors web Layout.jsx) ──────────── */
-const PUBLIC_MENU = [
-  { title: 'Events', screen: 'Events', icon: 'calendar-outline' as const },
-  { title: 'Marquee Events', screen: 'MarqueeEvents', icon: 'star-outline' as const },
-  { title: 'Memberships', screen: 'Memberships', icon: 'card-outline' as const },
-  { title: 'Journal', screen: 'Journal', icon: 'newspaper-outline' as const },
-  { title: 'Shop', screen: 'Shop', icon: 'bag-outline' as const },
-  { title: 'About D216', screen: 'About', icon: 'information-circle-outline' as const },
-  { title: 'Concierge', screen: 'Concierge', icon: 'chatbubble-ellipses-outline' as const },
-  { title: 'Marketplace', screen: 'Marketplace', icon: 'storefront-outline' as const },
-  { title: 'Media Library', screen: 'MediaLibrary', icon: 'images-outline' as const },
+/* ──────────── menu items ──────────── */
+const PUBLIC_MENU: { title: string; screen: string; icon: string }[] = [
+  { title: 'Dashboard', screen: 'Dashboard', icon: 'grid-outline' },
+  { title: 'Events', screen: 'Events', icon: 'calendar-outline' },
+  { title: 'People', screen: 'People', icon: 'people-outline' },
+  { title: 'Profile', screen: 'Profile', icon: 'person-circle-outline' },
+  { title: 'Notifications', screen: 'Notifications', icon: 'notifications-outline' },
 ];
 
 const getStaffMenu = (user: any) => {
   const items: { title: string; screen: string; icon: string }[] = [];
-  if (isAdmin(user)) items.push({ title: 'Admin Dashboard', screen: 'Admin', icon: 'shield-checkmark-outline' });
-  if (isManager(user)) items.push({ title: 'Staff Dashboard', screen: 'StaffDashboard', icon: 'speedometer-outline' });
-  if (isVolunteer(user)) items.push({ title: "Tonight's List", screen: 'StaffTonightList', icon: 'list-outline' });
   if (isVolunteer(user)) items.push({ title: 'Check-In Station', screen: 'StaffCheckIn', icon: 'scan-outline' });
-  if (isVolunteer(user)) items.push({ title: 'Event Checklist', screen: 'StaffChecklist', icon: 'checkbox-outline' });
-  if (isManager(user)) items.push({ title: 'Event Management', screen: 'StaffEvents', icon: 'calendar-outline' });
-  if (isManager(user)) items.push({ title: 'Door Sales', screen: 'StaffDoorSales', icon: 'cash-outline' });
-  if (isManager(user)) items.push({ title: 'Vendor Check-In', screen: 'StaffVendors', icon: 'storefront-outline' });
+  if (isVolunteer(user)) items.push({ title: 'QR Scanner', screen: 'EventScanner', icon: 'qr-code-outline' });
+  if (isManager(user)) items.push({ title: 'Vendors', screen: 'StaffVendors', icon: 'storefront-outline' });
   if (isManager(user)) items.push({ title: 'Venues', screen: 'StaffVenues', icon: 'business-outline' });
   if (isManager(user)) items.push({ title: 'Volunteers', screen: 'StaffVolunteerManagement', icon: 'people-outline' });
-  if (isAdmin(user)) items.push({ title: 'Member Management', screen: 'StaffMembers', icon: 'person-outline' });
+  if (isAdmin(user)) items.push({ title: 'Admin Dashboard', screen: 'Admin', icon: 'shield-checkmark-outline' });
   if (isAdmin(user)) items.push({ title: 'Sync Settings', screen: 'StaffSync', icon: 'sync-outline' });
-  if (isAdmin(user)) items.push({ title: 'Roadmap', screen: 'Roadmap', icon: 'map-outline' });
+  if (isAdmin(user)) items.push({ title: 'Google Calendar', screen: 'GoogleCalendar', icon: 'calendar-outline' });
   return items;
 };
 
@@ -93,7 +84,7 @@ export function AppHeader({ navigation }: AppHeaderProps) {
           <View style={styles.headerInner}>
             {/* Logo */}
             <TouchableOpacity
-              onPress={() => navigateScreen(navigation, 'Home')}
+              onPress={() => navigateScreen(navigation, 'Dashboard')}
               style={styles.logoContainer}
               activeOpacity={0.7}
             >
@@ -110,7 +101,7 @@ export function AppHeader({ navigation }: AppHeaderProps) {
               {/* Dashboard — admin/manager only */}
               {isManager(user) && (
                 <TouchableOpacity
-                  onPress={() => navigation.navigate(isAdmin(user) ? 'Admin' : 'StaffDashboard')}
+                  onPress={() => navigation.navigate(isAdmin(user) ? 'Admin' : 'MainTabs', isAdmin(user) ? undefined : { screen: 'Dashboard' })}
                   style={styles.headerBtn}
                   activeOpacity={0.7}
                 >
@@ -194,12 +185,11 @@ export function AppHeader({ navigation }: AppHeaderProps) {
 
 /* ═══════════════════ QuickAddMenu ═══════════════════ */
 const QUICK_ADD_ITEMS = [
-  { title: 'New Event', screen: 'StaffEvents', icon: 'calendar' as const, param: { openCreate: true } },
-  { title: 'Add Volunteer', screen: 'StaffVolunteers', icon: 'people' as const, param: { openCreate: true } },
-  { title: 'Add Comp', screen: 'StaffVolunteers', icon: 'gift' as const, param: { openCreateComp: true } },
+  { title: 'New Event', tabScreen: 'Events', icon: 'calendar' as const, param: { openCreate: true } },
+  { title: 'Add Volunteer', screen: 'StaffVolunteerManagement', icon: 'people' as const, param: { openCreate: true } },
   { title: 'Add Vendor', screen: 'StaffVendors', icon: 'storefront' as const, param: { openCreate: true } },
   { title: 'Add Venue', screen: 'StaffVenues', icon: 'business' as const, param: { openCreate: true } },
-  { title: 'Add Member', screen: 'StaffMembers', icon: 'person-add' as const, param: { openCreate: true } },
+  { title: 'Add Member', tabScreen: 'People', icon: 'person-add' as const, param: { openCreate: true } },
 ];
 
 function QuickAddMenu({ visible, onClose, navigation }: { visible: boolean; onClose: () => void; navigation: any }) {
@@ -224,9 +214,15 @@ function QuickAddMenu({ visible, onClose, navigation }: { visible: boolean; onCl
 
   if (!rendered) return null;
 
-  const navigateTo = (screen: string, params?: any) => {
+  const navigateTo = (item: typeof QUICK_ADD_ITEMS[number]) => {
     onClose();
-    setTimeout(() => navigation.navigate(screen, params), 200);
+    setTimeout(() => {
+      if ('tabScreen' in item && item.tabScreen) {
+        navigation.navigate('MainTabs', { screen: item.tabScreen, params: item.param });
+      } else if ('screen' in item && item.screen) {
+        navigation.navigate(item.screen, item.param);
+      }
+    }, 200);
   };
 
   return (
@@ -244,7 +240,7 @@ function QuickAddMenu({ visible, onClose, navigation }: { visible: boolean; onCl
         {QUICK_ADD_ITEMS.map((item) => (
           <TouchableOpacity
             key={item.title}
-            onPress={() => navigateTo(item.screen, item.param)}
+            onPress={() => navigateTo(item)}
             style={styles.quickAddItem}
             activeOpacity={0.7}
           >
@@ -386,14 +382,6 @@ function SideMenu({ visible, onClose, navigation }: SideMenuProps) {
 
         {/* Footer */}
         <View style={{ paddingHorizontal: SPACING.lg }}>
-          <TouchableOpacity
-            onPress={() => navigateTo('Memberships')}
-            style={styles.ctaButton}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.ctaText}>BECOME A MEMBER</Text>
-          </TouchableOpacity>
-
           {user && (
             <TouchableOpacity
               onPress={() => { onClose(); logout(); }}

@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, Alert } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
+import { useTonightEvent } from '../hooks/useTonightEvent';
 
 export default function EventCheckInKioskScreen({ navigation }: any) {
   const { user } = useAuth();
@@ -14,30 +15,24 @@ export default function EventCheckInKioskScreen({ navigation }: any) {
   const [pinInput, setPinInput] = useState('');
   const [lastResult, setLastResult] = useState<{ success: boolean; name: string } | null>(null);
 
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
-    queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
-    },
-    enabled: !!user,
-  });
+  const { data: tonightEvent } = useTonightEvent();
 
   const { data: rsvps = [] } = useQuery({
     queryKey: ['kiosk-rsvps', tonightEvent?.id],
-    queryFn: () => base44.entities.RSVP.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => { const { data, error } = await supabase.from('rsvps').select('*').eq('event_id', tonightEvent.id); if (error) throw error; return data ?? []; },
     enabled: !!tonightEvent,
   });
 
   const checkInMutation = useMutation({
     mutationFn: async (rsvp: any) => {
-      await base44.entities.EventCheckIn.create({
+      const { error } = await supabase.from('event_check_ins').insert({
         event_id: tonightEvent.id,
         user_email: rsvp.user_email,
         user_name: rsvp.user_name,
         check_in_time: new Date().toISOString(),
         check_in_method: 'kiosk',
       });
+      if (error) throw error;
       return rsvp;
     },
     onSuccess: (rsvp: any) => {

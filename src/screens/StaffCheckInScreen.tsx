@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, StyleSheet } from 'react-native';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, StyleSheet, FlatList, Animated, Vibration, ActivityIndicator, Modal } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -11,114 +11,161 @@ import { Badge } from '../components/ui/Badge';
 import { LoadingScreen, HeaderBack, SearchBar, TabBar } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 import { format } from 'date-fns';
+import { useTonightEvent } from '../hooks/useTonightEvent';
+import { GUEST_LIMITS } from '../lib/membership';
 
 export default function StaffCheckInScreen({ navigation }: any) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+
   const [searchQuery, setSearchQuery] = useState('');
   const [checkInMethod, setCheckInMethod] = useState('search');
   const [pinInput, setPinInput] = useState('');
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [scanResult, setScanResult] = useState<any>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [checkingInKey, setCheckingInKey] = useState<string | null>(null);
+  // Cross-platform guest-name prompt (Alert.prompt is iOS-only).
+  const [guestPrompt, setGuestPrompt] = useState<{ memberEmail: string; memberName: string; remaining: number } | null>(null);
+  const [guestNameDraft, setGuestNameDraft] = useState('');
+  const bannerOpacity = useRef(new Animated.Value(0)).current;
 
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
-    queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
-    },
-    enabled: !!user,
-  });
+  const showBanner = useCallback((type: 'success' | 'error', message: string) => {
+    if (type === 'success') {
+      setSuccessBanner(message);
+      setErrorBanner(null);
+      Vibration.vibrate(50);
+    } else {
+      setErrorBanner(message);
+      setSuccessBanner(null);
+      Vibration.vibrate([0, 100, 50, 100]);
+    }
+    bannerOpacity.setValue(0);
+    Animated.sequence([
+      Animated.timing(bannerOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+      Animated.delay(2500),
+      Animated.timing(bannerOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
+    ]).start(() => {
+      setSuccessBanner(null);
+      setErrorBanner(null);
+    });
+  }, [bannerOpacity]);
+
+  const { data: tonightEvent } = useTonightEvent();
 
   const { data: volunteers = [] } = useQuery({
     queryKey: ['volunteers', tonightEvent?.id],
-    queryFn: () => base44.entities.Volunteer.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => { const { data, error } = await supabase.from('volunteers').select('*').eq('event_id', tonightEvent.id); if (error) throw error; return data ?? []; },
     enabled: !!tonightEvent,
   });
 
   const { data: comps = [] } = useQuery({
     queryKey: ['comps', tonightEvent?.id],
-    queryFn: () => base44.entities.Comp.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => { const { data, error } = await supabase.from('comps').select('*').eq('event_id', tonightEvent.id); if (error) throw error; return data ?? []; },
     enabled: !!tonightEvent,
   });
 
   const { data: rsvps = [] } = useQuery({
     queryKey: ['rsvps', tonightEvent?.id],
-    queryFn: () => base44.entities.RSVP.filter({ event_id: tonightEvent.id, status: { $ne: 'canceled' } }),
+    queryFn: async () => { const { data, error } = await supabase.from('rsvps').select('*').eq('event_id', tonightEvent.id).neq('status', 'canceled'); if (error) throw error; return data ?? []; },
     enabled: !!tonightEvent,
   });
 
   const { data: vendorCheckIns = [] } = useQuery({
     queryKey: ['vendor-checkins', tonightEvent?.id],
-    queryFn: () => base44.entities.VendorCheckIn.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => { const { data, error } = await supabase.from('vendor_check_ins').select('*').eq('event_id', tonightEvent.id); if (error) throw error; return data ?? []; },
     enabled: !!tonightEvent && tonightEvent.event_type === 'marquee',
   });
 
   const { data: allMembers = [] } = useQuery({
     queryKey: ['all-members-for-checkin'],
-    queryFn: () => base44.entities.Member.list(),
+    queryFn: async () => { const { data, error } = await supabase.from('members').select('*'); if (error) throw error; return data ?? []; },
     enabled: !!user && !!tonightEvent,
   });
 
   const { data: eventCheckIns = [] } = useQuery({
     queryKey: ['event-check-ins', tonightEvent?.id],
-    queryFn: () => base44.entities.EventCheckIn.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => { const { data, error } = await supabase.from('event_check_ins').select('*').eq('event_id', tonightEvent.id).is('checked_out_at', null); if (error) throw error; return data ?? []; },
     enabled: !!tonightEvent,
     staleTime: 10000,
   });
 
   const checkInVolunteerMutation = useMutation({
-    mutationFn: ({ id }: any) => base44.entities.Volunteer.update(id, {
-      status: 'checked_in',
-      check_in_time: new Date().toISOString(),
-    }),
-    onSuccess: () => {
+    mutationFn: async ({ id, name, email }: any) => {
+      setCheckingInKey(`vol-${id}`);
+      const now = new Date().toISOString();
+      const { error: e1 } = await supabase.from('volunteers').update({ status: 'checked_in', check_in_time: now }).eq('id', id);
+      if (e1) throw e1;
+      const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: tonightEvent.id, user_email: email || '', user_name: name || 'Volunteer', check_in_time: now, check_in_method: 'manual' });
+      if (e2) throw e2;
+    },
+    onSuccess: (_, vars) => {
+      setCheckingInKey(null);
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
-      Alert.alert('Success', 'Volunteer checked in');
+      showBanner('success', `${vars.name || 'Volunteer'} checked in!`);
     },
+    onError: (error: any) => { setCheckingInKey(null); showBanner('error', error.message || 'Check-in failed'); },
   });
 
   const checkInCompMutation = useMutation({
-    mutationFn: ({ id }: any) => base44.entities.Comp.update(id, {
-      status: 'checked_in',
-      check_in_time: new Date().toISOString(),
-    }),
-    onSuccess: () => {
+    mutationFn: async ({ id, name, email }: any) => {
+      setCheckingInKey(`comp-${id}`);
+      const now = new Date().toISOString();
+      const { error: e1 } = await supabase.from('comps').update({ status: 'checked_in', check_in_time: now }).eq('id', id);
+      if (e1) throw e1;
+      const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: tonightEvent.id, user_email: email || '', user_name: name || 'Comp', check_in_time: now, check_in_method: 'manual' });
+      if (e2) throw e2;
+    },
+    onSuccess: (_, vars) => {
+      setCheckingInKey(null);
       queryClient.invalidateQueries({ queryKey: ['comps'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
-      Alert.alert('Success', 'Comp checked in');
+      showBanner('success', `${vars.name || 'Comp'} checked in!`);
     },
+    onError: (error: any) => { setCheckingInKey(null); showBanner('error', error.message || 'Check-in failed'); },
   });
 
   const checkInVendorMutation = useMutation({
-    mutationFn: ({ id }: any) => base44.entities.VendorCheckIn.update(id, {
-      status: 'checked_in',
-      check_in_time: new Date().toISOString(),
-    }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
-      Alert.alert('Success', 'Vendor checked in');
+    mutationFn: async ({ id, name, email }: any) => {
+      setCheckingInKey(`vendor-${id}`);
+      const now = new Date().toISOString();
+      const { error: e1 } = await supabase.from('vendor_check_ins').update({ status: 'checked_in', check_in_time: now }).eq('id', id);
+      if (e1) throw e1;
+      const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: tonightEvent.id, user_email: email || '', user_name: name || 'Vendor', check_in_time: now, check_in_method: 'manual' });
+      if (e2) throw e2;
     },
+    onSuccess: (_, vars) => {
+      setCheckingInKey(null);
+      queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      showBanner('success', `${vars.name || 'Vendor'} checked in!`);
+    },
+    onError: (error: any) => { setCheckingInKey(null); showBanner('error', error.message || 'Check-in failed'); },
   });
 
   const checkInRSVPMutation = useMutation({
     mutationFn: async (rsvp: any) => {
-      await base44.entities.EventCheckIn.create({
+      setCheckingInKey(`rsvp-${rsvp.id}`);
+      const { error } = await supabase.from('event_check_ins').insert({
         event_id: tonightEvent.id,
         user_email: rsvp.user_email,
         user_name: rsvp.user_name,
         check_in_time: new Date().toISOString(),
-        check_in_method: checkInMethod === 'qr' ? 'qr' : 'manual',
+        check_in_method: checkInMethod === 'qr' ? 'qr_code' : 'manual',
       });
+      if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_, rsvp) => {
+      setCheckingInKey(null);
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
       queryClient.invalidateQueries({ queryKey: ['rsvps'] });
-      Alert.alert('Success', 'Checked in successfully');
+      showBanner('success', `${rsvp.user_name || 'Guest'} checked in!`);
       setPinInput('');
     },
+    onError: (error: any) => { setCheckingInKey(null); showBanner('error', error.message || 'Check-in failed'); },
   });
 
   const checkInGuestMutation = useMutation({
@@ -127,7 +174,7 @@ export default function StaffCheckInScreen({ navigation }: any) {
       if (!member) throw new Error('Member not found');
       if (member.guests_remaining <= 0) throw new Error('No guest passes remaining');
 
-      await base44.entities.GuestEntry.create({
+      const { error: e1 } = await supabase.from('guest_entries').insert({
         event_id: tonightEvent.id,
         member_email: memberEmail,
         member_name: member.name || member.created_by,
@@ -135,18 +182,133 @@ export default function StaffCheckInScreen({ navigation }: any) {
         check_in_time: new Date().toISOString(),
         status: 'checked_in',
       });
+      if (e1) throw e1;
 
-      await base44.entities.Member.update(member.id, {
-        guests_remaining: member.guests_remaining - 1,
-      });
+      const { error: e2 } = await supabase.from('members').update({ guests_remaining: member.guests_remaining - 1 }).eq('id', member.id);
+      if (e2) throw e2;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['guest-entries'] });
       queryClient.invalidateQueries({ queryKey: ['all-members-for-checkin'] });
-      Alert.alert('Success', 'Guest checked in and pass deducted');
+      showBanner('success', 'Guest checked in and pass deducted');
     },
-    onError: (error: any) => Alert.alert('Error', error.message),
+    onError: (error: any) => showBanner('error', error.message || 'Guest check-in failed'),
   });
+
+  // ── All hooks/computed values must come BEFORE any early return ──
+
+  const getMemberForEmail = (email: string) => allMembers.find((m: any) => m.created_by === email || m.email === email);
+
+  const checkedInEmails = new Set(eventCheckIns.map((c: any) => (c.user_email || '').toLowerCase()));
+
+  const [personFilter, setPersonFilter] = useState('all');
+  const [tierFilter, setTierFilter] = useState('all');
+
+  const unifiedPeople = useMemo(() => {
+    const people: any[] = [];
+    const seen = new Set<string>();
+
+    // Volunteers
+    volunteers.forEach((v: any) => {
+      const key = `vol-${v.id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      people.push({
+        id: v.id, key, name: v.name, email: v.email,
+        personType: 'volunteer', memberTier: null,
+        isCheckedIn: v.status === 'checked_in',
+        checkIn: () => checkInVolunteerMutation.mutate({ id: v.id, name: v.name, email: v.email }),
+      });
+    });
+
+    // Comps
+    comps.forEach((c: any) => {
+      const key = `comp-${c.id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      people.push({
+        id: c.id, key, name: c.name, email: c.email,
+        personType: 'comp', memberTier: null,
+        isCheckedIn: c.status === 'checked_in',
+        checkIn: () => checkInCompMutation.mutate({ id: c.id, name: c.name, email: c.email }),
+      });
+    });
+
+    // Vendors
+    vendorCheckIns.forEach((v: any) => {
+      const key = `vendor-${v.id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      people.push({
+        id: v.id, key, name: v.vendor_name, email: v.contact_person || v.vendor_email,
+        personType: 'vendor', memberTier: null,
+        isCheckedIn: v.status === 'checked_in' || v.status === 'setup_complete',
+        checkIn: () => checkInVendorMutation.mutate({ id: v.id, name: v.vendor_name, email: v.contact_person || v.vendor_email }),
+      });
+    });
+
+    // RSVPs (that are not already listed above)
+    rsvps.forEach((r: any) => {
+      const emailKey = (r.user_email || '').toLowerCase();
+      if (seen.has(`rsvp-${emailKey}`)) return;
+      seen.add(`rsvp-${emailKey}`);
+      const member = getMemberForEmail(r.user_email);
+      const tierLimit = GUEST_LIMITS[member?.membership_tier] || 0;
+      const guestsUsed = member?.guests_used_this_year || 0;
+      people.push({
+        id: r.id, key: `rsvp-${emailKey}`, name: r.user_name, email: r.user_email,
+        personType: member?.membership_tier ? 'member' : 'rsvp',
+        memberTier: member?.membership_tier || null,
+        guestsRemaining: Math.max(0, tierLimit - guestsUsed),
+        isCheckedIn: checkedInEmails.has(emailKey),
+        checkIn: () => checkInRSVPMutation.mutate(r),
+      });
+    });
+
+    // All other members (not RSVP'd but in the system)
+    allMembers.forEach((m: any) => {
+      const emailKey = (m.email || m.created_by || '').toLowerCase();
+      if (!emailKey || seen.has(`rsvp-${emailKey}`) || seen.has(`member-${emailKey}`)) return;
+      seen.add(`member-${emailKey}`);
+      people.push({
+        id: m.id, key: `member-${emailKey}`,
+        name: m.full_name || m.name || emailKey,
+        email: emailKey,
+        personType: 'member',
+        memberTier: m.membership_tier || null,
+        guestsRemaining: Math.max(0, (GUEST_LIMITS[m.membership_tier] || 0) - (m.guests_used_this_year || 0)),
+        isCheckedIn: checkedInEmails.has(emailKey),
+        checkIn: () => checkInRSVPMutation.mutate({ user_email: emailKey, user_name: m.full_name || m.name || emailKey }),
+      });
+    });
+
+    return people;
+  }, [volunteers, comps, vendorCheckIns, rsvps, allMembers, eventCheckIns]);
+
+  const filteredPeople = useMemo(() => {
+    let list = unifiedPeople;
+
+    if (personFilter !== 'all') {
+      list = list.filter(p => p.personType === personFilter);
+    }
+    if (tierFilter !== 'all') {
+      list = list.filter(p => p.memberTier === tierFilter);
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(p =>
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.email || '').toLowerCase().includes(q)
+      );
+    }
+
+    return list.sort((a, b) => {
+      if (a.isCheckedIn !== b.isCheckedIn) return a.isCheckedIn ? 1 : -1;
+      return (a.name || '').localeCompare(b.name || '');
+    });
+  }, [unifiedPeople, personFilter, tierFilter, searchQuery]);
+
+  const checkedInCount = unifiedPeople.filter(p => p.isCheckedIn).length;
 
   if (!tonightEvent) {
     return (
@@ -158,38 +320,165 @@ export default function StaffCheckInScreen({ navigation }: any) {
           <Text style={{ color: COLORS.textSecondary, textAlign: 'center', marginBottom: SPACING.lg }}>
             Please select an event as "Tonight's List" from Event Management
           </Text>
-          <Button title="Go to Event Management" onPress={() => navigation.navigate('StaffEvents')} />
+          <Button title="Go to Event Management" onPress={() => navigation.navigate('MainTabs', { screen: 'Events' })} />
         </Card>
       </ScrollView>
     );
   }
 
-  const getMemberForEmail = (email: string) => allMembers.find((m: any) => m.created_by === email);
+  /* ── Filter chip data ── */
+  const PERSON_FILTERS = [
+    { key: 'all', label: 'Everyone' },
+    { key: 'member', label: 'Members' },
+    { key: 'volunteer', label: 'Volunteers' },
+    { key: 'comp', label: 'Comps' },
+    { key: 'rsvp', label: 'RSVPs' },
+    { key: 'vendor', label: 'Vendors' },
+  ];
 
-  const memberRsvps = rsvps.filter((r: any) => {
-    const member = getMemberForEmail(r.user_email);
-    return member && member.membership_tier;
-  });
+  const TIER_FILTERS = [
+    { key: 'all', label: 'All Tiers' },
+    { key: 'online', label: 'Online' },
+    { key: 'tdh', label: 'TDH' },
+    { key: 'marquee', label: 'Marquee' },
+    { key: 'business', label: 'Business' },
+  ];
 
-  const eventbriteRsvps = rsvps.filter((r: any) => {
-    const member = getMemberForEmail(r.user_email);
-    return !member || !member.membership_tier;
-  });
-
-  const filterBySearch = (list: any[], nameField: string, emailField = 'email') => {
-    if (!searchQuery) return list;
-    const q = searchQuery.toLowerCase();
-    return list.filter((item: any) =>
-      item[nameField]?.toLowerCase().includes(q) ||
-      item[emailField]?.toLowerCase().includes(q)
-    );
+  const PERSON_TYPE_COLORS: Record<string, string> = {
+    volunteer: COLORS.green,
+    comp: COLORS.purple,
+    member: COLORS.blue,
+    rsvp: COLORS.cyan,
+    vendor: COLORS.warning,
   };
 
-  const filteredVolunteers = filterBySearch(volunteers, 'name');
-  const filteredComps = filterBySearch(comps, 'name');
-  const filteredMembers = filterBySearch(memberRsvps, 'user_name', 'user_email');
-  const filteredEventbriteRSVPs = filterBySearch(eventbriteRsvps, 'user_name', 'user_email');
-  const filteredVendors = filterBySearch(vendorCheckIns, 'vendor_name', 'contact_person');
+  const PERSON_TYPE_LABELS: Record<string, string> = {
+    volunteer: 'VOL',
+    comp: 'COMP',
+    member: 'MBR',
+    rsvp: 'RSVP',
+    vendor: 'VND',
+  };
+
+  const renderPersonItem = ({ item }: { item: any }) => (
+    <View
+      key={item.key}
+      style={{
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: item.isCheckedIn ? COLORS.cardBg + '60' : COLORS.cardBg,
+        borderRadius: RADIUS.md,
+        borderWidth: 1, borderColor: item.isCheckedIn ? COLORS.success + '30' : COLORS.cardBorder,
+        padding: SPACING.md, marginBottom: SPACING.xs,
+      }}
+    >
+      {/* Type badge */}
+      <View style={{
+        width: 40, height: 40, borderRadius: 20,
+        backgroundColor: (PERSON_TYPE_COLORS[item.personType] || COLORS.gray) + '25',
+        alignItems: 'center', justifyContent: 'center', marginRight: SPACING.sm,
+      }}>
+        <Text style={{
+          color: PERSON_TYPE_COLORS[item.personType] || COLORS.gray,
+          fontSize: 10, fontWeight: '800', letterSpacing: 0.5,
+        }}>
+          {PERSON_TYPE_LABELS[item.personType] || '?'}
+        </Text>
+      </View>
+
+      {/* Name & info */}
+      <View style={{ flex: 1 }}>
+        <Text style={{
+          color: item.isCheckedIn ? COLORS.textSecondary : COLORS.white,
+          fontWeight: '600', fontSize: 14,
+          textDecorationLine: item.isCheckedIn ? 'line-through' : 'none',
+        }}>{item.name}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+          <Text style={{ color: COLORS.textMuted, fontSize: 11 }}>{item.email}</Text>
+          {item.memberTier && (
+            <View style={{
+              backgroundColor: COLORS.primary + '30', borderRadius: 4,
+              paddingHorizontal: 5, paddingVertical: 1,
+            }}>
+              <Text style={{ color: COLORS.secondary, fontSize: 9, fontWeight: '700', textTransform: 'uppercase' }}>
+                {item.memberTier}
+              </Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      {/* Action buttons */}
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+        {/* Guest add button for members with passes */}
+        {item.guestsRemaining > 0 && !item.isCheckedIn && (
+          <TouchableOpacity
+            onPress={() => {
+              setGuestNameDraft('');
+              setGuestPrompt({ memberEmail: item.email, memberName: item.name, remaining: item.guestsRemaining });
+            }}
+            style={{
+              backgroundColor: COLORS.purple + '20', borderRadius: RADIUS.md,
+              paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6,
+            }}
+            activeOpacity={0.7}
+          >
+            <Icon name="person-add" size={18} color={COLORS.purple} />
+            <Text style={{ color: COLORS.purple, fontWeight: '700', fontSize: 13 }}>+Guest ({item.guestsRemaining})</Text>
+          </TouchableOpacity>
+        )}
+        {/* Check-in button */}
+        <TouchableOpacity
+          onPress={item.isCheckedIn ? undefined : item.checkIn}
+          disabled={item.isCheckedIn || checkingInKey === item.key}
+          style={{
+            backgroundColor: item.isCheckedIn ? COLORS.success + '20' : checkingInKey === item.key ? COLORS.primary + '80' : COLORS.primary,
+            borderRadius: RADIUS.md,
+            paddingHorizontal: 16, paddingVertical: 12,
+            minWidth: 90, alignItems: 'center',
+            flexDirection: 'row', justifyContent: 'center', gap: 6,
+          }}
+          activeOpacity={0.7}
+        >
+          {checkingInKey === item.key ? (
+            <ActivityIndicator size="small" color={COLORS.white} />
+          ) : item.isCheckedIn ? (
+            <>
+              <Icon name="checkmark-circle" size={20} color={COLORS.success} />
+              <Text style={{ color: COLORS.success, fontWeight: '700', fontSize: 14 }}>In</Text>
+            </>
+          ) : (
+            <>
+              <Icon name="log-in-outline" size={20} color={COLORS.white} />
+              <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 14 }}>Check In</Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const FilterChips = ({ items, active, onSelect }: { items: { key: string; label: string }[], active: string, onSelect: (k: string) => void }) => (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING.sm }}>
+      {items.map(f => (
+        <TouchableOpacity
+          key={f.key}
+          onPress={() => onSelect(f.key)}
+          style={{
+            backgroundColor: active === f.key ? COLORS.primary : COLORS.cardBg,
+            borderRadius: RADIUS.pill, paddingHorizontal: 14, paddingVertical: 7,
+            marginRight: SPACING.xs, borderWidth: 1,
+            borderColor: active === f.key ? COLORS.primary : COLORS.cardBorder,
+          }}
+          activeOpacity={0.7}
+        >
+          <Text style={{
+            color: active === f.key ? COLORS.white : COLORS.textSecondary,
+            fontSize: 12, fontWeight: '600',
+          }}>{f.label}</Text>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  );
 
   const handlePinCheckIn = () => {
     if (!pinInput || pinInput.length !== 5) {
@@ -204,195 +493,112 @@ export default function StaffCheckInScreen({ navigation }: any) {
     }
   };
 
-  const renderCheckInItem = (item: any, type: string, onCheckIn: () => void, isCheckedIn: boolean) => (
-    <Card key={item.id} style={{ marginBottom: SPACING.sm, padding: SPACING.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 15 }}>
-            {type === 'vendor' ? item.vendor_name : item.name || item.user_name}
-          </Text>
-          <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginTop: 2 }}>
-            {type === 'vendor' ? item.contact_person : item.email || item.user_email}
-          </Text>
-          {item.role && <Text style={{ color: COLORS.textMuted, fontSize: 11, marginTop: 2 }}>{item.role}</Text>}
-          {item.reason && <Text style={{ color: COLORS.textMuted, fontSize: 11, marginTop: 2 }}>{item.reason}</Text>}
-        </View>
-        <Button
-            title={isCheckedIn ? 'Checked In' : 'Check In'}
-          onPress={onCheckIn}
-          variant={isCheckedIn ? 'outline' : 'primary'}
-          size="sm"
-          disabled={isCheckedIn}
-        />
-      </View>
-    </Card>
-  );
-
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: COLORS.background }} contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}>
-      <HeaderBack title="Check-In Station" onBack={() => navigation.goBack()} />
+    <View style={{ flex: 1, backgroundColor: COLORS.background }}>
+      {/* Success / Error Banner */}
+      {(successBanner || errorBanner) && (
+        <Animated.View style={{
+          position: 'absolute', top: 60, left: SPACING.md, right: SPACING.md, zIndex: 100,
+          backgroundColor: successBanner ? '#16a34a' : '#dc2626',
+          borderRadius: RADIUS.md, padding: SPACING.md,
+          flexDirection: 'row', alignItems: 'center', gap: SPACING.sm,
+          opacity: bannerOpacity,
+          shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8,
+          elevation: 8,
+        }}>
+          <Icon name={successBanner ? 'checkmark-circle' : 'alert-circle'} size={22} color="#fff" />
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15, flex: 1 }}>
+            {successBanner || errorBanner}
+          </Text>
+        </Animated.View>
+      )}
+      <ScrollView contentContainerStyle={{ padding: SPACING.lg, paddingBottom: 100 }}>
+        <HeaderBack title="Check-In Station" onBack={() => navigation.goBack()} />
 
-      {/* Event Info */}
-      <Card variant="blue" style={{ marginBottom: SPACING.lg }}>
-        <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold' }}>{tonightEvent.title}</Text>
-        <View style={{ flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Icon name="calendar" size={13} color={COLORS.secondary} style={{ marginRight: 4 }} />
-            <Text style={{ color: COLORS.secondary, fontSize: 13 }}>{format(new Date(tonightEvent.date), 'MMM d, yyyy')}</Text>
+        {/* Event Info */}
+        <Card variant="blue" style={{ marginBottom: SPACING.md }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>{tonightEvent.title}</Text>
+              <View style={{ flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.xs }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Icon name="calendar" size={12} color={COLORS.secondary} style={{ marginRight: 3 }} />
+                  <Text style={{ color: COLORS.secondary, fontSize: 12 }}>{format(new Date(tonightEvent.date), 'MMM d, yyyy')}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Icon name="clock" size={12} color={COLORS.secondary} style={{ marginRight: 3 }} />
+                  <Text style={{ color: COLORS.secondary, fontSize: 12 }}>{format(new Date(tonightEvent.date), 'h:mm a')}</Text>
+                </View>
+              </View>
+              {tonightEvent.location && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+                  <Icon name="location" size={12} color={COLORS.textMuted} style={{ marginRight: 3 }} />
+                  <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>{tonightEvent.location}</Text>
+                </View>
+              )}
+            </View>
+            {/* Stats pill */}
+            <View style={{
+              backgroundColor: COLORS.success + '20', borderRadius: RADIUS.pill,
+              paddingHorizontal: 10, paddingVertical: 4, alignItems: 'center',
+            }}>
+              <Text style={{ color: COLORS.success, fontSize: 18, fontWeight: '800' }}>{checkedInCount}</Text>
+              <Text style={{ color: COLORS.success, fontSize: 9, fontWeight: '600' }}>checked in</Text>
+            </View>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Icon name="clock" size={13} color={COLORS.secondary} style={{ marginRight: 4 }} />
-            <Text style={{ color: COLORS.secondary, fontSize: 13 }}>{format(new Date(tonightEvent.date), 'h:mm a')}</Text>
-          </View>
-        </View>
-        {tonightEvent.location && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-            <Icon name="location" size={13} color={COLORS.textMuted} style={{ marginRight: 4 }} />
-            <Text style={{ color: COLORS.textMuted, fontSize: 13 }}>{tonightEvent.location}</Text>
+        </Card>
+
+        {/* Method Tabs */}
+        <TabBar
+          tabs={[
+            { key: 'search', label: `List (${filteredPeople.length})` },
+            { key: 'pin', label: '# PIN' },
+            { key: 'qr', label: 'QR Code' },
+          ]}
+          activeTab={checkInMethod}
+          onTabChange={setCheckInMethod}
+        />
+
+        {checkInMethod === 'search' && (
+          <View style={{ marginTop: SPACING.sm }}>
+            {/* Search */}
+            <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search by name or email..." />
+
+            {/* Filter: Person Type */}
+            <View style={{ marginTop: SPACING.sm }}>
+              <FilterChips items={PERSON_FILTERS} active={personFilter} onSelect={setPersonFilter} />
+            </View>
+
+            {/* Filter: Member Tier (show only when filtering members) */}
+            {(personFilter === 'all' || personFilter === 'member') && (
+              <FilterChips items={TIER_FILTERS} active={tierFilter} onSelect={setTierFilter} />
+            )}
+
+            {/* Summary bar */}
+            <View style={{
+              flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+              marginBottom: SPACING.sm, paddingHorizontal: 2,
+            }}>
+              <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>
+                {filteredPeople.length} {filteredPeople.length === 1 ? 'person' : 'people'}
+                {searchQuery ? ` matching "${searchQuery}"` : ''}
+              </Text>
+              <Text style={{ color: COLORS.success, fontSize: 12, fontWeight: '600' }}>
+                {filteredPeople.filter(p => p.isCheckedIn).length} / {filteredPeople.length} in
+              </Text>
+            </View>
+
+            {/* People list */}
+            {filteredPeople.map(item => renderPersonItem({ item }))}
+
+            {filteredPeople.length === 0 && (
+              <View style={{ alignItems: 'center', paddingVertical: SPACING.xl }}>
+                <Icon name="search" size={32} color={COLORS.textMuted} style={{ marginBottom: SPACING.sm }} />
+                <Text style={{ color: COLORS.textMuted, fontSize: 14 }}>No people found</Text>
+              </View>
+            )}
           </View>
         )}
-      </Card>
-
-      {/* Method Tabs */}
-      <TabBar
-        tabs={[
-          { key: 'search', label: 'Search' },
-          { key: 'pin', label: '# PIN' },
-          { key: 'qr', label: 'QR Code' },
-        ]}
-        activeTab={checkInMethod}
-        onTabChange={setCheckInMethod}
-      />
-
-      {checkInMethod === 'search' && (
-        <View style={{ marginTop: SPACING.lg }}>
-          <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search by name or email..." />
-
-          {/* Volunteers */}
-          {filteredVolunteers.length > 0 && (
-            <View style={{ marginTop: SPACING.lg }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.sm }}>
-                <Icon name="handshake" size={18} color={COLORS.white} style={{ marginRight: 6 }} />
-                <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>
-                  Volunteers ({filteredVolunteers.length})
-                </Text>
-              </View>
-              {filteredVolunteers.map((v: any) =>
-                renderCheckInItem(v, 'volunteer',
-                  () => checkInVolunteerMutation.mutate({ id: v.id }),
-                  v.status === 'checked_in')
-              )}
-            </View>
-          )}
-
-          {/* Comps */}
-          {filteredComps.length > 0 && (
-            <View style={{ marginTop: SPACING.lg }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.sm }}>
-                <Icon name="gift" size={18} color={COLORS.white} style={{ marginRight: 6 }} />
-                <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>
-                  Comps ({filteredComps.length})
-                </Text>
-              </View>
-              {filteredComps.map((c: any) =>
-                renderCheckInItem(c, 'comp',
-                  () => checkInCompMutation.mutate({ id: c.id }),
-                  c.status === 'checked_in')
-              )}
-            </View>
-          )}
-
-          {/* Members */}
-          {filteredMembers.length > 0 && (
-            <View style={{ marginTop: SPACING.lg }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.sm }}>
-                <Icon name="person" size={18} color={COLORS.white} style={{ marginRight: 6 }} />
-                <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>
-                  Members ({filteredMembers.length})
-                </Text>
-              </View>
-              {filteredMembers.map((rsvp: any) => {
-                const alreadyCheckedIn = eventCheckIns.some((c: any) => c.user_email === rsvp.user_email);
-                const member = getMemberForEmail(rsvp.user_email);
-                const guestsRemaining = member?.guests_remaining || 0;
-                return (
-                  <Card key={rsvp.id} style={{ marginBottom: SPACING.sm, padding: SPACING.md }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: COLORS.white, fontWeight: '600' }}>{rsvp.user_name}</Text>
-                        <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>{rsvp.user_email}</Text>
-                        {guestsRemaining > 0 && (
-                          <Text style={{ color: COLORS.success, fontSize: 11, marginTop: 2 }}>
-                            {guestsRemaining} guest pass{guestsRemaining !== 1 ? 'es' : ''} remaining
-                          </Text>
-                        )}
-                      </View>
-                      <View style={{ flexDirection: 'row', gap: SPACING.xs }}>
-                        {guestsRemaining > 0 && !alreadyCheckedIn && (
-                          <Button
-                            title="+ Guest"
-                            variant="outline"
-                            size="sm"
-                            onPress={() => {
-                              Alert.prompt('Guest Name', 'Enter guest name:', (guestName) => {
-                                if (guestName) {
-                                  checkInGuestMutation.mutate({ memberEmail: rsvp.user_email, guestName });
-                                }
-                              });
-                            }}
-                          />
-                        )}
-                        <Button
-                            title={alreadyCheckedIn ? 'In' : 'Check In'}
-                          onPress={() => checkInRSVPMutation.mutate(rsvp)}
-                          variant={alreadyCheckedIn ? 'outline' : 'primary'}
-                          size="sm"
-                          disabled={alreadyCheckedIn}
-                        />
-                      </View>
-                    </View>
-                  </Card>
-                );
-              })}
-            </View>
-          )}
-
-          {/* Eventbrite */}
-          {filteredEventbriteRSVPs.length > 0 && (
-            <View style={{ marginTop: SPACING.lg }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.sm }}>
-                <Icon name="ticket" size={18} color={COLORS.white} style={{ marginRight: 6 }} />
-                <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>
-                  Eventbrite ({filteredEventbriteRSVPs.length})
-                </Text>
-              </View>
-              {filteredEventbriteRSVPs.map((rsvp: any) => {
-                const alreadyCheckedIn = eventCheckIns.some((c: any) => c.user_email === rsvp.user_email);
-                return renderCheckInItem(rsvp, 'eventbrite',
-                  () => checkInRSVPMutation.mutate(rsvp),
-                  alreadyCheckedIn);
-              })}
-            </View>
-          )}
-
-          {/* Vendors */}
-          {tonightEvent.event_type === 'marquee' && filteredVendors.length > 0 && (
-            <View style={{ marginTop: SPACING.lg }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.sm }}>
-                <Icon name="cube" size={18} color={COLORS.white} style={{ marginRight: 6 }} />
-                <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>
-                  Vendors ({filteredVendors.length})
-                </Text>
-              </View>
-              {filteredVendors.map((v: any) =>
-                renderCheckInItem(v, 'vendor',
-                  () => checkInVendorMutation.mutate({ id: v.id }),
-                  v.status === 'checked_in' || v.status === 'setup_complete')
-              )}
-            </View>
-          )}
-        </View>
-      )}
 
       {checkInMethod === 'pin' && (
         <View style={{ marginTop: SPACING.lg, alignItems: 'center' }}>
@@ -583,5 +789,69 @@ export default function StaffCheckInScreen({ navigation }: any) {
         </View>
       )}
     </ScrollView>
+
+    {/* Cross-platform guest-name prompt */}
+    <Modal
+      visible={!!guestPrompt}
+      transparent
+      animationType="fade"
+      onRequestClose={() => setGuestPrompt(null)}
+    >
+      <View style={{
+        flex: 1, backgroundColor: 'rgba(0,0,0,0.6)',
+        justifyContent: 'center', alignItems: 'center', padding: SPACING.lg,
+      }}>
+        <View style={{
+          backgroundColor: COLORS.card, borderRadius: RADIUS.lg,
+          padding: SPACING.lg, width: '100%', maxWidth: 400,
+        }}>
+          <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: '700', marginBottom: 6 }}>
+            Add Guest
+          </Text>
+          <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginBottom: SPACING.md }}>
+            {guestPrompt
+              ? `${guestPrompt.memberName} has ${guestPrompt.remaining} guest pass${guestPrompt.remaining !== 1 ? 'es' : ''} left.`
+              : ''}
+          </Text>
+          <TextInput
+            value={guestNameDraft}
+            onChangeText={setGuestNameDraft}
+            placeholder="Guest name"
+            placeholderTextColor={COLORS.textMuted}
+            autoFocus
+            style={{
+              backgroundColor: COLORS.background, color: COLORS.white,
+              borderRadius: RADIUS.md, padding: SPACING.md,
+              fontSize: 16, marginBottom: SPACING.md,
+              borderWidth: 1, borderColor: COLORS.border,
+            }}
+          />
+          <View style={{ flexDirection: 'row', gap: SPACING.sm, justifyContent: 'flex-end' }}>
+            <TouchableOpacity
+              onPress={() => setGuestPrompt(null)}
+              style={{ paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm }}
+            >
+              <Text style={{ color: COLORS.textSecondary, fontWeight: '600' }}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                const name = guestNameDraft.trim();
+                if (!name || !guestPrompt) return;
+                checkInGuestMutation.mutate({ memberEmail: guestPrompt.memberEmail, guestName: name });
+                setGuestPrompt(null);
+                setGuestNameDraft('');
+              }}
+              style={{
+                backgroundColor: COLORS.primary, paddingHorizontal: SPACING.md,
+                paddingVertical: SPACING.sm, borderRadius: RADIUS.md,
+              }}
+            >
+              <Text style={{ color: COLORS.white, fontWeight: '700' }}>Add</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+    </View>
   );
 }

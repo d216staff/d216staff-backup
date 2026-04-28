@@ -1,13 +1,13 @@
-import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, Linking, RefreshControl, Alert } from 'react-native';
+import React, { useState, useMemo } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Image, Linking, RefreshControl, Alert, TextInput } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { HeaderBack } from '../components/ui/Common';
+import { HeaderBack, SearchBar } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 import { format } from 'date-fns';
 
@@ -19,7 +19,7 @@ export default function EventDetailScreen({ navigation, route }: any) {
   // Optionally fetch the latest version
   const { data: latestEvent, isRefetching, refetch } = useQuery({
     queryKey: ['event-detail', event?.id],
-    queryFn: () => base44.entities.Event.get(event.id),
+    queryFn: async () => { const { data, error } = await supabase.from('events').select('*').eq('id', event.id).single(); if (error) throw error; return data; },
     enabled: !!event?.id,
     initialData: event,
   });
@@ -29,24 +29,139 @@ export default function EventDetailScreen({ navigation, route }: any) {
     queryKey: ['my-rsvp', event?.id],
     queryFn: async () => {
       if (!user) return null;
-      const rsvps = await base44.entities.RSVP.filter({ event_id: event.id, user_email: user.email });
-      return rsvps[0] || null;
+      const { data, error } = await supabase.from('rsvps').select('*').eq('event_id', event.id).eq('user_email', user.email).limit(1);
+      if (error) throw error;
+      return data?.[0] || null;
     },
     enabled: !!event?.id && !!user,
   });
+
+  // ── Attendee data (staff check-in) ──
+  const isStaff = ['admin', 'manager', 'volunteer'].includes(user?.role || '');
+
+  const { data: rsvps = [] } = useQuery({
+    queryKey: ['event-rsvps', event?.id],
+    queryFn: async () => { const { data, error } = await supabase.from('rsvps').select('*').eq('event_id', event.id); if (error) throw error; return data ?? []; },
+    enabled: !!event?.id && isStaff,
+  });
+
+  const { data: volunteers = [] } = useQuery({
+    queryKey: ['event-volunteers', event?.id],
+    queryFn: async () => { const { data, error } = await supabase.from('volunteers').select('*').eq('event_id', event.id); if (error) throw error; return data ?? []; },
+    enabled: !!event?.id && isStaff,
+  });
+
+  const { data: comps = [] } = useQuery({
+    queryKey: ['event-comps', event?.id],
+    queryFn: async () => { const { data, error } = await supabase.from('comps').select('*').eq('event_id', event.id); if (error) throw error; return data ?? []; },
+    enabled: !!event?.id && isStaff,
+  });
+
+  const { data: vendorCheckIns = [] } = useQuery({
+    queryKey: ['event-vendors', event?.id],
+    queryFn: async () => { const { data, error } = await supabase.from('vendor_check_ins').select('*').eq('event_id', event.id); if (error) throw error; return data ?? []; },
+    enabled: !!event?.id && isStaff,
+  });
+
+  const { data: allMembers = [] } = useQuery({
+    queryKey: ['all-members-detail'],
+    queryFn: async () => { const { data, error } = await supabase.from('members').select('*'); if (error) throw error; return data ?? []; },
+    enabled: !!event?.id && isStaff,
+  });
+
+  const { data: eventCheckIns = [] } = useQuery({
+    queryKey: ['event-check-ins-detail', event?.id],
+    queryFn: async () => { const { data, error } = await supabase.from('event_check_ins').select('*').eq('event_id', event.id).is('checked_out_at', null); if (error) throw error; return data ?? []; },
+    enabled: !!event?.id && isStaff,
+    staleTime: 10_000,
+  });
+
+  // ── Check-in mutations ──
+  const checkInVolunteerMutation = useMutation({
+    mutationFn: async ({ id, name, email }: any) => {
+      const now = new Date().toISOString();
+      const { error: e1 } = await supabase.from('volunteers').update({ status: 'checked_in', check_in_time: now }).eq('id', id);
+      if (e1) throw e1;
+      const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: event.id, user_email: email || '', user_name: name || 'Volunteer', check_in_time: now, check_in_method: 'manual' });
+      if (e2) throw e2;
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['event-volunteers'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+  });
+
+  const checkInCompMutation = useMutation({
+    mutationFn: async ({ id, name, email }: any) => {
+      const now = new Date().toISOString();
+      const { error: e1 } = await supabase.from('comps').update({ status: 'checked_in', check_in_time: now }).eq('id', id);
+      if (e1) throw e1;
+      const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: event.id, user_email: email || '', user_name: name || 'Comp', check_in_time: now, check_in_method: 'manual' });
+      if (e2) throw e2;
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['event-comps'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+  });
+
+  const checkInVendorMutation = useMutation({
+    mutationFn: async ({ id, name, email }: any) => {
+      const now = new Date().toISOString();
+      const { error: e1 } = await supabase.from('vendor_check_ins').update({ status: 'checked_in', check_in_time: now }).eq('id', id);
+      if (e1) throw e1;
+      const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: event.id, user_email: email || '', user_name: name || 'Vendor', check_in_time: now, check_in_method: 'manual' });
+      if (e2) throw e2;
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['event-vendors'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+  });
+
+  const checkInRSVPMutation = useMutation({
+    mutationFn: async (rsvp: any) => {
+      const { error } = await supabase.from('event_check_ins').insert({
+        event_id: event.id, user_email: rsvp.user_email, user_name: rsvp.user_name,
+        check_in_time: new Date().toISOString(), check_in_method: 'manual',
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); queryClient.invalidateQueries({ queryKey: ['event-rsvps'] }); },
+  });
+
+  const checkInGuestMutation = useMutation({
+    mutationFn: async ({ memberEmail, guestName }: any) => {
+      const member = allMembers.find((m: any) => m.created_by === memberEmail || m.email === memberEmail);
+      if (!member) throw new Error('Member not found');
+      if ((member.guests_remaining || 0) <= 0) throw new Error('No guest passes remaining');
+      const { error: e1 } = await supabase.from('guest_entries').insert({
+        event_id: event.id, member_email: memberEmail, member_name: member.full_name || member.name || memberEmail,
+        guest_name: guestName, check_in_time: new Date().toISOString(), status: 'checked_in',
+      });
+      if (e1) throw e1;
+      const { error: e2 } = await supabase.from('members').update({ guests_remaining: member.guests_remaining - 1 }).eq('id', member.id);
+      if (e2) throw e2;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['all-members-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] });
+      Alert.alert('Guest Added', 'Guest checked in and pass deducted');
+    },
+    onError: (err: any) => Alert.alert('Error', err.message),
+  });
+
+  // ── Attendee search/filter state ──
+  const [attendeeSearch, setAttendeeSearch] = useState('');
+  const [attendeeFilter, setAttendeeFilter] = useState('all');
+
+  const e = latestEvent || event;
 
   // RSVP mutation
   const rsvpMutation = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error('Sign in required');
-      return base44.entities.RSVP.create({
+      const { data, error } = await supabase.from('rsvps').insert({
         event_id: e.id,
         user_email: user.email,
         user_name: user.full_name || user.email,
         status: 'going',
         source: 'app',
         rsvp_date: new Date().toISOString(),
-      });
+      }).select().single();
+      if (error) throw error;
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-rsvp', event?.id] });
@@ -54,8 +169,6 @@ export default function EventDetailScreen({ navigation, route }: any) {
     },
     onError: (err: any) => Alert.alert('Error', err.message),
   });
-
-  const e = latestEvent || event;
 
   if (!e) {
     return (
@@ -72,17 +185,10 @@ export default function EventDetailScreen({ navigation, route }: any) {
 
   // Buy ticket in-app (when no external URL)
   const handleBuyTicket = () => {
-    if (!user) { navigation.navigate('Login'); return; }
-    navigation.navigate('Checkout', {
-      type: 'shop',
-      items: [{
-        id: `ticket-${e.id}`,
-        name: `${e.title} — Ticket`,
-        price: e.ticket_price,
-        quantity: 1,
-      }],
-      amount: e.ticket_price,
-    });
+    if (!user) { navigation.navigate('MainTabs', { screen: 'Profile' }); return; }
+    Alert.alert('Tickets', 'In-app ticket purchases coming soon. Check the event website for tickets.', [
+      { text: 'OK' },
+    ]);
   };
 
   return (
@@ -227,12 +333,309 @@ export default function EventDetailScreen({ navigation, route }: any) {
 
         {/* Integration info */}
         {(e.eventbrite_event_id || e.humanitix_event_id) && (
-          <View style={{ flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm }}>
-            {e.eventbrite_event_id && <Badge color={COLORS.orange}>Eventbrite</Badge>}
-            {e.humanitix_event_id && <Badge color={COLORS.cyan}>Humanitix</Badge>}
-          </View>
+          <Card style={{ marginTop: SPACING.md }}>
+            <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '700', marginBottom: SPACING.sm }}>Ticket Platforms</Text>
+            {e.eventbrite_event_id && (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.sm }}>
+                <View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Badge color={COLORS.orange}>Eventbrite</Badge>
+                    {e.eventbrite_url && (
+                      <TouchableOpacity onPress={() => Linking.openURL(e.eventbrite_url)}>
+                        <Text style={{ color: COLORS.primary, fontSize: 11 }}>View ↗</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  {e.eventbrite_last_sync && (
+                    <Text style={{ color: COLORS.textMuted, fontSize: 10, marginTop: 2 }}>
+                      Synced {format(new Date(e.eventbrite_last_sync), "MMM d 'at' h:mm a")}
+                    </Text>
+                  )}
+                </View>
+                {isStaff && (
+                  <Button title="Sync" size="sm" variant="outline"
+                    onPress={() => supabase.functions.invoke('sync-eventbrite', { body: { event_id: e.id } }).then(() => refetch())}
+                  />
+                )}
+              </View>
+            )}
+            {e.humanitix_event_id && (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Badge color={COLORS.cyan}>Humanitix</Badge>
+                    {e.humanitix_url && (
+                      <TouchableOpacity onPress={() => Linking.openURL(e.humanitix_url)}>
+                        <Text style={{ color: COLORS.primary, fontSize: 11 }}>View ↗</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  {e.humanitix_last_sync && (
+                    <Text style={{ color: COLORS.textMuted, fontSize: 10, marginTop: 2 }}>
+                      Synced {format(new Date(e.humanitix_last_sync), "MMM d 'at' h:mm a")}
+                    </Text>
+                  )}
+                </View>
+                {isStaff && (
+                  <Button title="Sync" size="sm" variant="outline"
+                    onPress={() => supabase.functions.invoke('sync-humanitix', { body: { event_id: e.id } }).then(() => refetch())}
+                  />
+                )}
+              </View>
+            )}
+          </Card>
         )}
+
+        {/* ── Attendee List (staff only) ── */}
+        {isStaff && <AttendeeSection
+          eventId={e.id}
+          volunteers={volunteers}
+          comps={comps}
+          rsvps={rsvps}
+          vendorCheckIns={vendorCheckIns}
+          allMembers={allMembers}
+          eventCheckIns={eventCheckIns}
+          searchQuery={attendeeSearch}
+          setSearchQuery={setAttendeeSearch}
+          filter={attendeeFilter}
+          setFilter={setAttendeeFilter}
+          checkInVolunteerMutation={checkInVolunteerMutation}
+          checkInCompMutation={checkInCompMutation}
+          checkInVendorMutation={checkInVendorMutation}
+          checkInRSVPMutation={checkInRSVPMutation}
+          checkInGuestMutation={checkInGuestMutation}
+        />}
       </View>
     </ScrollView>
+  );
+}
+
+/* ═════════════════════════════════════════════════════════════
+   Attendee Section — unified searchable/filterable people list
+   ═══════════════════════════════════════════════════════════ */
+
+const PERSON_FILTERS = [
+  { key: 'all', label: 'Everyone' },
+  { key: 'member', label: 'Members' },
+  { key: 'eventbrite', label: '🎟 Eventbrite' },
+  { key: 'humanitix', label: '🎟 Humanitix' },
+  { key: 'rsvp', label: 'RSVPs (App)' },
+  { key: 'volunteer', label: 'Volunteers' },
+  { key: 'comp', label: 'Comps' },
+  { key: 'vendor', label: 'Vendors' },
+];
+
+const TYPE_COLORS: Record<string, string> = {
+  volunteer: COLORS.green, comp: COLORS.purple, member: COLORS.blue,
+  rsvp: COLORS.cyan, vendor: COLORS.warning, eventbrite: COLORS.orange, humanitix: '#00b0b9',
+};
+const TYPE_LABELS: Record<string, string> = {
+  volunteer: 'VOL', comp: 'COMP', member: 'MBR',
+  rsvp: 'RSVP', vendor: 'VND', eventbrite: 'EB', humanitix: 'HX',
+};
+
+function AttendeeSection({
+  eventId, volunteers, comps, rsvps, vendorCheckIns, allMembers, eventCheckIns,
+  searchQuery, setSearchQuery, filter, setFilter,
+  checkInVolunteerMutation, checkInCompMutation, checkInVendorMutation, checkInRSVPMutation, checkInGuestMutation,
+}: any) {
+  const checkedInEmails = new Set(eventCheckIns.map((c: any) => (c.user_email || '').toLowerCase()));
+  const getMember = (email: string) => allMembers.find((m: any) => (m.created_by || '').toLowerCase() === email.toLowerCase() || (m.email || '').toLowerCase() === email.toLowerCase());
+
+  const people = useMemo(() => {
+    const list: any[] = [];
+    const seen = new Set<string>();
+
+    volunteers.forEach((v: any) => {
+      const key = `vol-${v.id}`;
+      if (seen.has(key)) return; seen.add(key);
+      list.push({ key, name: v.name, email: v.email, personType: 'volunteer', memberTier: null, guestsRemaining: 0,
+        isCheckedIn: v.status === 'checked_in', checkIn: () => checkInVolunteerMutation.mutate({ id: v.id, name: v.name, email: v.email }) });
+    });
+
+    comps.forEach((c: any) => {
+      const key = `comp-${c.id}`;
+      if (seen.has(key)) return; seen.add(key);
+      list.push({ key, name: c.name, email: c.email, personType: 'comp', memberTier: null, guestsRemaining: 0,
+        isCheckedIn: c.status === 'checked_in', checkIn: () => checkInCompMutation.mutate({ id: c.id, name: c.name, email: c.email }) });
+    });
+
+    vendorCheckIns.forEach((v: any) => {
+      const key = `vendor-${v.id}`;
+      if (seen.has(key)) return; seen.add(key);
+      list.push({ key, name: v.vendor_name, email: v.contact_person || v.vendor_email, personType: 'vendor', memberTier: null, guestsRemaining: 0,
+        isCheckedIn: v.status === 'checked_in' || v.status === 'setup_complete', checkIn: () => checkInVendorMutation.mutate({ id: v.id, name: v.vendor_name, email: v.contact_person || v.vendor_email }) });
+    });
+
+    rsvps.forEach((r: any) => {
+      const ek = (r.user_email || '').toLowerCase();
+      if (seen.has(`rsvp-${ek}`)) return; seen.add(`rsvp-${ek}`);
+      const member = getMember(r.user_email);
+      // Detect ticket source from stored source field or check_in_code prefix
+      const src: string = r.source || (r.check_in_code?.startsWith('EB-') ? 'eventbrite' : r.check_in_code?.startsWith('HX-') ? 'humanitix' : 'app');
+      const isTicketed = src === 'eventbrite' || src === 'humanitix';
+      const personType = isTicketed ? src : (member?.membership_tier ? 'member' : 'rsvp');
+      list.push({ key: `rsvp-${ek}`, name: r.user_name, email: r.user_email,
+        personType, memberTier: member?.membership_tier || null,
+        ticketSource: src, checkInCode: r.check_in_code || null,
+        guestsRemaining: member?.guests_remaining || 0,
+        isCheckedIn: checkedInEmails.has(ek), checkIn: () => checkInRSVPMutation.mutate(r) });
+    });
+
+    allMembers.forEach((m: any) => {
+      const ek = (m.email || m.created_by || '').toLowerCase();
+      if (!ek || seen.has(`rsvp-${ek}`) || seen.has(`member-${ek}`)) return; seen.add(`member-${ek}`);
+      list.push({ key: `member-${ek}`, name: m.full_name || m.name || ek, email: ek,
+        personType: 'member', memberTier: m.membership_tier || null, guestsRemaining: m.guests_remaining || 0,
+        isCheckedIn: checkedInEmails.has(ek),
+        checkIn: () => checkInRSVPMutation.mutate({ user_email: ek, user_name: m.full_name || m.name || ek }) });
+    });
+
+    return list;
+  }, [volunteers, comps, vendorCheckIns, rsvps, allMembers, eventCheckIns]);
+
+  const filtered = useMemo(() => {
+    let list = people;
+    if (filter === 'eventbrite') list = list.filter(p => p.ticketSource === 'eventbrite');
+    else if (filter === 'humanitix') list = list.filter(p => p.ticketSource === 'humanitix');
+    else if (filter !== 'all') list = list.filter(p => p.personType === filter);
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(p => (p.name || '').toLowerCase().includes(q) || (p.email || '').toLowerCase().includes(q));
+    }
+    return list.sort((a, b) => {
+      if (a.isCheckedIn !== b.isCheckedIn) return a.isCheckedIn ? 1 : -1;
+      return (a.name || '').localeCompare(b.name || '');
+    });
+  }, [people, filter, searchQuery]);
+
+  const checkedInCount = people.filter(p => p.isCheckedIn).length;
+
+  return (
+    <View style={{ marginTop: SPACING.lg }}>
+      {/* Header */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.sm }}>
+        <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: 'bold' }}>Attendees</Text>
+        <View style={{ backgroundColor: COLORS.success + '20', borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
+          <Text style={{ color: COLORS.success, fontSize: 12, fontWeight: '700' }}>{checkedInCount}/{people.length} in</Text>
+        </View>
+      </View>
+
+      {/* Search */}
+      <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search attendees..." />
+
+      {/* Filter chips */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: SPACING.sm, marginBottom: SPACING.sm }}>
+        {PERSON_FILTERS.map(f => (
+          <TouchableOpacity key={f.key} onPress={() => setFilter(f.key)}
+            style={{
+              backgroundColor: filter === f.key ? COLORS.primary : COLORS.cardBg,
+              borderRadius: RADIUS.pill, paddingHorizontal: 12, paddingVertical: 6,
+              marginRight: SPACING.xs, borderWidth: 1,
+              borderColor: filter === f.key ? COLORS.primary : COLORS.cardBorder,
+            }} activeOpacity={0.7}>
+            <Text style={{ color: filter === f.key ? COLORS.white : COLORS.textSecondary, fontSize: 11, fontWeight: '600' }}>{f.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {/* Summary */}
+      <Text style={{ color: COLORS.textMuted, fontSize: 11, marginBottom: SPACING.sm }}>
+        {filtered.length} {filtered.length === 1 ? 'person' : 'people'}
+        {searchQuery ? ` matching "${searchQuery}"` : ''}
+      </Text>
+
+      {/* People list */}
+      {filtered.map(item => (
+        <View key={item.key} style={{
+          flexDirection: 'row', alignItems: 'center',
+          backgroundColor: item.isCheckedIn ? COLORS.cardBg + '60' : COLORS.cardBg,
+          borderRadius: RADIUS.md, borderWidth: 1, borderColor: item.isCheckedIn ? COLORS.success + '30' : COLORS.cardBorder,
+          padding: SPACING.sm, marginBottom: 4,
+        }}>
+          {/* Type badge */}
+          <View style={{
+            width: 34, height: 34, borderRadius: 17,
+            backgroundColor: (TYPE_COLORS[item.personType] || COLORS.gray) + '25',
+            alignItems: 'center', justifyContent: 'center', marginRight: SPACING.sm,
+          }}>
+            <Text style={{ color: TYPE_COLORS[item.personType] || COLORS.gray, fontSize: 9, fontWeight: '800' }}>
+              {TYPE_LABELS[item.personType] || '?'}
+            </Text>
+          </View>
+
+          {/* Name & info */}
+          <View style={{ flex: 1 }}>
+            <Text style={{
+              color: item.isCheckedIn ? COLORS.textSecondary : COLORS.white,
+              fontWeight: '600', fontSize: 13,
+              textDecorationLine: item.isCheckedIn ? 'line-through' : 'none',
+            }}>{item.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 }}>
+              <Text style={{ color: COLORS.textMuted, fontSize: 10 }} numberOfLines={1}>{item.email}</Text>
+              {item.memberTier && (
+                <View style={{ backgroundColor: COLORS.primary + '30', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
+                  <Text style={{ color: COLORS.secondary, fontSize: 8, fontWeight: '700', textTransform: 'uppercase' }}>{item.memberTier}</Text>
+                </View>
+              )}
+              {item.ticketSource === 'eventbrite' && (
+                <View style={{ backgroundColor: COLORS.orange + '25', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
+                  <Text style={{ color: COLORS.orange, fontSize: 8, fontWeight: '700' }}>Eventbrite</Text>
+                </View>
+              )}
+              {item.ticketSource === 'humanitix' && (
+                <View style={{ backgroundColor: '#00b0b920', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
+                  <Text style={{ color: '#00b0b9', fontSize: 8, fontWeight: '700' }}>Humanitix</Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Action buttons */}
+          <View style={{ alignItems: 'flex-end', gap: 3 }}>
+            {item.guestsRemaining > 0 && !item.isCheckedIn && (
+              <TouchableOpacity
+                onPress={() => {
+                  Alert.prompt('Add Guest', `${item.name} has ${item.guestsRemaining} pass${item.guestsRemaining !== 1 ? 'es' : ''} left.\nEnter guest name:`, (guestName) => {
+                    if (guestName) checkInGuestMutation.mutate({ memberEmail: item.email, guestName });
+                  });
+                }}
+                style={{ backgroundColor: COLORS.purple + '20', borderRadius: RADIUS.sm, paddingHorizontal: 6, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 2 }}
+                activeOpacity={0.7}
+              >
+                <Icon name="person-add" size={10} color={COLORS.purple} />
+                <Text style={{ color: COLORS.purple, fontWeight: '700', fontSize: 9 }}>+Guest ({item.guestsRemaining})</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              onPress={item.isCheckedIn ? undefined : item.checkIn}
+              disabled={item.isCheckedIn}
+              style={{
+                backgroundColor: item.isCheckedIn ? COLORS.success + '20' : COLORS.primary,
+                borderRadius: RADIUS.sm, paddingHorizontal: SPACING.sm, paddingVertical: 5,
+                minWidth: 64, alignItems: 'center',
+              }}
+              activeOpacity={0.7}
+            >
+              {item.isCheckedIn ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <Icon name="checkmark" size={12} color={COLORS.success} />
+                  <Text style={{ color: COLORS.success, fontWeight: '700', fontSize: 11 }}>In</Text>
+                </View>
+              ) : (
+                <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 11 }}>Check In</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      ))}
+
+      {filtered.length === 0 && (
+        <View style={{ alignItems: 'center', paddingVertical: SPACING.lg }}>
+          <Icon name="search" size={28} color={COLORS.textMuted} style={{ marginBottom: SPACING.xs }} />
+          <Text style={{ color: COLORS.textMuted, fontSize: 13 }}>No attendees found</Text>
+        </View>
+      )}
+    </View>
   );
 }

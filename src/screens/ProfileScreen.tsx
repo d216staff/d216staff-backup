@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Linking, RefreshControl, ActivityIndicator } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { useQuery } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -27,14 +27,14 @@ export default function ProfileScreen({ navigation }: any) {
 
   const { data: member, refetch: refetchMember, isRefetching } = useQuery({
     queryKey: ['my-member', user?.email],
-    queryFn: () => base44.entities.Member.filter({ created_by: user?.email }),
+    queryFn: async () => { const { data, error } = await supabase.from('members').select('*').eq('created_by', user?.email ?? '').limit(1); if (error) throw error; return data?.[0] || null; },
     enabled: !!user?.email,
     select: (data: any[]) => data[0] || null,
   });
 
   const { data: orders = [], refetch: refetchOrders } = useQuery({
     queryKey: ['my-orders', user?.email],
-    queryFn: () => base44.entities.Order.filter({ user_email: user?.email }),
+    queryFn: async () => { const { data, error } = await supabase.from('orders').select('*').eq('user_email', user?.email ?? ''); if (error) throw error; return data ?? []; },
     enabled: !!user?.email,
   });
 
@@ -221,7 +221,7 @@ export default function ProfileScreen({ navigation }: any) {
             disabled={loading}
           >
             <Text style={{ color: COLORS.textSecondary, fontSize: 13 }}>
-              <Icon name="email" size={13} color={COLORS.textSecondary} /> Send me a magic link instead
+              <Icon name="mail" size={13} color={COLORS.textSecondary} /> Send me a magic link instead
             </Text>
           </TouchableOpacity>
         )}
@@ -237,9 +237,9 @@ export default function ProfileScreen({ navigation }: any) {
 
         <TouchableOpacity
           style={{ marginTop: SPACING.xl, alignItems: 'center' }}
-          onPress={() => navigation.navigate('Memberships')}
+          onPress={() => navigation.navigate('Admin')}
         >
-          <Text style={{ color: COLORS.primary, fontSize: 14 }}>Become a Member <Icon name="forward" size={12} color={COLORS.primary} /></Text>
+          <Text style={{ color: COLORS.primary, fontSize: 14 }}>Admin Panel <Icon name="forward" size={12} color={COLORS.primary} /></Text>
         </TouchableOpacity>
       </ScrollView>
     );
@@ -330,7 +330,7 @@ export default function ProfileScreen({ navigation }: any) {
               </Text>
               <Button
                 title="Open Staff Dashboard"
-                onPress={() => navigation.navigate('StaffDashboard')}
+                onPress={() => navigation.navigate('MainTabs', { screen: 'Dashboard' })}
                 fullWidth
                 style={{ marginBottom: SPACING.sm }}
               />

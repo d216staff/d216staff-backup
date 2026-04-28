@@ -49,9 +49,7 @@ export default function NotificationsScreen() {
     // Navigate based on action_url
     const url = notif.action_url;
     if (url === '/Events') navigation.navigate('MainTabs', { screen: 'Events' });
-    else if (url === '/Community') navigation.navigate('MainTabs', { screen: 'Community' });
     else if (url === '/Profile') navigation.navigate('MainTabs', { screen: 'Profile' });
-    else if (url === '/Memberships') navigation.navigate('Memberships');
   };
 
   const handleDelete = (id: string) => {

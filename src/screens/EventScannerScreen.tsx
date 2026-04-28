@@ -2,13 +2,14 @@ import React, { useState, useRef } from 'react';
 import { View, Text, Alert, StyleSheet } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Icon } from '../components/ui/Icon';
+import { useTonightEvent } from '../hooks/useTonightEvent';
 
 export default function EventScannerScreen({ navigation }: any) {
   const { user } = useAuth();
@@ -18,14 +19,7 @@ export default function EventScannerScreen({ navigation }: any) {
   const [lastResult, setLastResult] = useState<{ success: boolean; message: string } | null>(null);
   const cooldownRef = useRef(false);
 
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
-    queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
-    },
-    enabled: !!user,
-  });
+  const { data: tonightEvent } = useTonightEvent();
 
   const checkInMutation = useMutation({
     mutationFn: async (qrData: string) => {
@@ -40,24 +34,22 @@ export default function EventScannerScreen({ navigation }: any) {
       if (!tonightEvent) throw new Error('No active event selected');
 
       // Verify RSVP exists
-      const rsvps = await base44.entities.RSVP.filter({
-        id: parsed.rsvp_id || parsed.id,
-      });
-
-      if (!rsvps.length) throw new Error('RSVP not found');
+      const { data: rsvps, error: rsvpErr } = await supabase.from('rsvps').select('*').eq('id', parsed.rsvp_id || parsed.id).limit(1);
+      if (rsvpErr) throw rsvpErr;
+      if (!rsvps || rsvps.length === 0) throw new Error('RSVP not found');
       const rsvp = rsvps[0];
 
-      // Create check-in record
-      await base44.entities.EventCheckIn.create({
+      const { error: ciErr } = await supabase.from('event_check_ins').insert({
         event_id: tonightEvent.id,
         user_name: rsvp.user_name || parsed.name || 'Guest',
         user_email: rsvp.user_email || parsed.email || '',
-        check_in_method: 'qr_scan',
-        checked_in_at: new Date().toISOString(),
+        check_in_method: 'qr_code',
+        check_in_time: new Date().toISOString(),
       });
+      if (ciErr) throw ciErr;
 
-      // Mark RSVP as checked in
-      await base44.entities.RSVP.update(rsvp.id, { status: 'checked_in' });
+      const { error: rsvpUpdateErr } = await supabase.from('rsvps').update({ status: 'checked_in' }).eq('id', rsvp.id);
+      if (rsvpUpdateErr) throw rsvpUpdateErr;
 
       return { name: rsvp.user_name || parsed.name || 'Guest' };
     },

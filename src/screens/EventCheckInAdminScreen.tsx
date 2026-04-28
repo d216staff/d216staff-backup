@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, ScrollView, TextInput, Alert } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -10,24 +10,18 @@ import { Badge } from '../components/ui/Badge';
 import { HeaderBack, StatsCard, SearchBar, LoadingScreen } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 import { format } from 'date-fns';
+import { useTonightEvent } from '../hooks/useTonightEvent';
 
 export default function EventCheckInAdminScreen({ navigation }: any) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = React.useState('');
 
-  const { data: tonightEvent } = useQuery({
-    queryKey: ['tonight-event'],
-    queryFn: async () => {
-      const events = await base44.entities.Event.filter({ is_tonight_list: true });
-      return events[0] || null;
-    },
-    enabled: !!user,
-  });
+  const { data: tonightEvent } = useTonightEvent();
 
   const { data: checkIns = [], isLoading } = useQuery({
     queryKey: ['admin-checkins', tonightEvent?.id],
-    queryFn: () => base44.entities.EventCheckIn.filter({ event_id: tonightEvent.id }),
+    queryFn: async () => { const { data, error } = await supabase.from('event_check_ins').select('*').eq('event_id', tonightEvent.id).is('checked_out_at', null); if (error) throw error; return data ?? []; },
     enabled: !!tonightEvent,
   });
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Modal } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -41,25 +41,25 @@ export default function StaffVolunteerManagementScreen({ navigation }: any) {
   // Queries
   const { data: roles = [], isLoading: rolesLoading } = useQuery({
     queryKey: ['volunteer-roles'],
-    queryFn: () => base44.entities.VolunteerRole.list(),
+    queryFn: async () => { const { data, error } = await supabase.from('volunteer_roles').select('*'); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const { data: shifts = [], isLoading: shiftsLoading } = useQuery({
     queryKey: ['volunteer-shifts'],
-    queryFn: () => base44.entities.VolunteerShift.list('-date'),
+    queryFn: async () => { const { data, error } = await supabase.from('volunteer_shifts').select('*').order('date', { ascending: false }); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const { data: assignments = [], isLoading: assignLoading } = useQuery({
     queryKey: ['volunteer-assignments'],
-    queryFn: () => base44.entities.VolunteerAssignment.list(),
+    queryFn: async () => { const { data, error } = await supabase.from('volunteer_assignments').select('*'); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const { data: allVolunteers = [] } = useQuery({
     queryKey: ['all-volunteers'],
-    queryFn: () => base44.entities.Volunteer.list('-created_date', 500),
+    queryFn: async () => { const { data, error } = await supabase.from('volunteers').select('*').order('created_date', { ascending: false }).limit(500); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
@@ -70,10 +70,15 @@ export default function StaffVolunteerManagementScreen({ navigation }: any) {
 
   // ---- ROLE mutations ----
   const saveRoleMutation = useMutation({
-    mutationFn: (data: any) =>
-      editingRole
-        ? base44.entities.VolunteerRole.update(editingRole.id, data)
-        : base44.entities.VolunteerRole.create(data),
+    mutationFn: async (data: any) => {
+      if (editingRole) {
+        const { error } = await supabase.from('volunteer_roles').update(data).eq('id', editingRole.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('volunteer_roles').insert(data);
+        if (error) throw error;
+      }
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-roles'] });
       setShowRoleForm(false); setEditingRole(null);
@@ -84,18 +89,22 @@ export default function StaffVolunteerManagementScreen({ navigation }: any) {
   });
 
   const deleteRoleMutation = useMutation({
-    mutationFn: (id: string) => base44.entities.VolunteerRole.delete(id),
+    mutationFn: async (id: string) => { const { error } = await supabase.from('volunteer_roles').delete().eq('id', id); if (error) throw error; },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['volunteer-roles'] }),
   });
 
   // ---- SHIFT mutations ----
   const saveShiftMutation = useMutation({
-    mutationFn: (data: any) => {
+    mutationFn: async (data: any) => {
       const payload = { ...data };
       if (payload.max_volunteers) payload.max_volunteers = parseInt(payload.max_volunteers, 10);
-      return editingShift
-        ? base44.entities.VolunteerShift.update(editingShift.id, payload)
-        : base44.entities.VolunteerShift.create(payload);
+      if (editingShift) {
+        const { error } = await supabase.from('volunteer_shifts').update(payload).eq('id', editingShift.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('volunteer_shifts').insert(payload);
+        if (error) throw error;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-shifts'] });
@@ -107,16 +116,21 @@ export default function StaffVolunteerManagementScreen({ navigation }: any) {
   });
 
   const deleteShiftMutation = useMutation({
-    mutationFn: (id: string) => base44.entities.VolunteerShift.delete(id),
+    mutationFn: async (id: string) => { const { error } = await supabase.from('volunteer_shifts').delete().eq('id', id); if (error) throw error; },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['volunteer-shifts'] }),
   });
 
   // ---- ASSIGNMENT mutations ----
   const saveAssignMutation = useMutation({
-    mutationFn: (data: any) =>
-      editingAssign
-        ? base44.entities.VolunteerAssignment.update(editingAssign.id, data)
-        : base44.entities.VolunteerAssignment.create(data),
+    mutationFn: async (data: any) => {
+      if (editingAssign) {
+        const { error } = await supabase.from('volunteer_assignments').update(data).eq('id', editingAssign.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('volunteer_assignments').insert(data);
+        if (error) throw error;
+      }
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['volunteer-assignments'] });
       setShowAssignForm(false); setEditingAssign(null);
@@ -127,12 +141,12 @@ export default function StaffVolunteerManagementScreen({ navigation }: any) {
   });
 
   const deleteAssignMutation = useMutation({
-    mutationFn: (id: string) => base44.entities.VolunteerAssignment.delete(id),
+    mutationFn: async (id: string) => { const { error } = await supabase.from('volunteer_assignments').delete().eq('id', id); if (error) throw error; },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['volunteer-assignments'] }),
   });
 
   const sendBulkMessageMutation = useMutation({
-    mutationFn: async (data: any) => base44.functions.invoke('sendBulkVolunteerMessage', data),
+    mutationFn: async (data: any) => { const { error } = await supabase.functions.invoke('send-bulk-volunteer-message', { body: data }); if (error) throw error; },
     onSuccess: () => { setShowBulkMessage(false); setMessageForm({ subject: '', body: '' }); Alert.alert('Messages sent!'); },
     onError: (e: any) => Alert.alert('Failed to send', e.message),
   });

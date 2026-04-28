@@ -79,6 +79,31 @@ function parseSortBy(sortBy: string) {
   return { column: sortBy, ascending: true };
 }
 
+// ── Strip undefined values; convert empty-string timestamps to null ──
+// Postgres rejects '' for TIMESTAMPTZ/DATE columns ("invalid input syntax").
+// Keys ending in _date, _time, _at are assumed to be temporal.
+const TIMESTAMP_KEY_RE = /(_date|_time|_at|^date$)$/i;
+function cleanPayload(data: Record<string, any>): Record<string, any> {
+  return Object.fromEntries(
+    Object.entries(data)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => [k, v === '' && TIMESTAMP_KEY_RE.test(k) ? null : v])
+  );
+}
+
+// ── Enrich schema cache errors with actionable message ───────
+function wrapSchemaError(error: any): never {
+  if (error?.message?.includes('schema cache')) {
+    const match = error.message.match(/find the '(\w+)' column of '(\w+)'/);
+    const col = match?.[1] ?? '?';
+    const tbl = match?.[2] ?? '?';
+    throw new Error(
+      `DB column '${col}' missing from '${tbl}'. Run migration 014_master_schema_fix.sql in Supabase SQL Editor.`
+    );
+  }
+  throw error;
+}
+
 // ── MongoDB-style filter → Supabase query ────────────────────
 function applyFilters(
   query: any,
@@ -140,34 +165,34 @@ function createEntityAPI(entityName: string): EntityAPI {
 
     create: async (record: Record<string, any>) => {
       const email = await currentUserEmail();
-      const row: Record<string, any> = { ...record };
+      const row: Record<string, any> = cleanPayload({ ...record });
       if (!row.created_by && email) row.created_by = email;
       if (!row.created_date) row.created_date = new Date().toISOString();
 
       const { data, error } = await supabase.from(table).insert(row).select().single();
-      if (error) throw error;
+      if (error) wrapSchemaError(error);
       return data;
     },
 
     update: async (id: string, changes: Record<string, any>) => {
       const { data, error } = await supabase
         .from(table)
-        .update(changes)
+        .update(cleanPayload(changes))
         .eq('id', id)
         .select()
         .single();
-      if (error) throw error;
+      if (error) wrapSchemaError(error);
       return data;
     },
 
     delete: async (id: string) => {
       const { error } = await supabase.from(table).delete().eq('id', id);
-      if (error) throw error;
+      if (error) wrapSchemaError(error);
     },
 
     get: async (id: string) => {
       const { data, error } = await supabase.from(table).select('*').eq('id', id).single();
-      if (error) throw error;
+      if (error) wrapSchemaError(error);
       return data;
     },
   };

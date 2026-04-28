@@ -7,6 +7,7 @@
 ## COMPLETED
 
 ### Phase 1: Foundation
+
 - [x] React Native / Expo SDK 55 project setup
 - [x] TypeScript configuration
 - [x] React Navigation (bottom tabs + native stack, 35 screens)
@@ -15,6 +16,7 @@
 - [x] TanStack React Query for data fetching
 
 ### Phase 2: Screen Recreation (34 screens from web app)
+
 - [x] **Tab screens**: Home, Events, Videos, Community, Profile
 - [x] **Public screens**: About, Memberships, Shop, ArticleView, Journal, MarqueeEvents, Roadmap, Concierge, Marketplace, MediaLibrary, Checkout
 - [x] **Staff screens**: Dashboard, CheckIn, TonightList, Checklist, DoorSales, Events, Members, Volunteers, VolunteerManagement, Sync, Vendors, Venues
@@ -23,6 +25,7 @@
 - [x] **Calendar**: GoogleCalendar (add events to Google Calendar)
 
 ### Phase 3: Supabase Migration (Base44 removed)
+
 - [x] `base44Client.ts` — drop-in Supabase replacement with identical API surface
   - TABLE_MAP: 25 entity-to-table mappings
   - FN_MAP: 8 edge function mappings
@@ -35,6 +38,7 @@
 - [x] Schema parity and audit validation scripts (events/members/checkin/role tables)
 
 ### Phase 4: Edge Functions (11 Deno functions)
+
 - [x] `sync-wordpress` — WooCommerce customers → members (supports Basic Auth + consumer keys)
 - [x] `sync-circle` — Circle.so members → members
 - [x] `sync-eventbrite` — Eventbrite events/attendees → events + rsvps
@@ -48,6 +52,7 @@
 - [x] `wordpress-webhook` — Incoming WordPress/WooCommerce webhooks
 
 ### Phase 5: Integrations & Tooling
+
 - [x] Google Calendar integration (GoogleCalendarScreen, web-based add-to-calendar)
 - [x] QR code scanner implementation (expo-camera CameraView)
 - [x] Integration setup wizard (`scripts/setup-integrations.mjs`)
@@ -55,12 +60,14 @@
 - [x] .gitignore for secrets
 
 ### Phase 6: Bug Fixes
+
 - [x] Added missing `COLORS.secondary` to theme.ts
 - [x] Fixed `clocked_in` → `checked_in` status check in StaffCheckInScreen
 - [x] Fixed Circle.so API key env var name mismatch (CIRCLE_API_KEY vs CIRCLE_API_TOKEN)
 - [x] Added WordPress Application Password support to sync-wordpress edge function
 
 ### Phase 7: Code Consolidation (Web App)
+
 - [x] **Unified EventDetailsModal** — Merged duplicate admin/user modals into single component with role-based rendering (~200 lines saved)
 - [x] **Custom hooks created**:
   - `useEventMutations()` — Extracted RSVP/check-in logic from modal
@@ -75,6 +82,7 @@
 ## IN PROGRESS
 
 ### Supabase Project Setup
+
 - [ ] Create Supabase project and get credentials
 - [ ] Run SQL migration (`001_initial_schema.sql`)
 - [ ] Deploy edge functions (`supabase functions deploy`)
@@ -86,6 +94,7 @@
 ## TODO — Next Steps
 
 ### Priority 1: Go-Live Essentials
+
 - [ ] **Set up Supabase project** — Create project, run migration, deploy functions
 - [ ] **Configure real credentials** — Run setup script with actual API keys
 - [ ] **Test authentication flow** — Sign up, sign in, profile load
@@ -93,6 +102,7 @@
 - [ ] **App Store prep** — app.json metadata, splash screen, adaptive icon
 
 ### Priority 2: User Experience
+
 - [ ] **Push notifications** — Expo Notifications for event reminders, check-in confirmations
 - [ ] **Offline support** — Cache critical data with AsyncStorage, queue mutations
 - [ ] **Image handling** — Supabase Storage for event images, avatars, media
@@ -102,6 +112,7 @@
 - [ ] **Error boundaries** — Graceful error states with retry buttons
 
 ### Priority 3: Staff Features
+
 - [ ] **Staff notifications** — Real-time alerts for new check-ins, door sales
 - [ ] **Event analytics dashboard** — Charts for attendance, check-in rates, revenue
 - [ ] **Volunteer scheduling calendar** — Visual shift planning
@@ -109,6 +120,7 @@
 - [ ] **Staff roles/permissions** — Fine-grained access control (door, manager, admin)
 
 ### Priority 4: Member Features
+
 - [ ] **RSVP from app** — Let members RSVP to events directly
 - [ ] **Guest pass management** — Digital guest pass sharing
 - [ ] **Member directory** — Browse community members
@@ -116,6 +128,7 @@
 - [ ] **Event photo gallery** — Browse/share event photos
 
 ### Priority 5: Advanced Integrations
+
 - [ ] **Google Calendar OAuth** — Full two-way sync (requires OAuth consent)
 - [ ] **Apple Calendar** — Native iOS calendar via expo-calendar
 - [ ] **Stripe payments** — In-app membership upgrades, door sales
@@ -125,6 +138,7 @@
 - [ ] **Analytics tracking** — Event tracking with Mixpanel/Amplitude
 
 ### Priority 6: Production & Distribution
+
 - [ ] **App Store submission** — iOS App Store via EAS Build
 - [ ] **Google Play submission** — Android via EAS Build
 - [ ] **TestFlight beta** — Internal testing distribution
@@ -157,17 +171,36 @@ district-216-mobile/
 ```
 
 ## Tech Stack
-| Layer | Technology |
-|-------|-----------|
-| Framework | React Native 0.83.2 + Expo SDK 55 |
-| Language | TypeScript 5.9 |
-| Navigation | React Navigation 7 |
-| State/Data | TanStack React Query 5 |
-| Backend | Supabase (Postgres + Auth + Edge Functions) |
-| Email | Resend |
-| Camera | expo-camera (QR scanning) |
-| External | WordPress, Circle.so, Eventbrite, Humanitix |
+
+| Layer      | Technology                                  |
+| ---------- | ------------------------------------------- |
+| Framework  | React Native 0.83.2 + Expo SDK 55           |
+| Language   | TypeScript 5.9                              |
+| Navigation | React Navigation 7                          |
+| State/Data | TanStack React Query 5                      |
+| Backend    | Supabase (Postgres + Auth + Edge Functions) |
+| Email      | Resend                                      |
+| Camera     | expo-camera (QR scanning)                   |
+| External   | WordPress, Circle.so, Eventbrite, Humanitix |
 
 ---
 
-*Last updated: Session 4*
+### Phase 8: Audit & Security Hardening (April 2026)
+
+- [x] **Date math fix** — `useTonightEvent.ts` month-end boundary bug (`getDate()+1` string concat → proper `Date` arithmetic)
+- [x] **Webhook security** — Eventbrite webhook: optional shared-secret token check + `api_url` host validation (prevents SSRF). Humanitix webhook: required HMAC-SHA256 over raw body (was optional); constant-time hex comparison; returns 401 on missing signature
+- [x] **Payment fraud prevention** — `processPayment` edge function: shop branch now ignores client-supplied prices; server-side product lookup recomputes total
+- [x] **ARB rollback** — `processPayment`: cancels Authorize.net ARB subscription if first immediate charge fails (prevents phantom subscriptions)
+- [x] **Atomic guest passes** — SQL RPCs `increment_guests_used` / `decrement_guests_used` with `FOR UPDATE` row locking replace race-prone read-then-write pattern across all 4 check-in screens (web + mobile)
+- [x] **Kiosk PIN hardening** — Removed hardcoded `'2160'` PIN and `?pin=` URL bypass; PIN now fetched from `app_settings.kiosk_pin`
+- [x] **Membership constants centralised** — `src/lib/membership.ts` (mobile) and `src/lib/membership.js` (web) are single source of truth for `GUEST_LIMITS`, `TIER_LABELS`, `TIER_COLORS`, `getGuestLimit()`, `getRemainingGuests()`
+- [x] **Cross-platform guest prompt** — Replaced iOS-only `Alert.prompt` in `StaffCheckInScreen` with a `Modal` + `TextInput` dialog that works on Android
+- [x] **Auth hardening** — `.single()` → `.maybeSingle()` on users/members queries (eliminates PGRST116 errors); mobile logout clears React Query cache; removed triple-`loadProfile` race; Google sign-in no longer adds 500ms delay on first attempt
+- [x] **Push token registration** — Token `registered` flag now resets on user change to prevent token being reused by the next user after logout
+- [x] **Cache key fix** — `StaffMembers` role update mutation now invalidates correct `['all-members']` query key
+- [x] **EventDetail field names** — Integration badges now read `eventbrite_id` / `humanitix_id` (matches DB schema)
+- [x] **Events loading skeleton** — Removed stray `return` keyword accidentally rendered as visible text in loading state
+
+---
+
+_Last updated: Session 5 — Phase 8 complete_

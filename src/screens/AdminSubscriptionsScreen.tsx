@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Modal } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -26,16 +26,21 @@ export default function AdminSubscriptionsScreen({ navigation }: any) {
 
   const { data: subscriptions = [], isLoading } = useQuery({
     queryKey: ['subscriptions'],
-    queryFn: () => base44.entities.Subscription.list('-created_date', 200),
+    queryFn: async () => { const { data, error } = await supabase.from('subscriptions').select('*').order('created_date', { ascending: false }).limit(200); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data: any) => {
+    mutationFn: async (data: any) => {
       const payload = { ...data };
       if (payload.amount) payload.amount = parseFloat(payload.amount);
-      if (editingSub) return base44.entities.Subscription.update(editingSub.id, payload);
-      return base44.entities.Subscription.create(payload);
+      if (editingSub) {
+        const { error } = await supabase.from('subscriptions').update(payload).eq('id', editingSub.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('subscriptions').insert(payload);
+        if (error) throw error;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
@@ -46,7 +51,7 @@ export default function AdminSubscriptionsScreen({ navigation }: any) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => base44.entities.Subscription.delete(id),
+    mutationFn: async (id: string) => { const { error } = await supabase.from('subscriptions').delete().eq('id', id); if (error) throw error; },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
       Alert.alert('Subscription deleted');

@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, ScrollView, FlatList, TouchableOpacity, Alert, Modal, RefreshControl, Animated } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '../api/base44Client';
+import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
@@ -59,6 +59,7 @@ export default function StaffMembersScreen({ navigation, route }: any) {
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
   const [showRolePicker, setShowRolePicker] = useState<any>(null);
   const [showTierPicker, setShowTierPicker] = useState<any>(null);
+  const [filterCheckIn, setFilterCheckIn] = useState<'all' | 'checked_in' | 'not_checked_in' | 'has_ticket'>('all');
 
   useEffect(() => {
     if (route?.params?.openCreate) {
@@ -71,23 +72,74 @@ export default function StaffMembersScreen({ navigation, route }: any) {
 
   const { data: members = [], isLoading, isRefetching, refetch } = useQuery({
     queryKey: ['staff-members'],
-    queryFn: () => base44.entities.Member.list('-created_date', 500),
+    queryFn: async () => { const { data, error } = await supabase.from('members').select('*').order('created_date', { ascending: false }).limit(500); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
+
+  // Load roles from users table (members table has no role column)
+  const { data: usersData = [] } = useQuery({
+    queryKey: ['users-roles'],
+    queryFn: async (): Promise<{ email: string; role: string }[]> => {
+      const { data } = await supabase.from('users').select('email, role');
+      return (data || []) as { email: string; role: string }[];
+    },
+    enabled: !!user,
+  });
+  const userRoleMap = useMemo(
+    () => new Map((usersData as any[]).map((u: any) => [u.email, u.role])),
+    [usersData]
+  );
+  const getMemberRole = (m: any): string => {
+    if (!m) return 'member';
+    return userRoleMap.get(m.user_email) || userRoleMap.get(m.email) || userRoleMap.get(m.created_by) || 'member';
+  };
 
   const { data: events = [] } = useQuery({
     queryKey: ['tonight-events'],
-    queryFn: () => base44.entities.Event.list('-date', 5),
+    queryFn: async () => { const { data, error } = await supabase.from('events').select('*').eq('is_tonight_list', true); if (error) throw error; return data ?? []; },
     enabled: !!user,
   });
 
-  const todayStr = new Date().toISOString().split('T')[0];
-  const tonightEvent = events.find((e: any) => e.date?.startsWith(todayStr));
+  const tonightEvent = events[0] || null;
+
+  // Tonight's check-ins — poll every 15s so the list stays live during events
+  const { data: tonightCheckIns = [] } = useQuery({
+    queryKey: ['tonight-check-ins', tonightEvent?.id],
+    queryFn: async () => { if (!tonightEvent) return []; const { data, error } = await supabase.from('event_check_ins').select('*').eq('event_id', tonightEvent.id).is('checked_out_at', null); if (error) throw error; return data ?? []; },
+    enabled: !!tonightEvent,
+    refetchInterval: 15_000,
+  });
+
+  // Tonight's RSVPs (who bought tickets / RSVP'd)
+  const { data: tonightRsvps = [] } = useQuery({
+    queryKey: ['tonight-rsvps', tonightEvent?.id],
+    queryFn: async () => { if (!tonightEvent) return []; const { data, error } = await supabase.from('rsvps').select('*').eq('event_id', tonightEvent.id); if (error) throw error; return data ?? []; },
+    enabled: !!tonightEvent,
+    refetchInterval: 30_000,
+  });
+
+  const checkedInEmails = useMemo(() =>
+    new Set((tonightCheckIns as any[]).map((c: any) => (c.user_email || '').toLowerCase())),
+    [tonightCheckIns]
+  );
+  const rsvpEmailMap = useMemo(() => {
+    const m = new Map<string, any>();
+    (tonightRsvps as any[]).forEach((r: any) => {
+      if (r.user_email) m.set(r.user_email.toLowerCase(), r);
+    });
+    return m;
+  }, [tonightRsvps]);
 
   const saveMutation = useMutation({
-    mutationFn: (data: any) => {
-      if (editingMember) return base44.entities.Member.update(editingMember.id, data);
-      return base44.entities.Member.create(data);
+    mutationFn: async (formData: any) => {
+      if (editingMember) {
+        const { data, error } = await supabase.from('members').update(formData).eq('id', editingMember.id).select().single();
+        if (error) throw error;
+        return data;
+      }
+      const { data: created, error } = await supabase.from('members').insert(formData).select().single();
+      if (error) throw error;
+      return created;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['staff-members'] });
@@ -100,7 +152,7 @@ export default function StaffMembersScreen({ navigation, route }: any) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => base44.entities.Member.delete(id),
+    mutationFn: async (id: string) => { const { error } = await supabase.from('members').delete().eq('id', id); if (error) throw error; },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['staff-members'] });
       Alert.alert('Member deleted');
@@ -108,9 +160,25 @@ export default function StaffMembersScreen({ navigation, route }: any) {
   });
 
   const quickUpdateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => base44.entities.Member.update(id, data),
+    mutationFn: async ({ id, data, member }: { id: string; data: any; member?: any }) => {
+      if (data.role !== undefined) {
+        // role lives in users table, NOT members — update there only
+        const email = member?.user_email || member?.email || member?.created_by;
+        if (email) {
+          const { error } = await supabase
+            .from('users')
+            .update({ role: data.role })
+            .eq('email', email);
+          if (error) throw error;
+        }
+      } else {
+        const { error } = await supabase.from('members').update(data).eq('id', id);
+        if (error) throw error;
+      }
+    },
     onSuccess: (_: any, vars: any) => {
       queryClient.invalidateQueries({ queryKey: ['staff-members'] });
+      queryClient.invalidateQueries({ queryKey: ['users-roles'] });
       const field = Object.keys(vars.data)[0];
       const label = field === 'role' ? 'Role' : field === 'membership_tier' ? 'Tier' : 'Member';
       Alert.alert(`${label} Updated`);
@@ -121,16 +189,17 @@ export default function StaffMembersScreen({ navigation, route }: any) {
   });
 
   const checkInMutation = useMutation({
-    mutationFn: (data: any) => base44.entities.EventCheckIn.create(data),
+    mutationFn: async (data: any) => { const { error } = await supabase.from('event_check_ins').insert(data); if (error) throw error; },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tonight-check-ins'] });
       queryClient.invalidateQueries({ queryKey: ['staff-members'] });
-      Alert.alert('Checked In', 'Member checked in to tonight\'s event');
+      // No alert — the green border is the visual confirmation
     },
     onError: (err: any) => Alert.alert('Error', err.message),
   });
 
   const syncWordPressMutation = useMutation({
-    mutationFn: () => base44.functions.invoke('syncWordPress', {}),
+    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('sync-wordpress', { body: {} }); if (error) throw error; return data; },
     onSuccess: (result: any) => {
       queryClient.invalidateQueries({ queryKey: ['staff-members'] });
       const msg = result?.data?.message || `Synced ${result?.data?.synced ?? '?'} members`;
@@ -140,7 +209,7 @@ export default function StaffMembersScreen({ navigation, route }: any) {
   });
 
   const syncCircleMutation = useMutation({
-    mutationFn: () => base44.functions.invoke('syncCircleSo', {}),
+    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('sync-circle', { body: {} }); if (error) throw error; return data; },
     onSuccess: (result: any) => {
       queryClient.invalidateQueries({ queryKey: ['staff-members'] });
       const msg = result?.data?.message || `Synced ${result?.data?.synced ?? '?'} members`;
@@ -167,27 +236,23 @@ export default function StaffMembersScreen({ navigation, route }: any) {
       Alert.alert('No Event Tonight', 'There are no events scheduled for today.');
       return;
     }
-    Alert.alert(
-      'Check In',
-      `Check in ${member.name || 'this member'} to "${tonightEvent.title}"?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Check In', onPress: () => checkInMutation.mutate({
-            event_id: tonightEvent.id,
-            member_id: member.id,
-            member_name: member.name || member.full_name,
-            member_email: member.email || member.created_by,
-            check_in_time: new Date().toISOString(),
-            method: 'manual',
-          }),
-        },
-      ],
-    );
+    const email = (member.email || member.created_by || '').toLowerCase();
+    if (checkedInEmails.has(email)) {
+      Alert.alert('Already Checked In', `${member.name || 'This member'} is already checked in.`);
+      return;
+    }
+    checkInMutation.mutate({
+      event_id: tonightEvent.id,
+      user_name: member.name || member.full_name || 'Member',
+      user_email: member.email || member.created_by || '',
+      check_in_time: new Date().toISOString(),
+      check_in_method: 'manual',
+    });
   };
 
   const handleAssignTask = (member: any) => {
-    if (member.role !== 'volunteer' && member.role !== 'manager') {
+    const mRole = getMemberRole(member);
+    if (mRole !== 'volunteer' && mRole !== 'manager') {
       Alert.alert('Not a Volunteer', 'Change their role to volunteer first to assign tasks.');
       return;
     }
@@ -203,7 +268,15 @@ export default function StaffMembersScreen({ navigation, route }: any) {
       m.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       m.created_by?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesTier = filterTier === 'all' || m.membership_tier === filterTier;
-    return matchesSearch && matchesTier;
+    const email = (m.email || m.created_by || '').toLowerCase();
+    const isCheckedIn = checkedInEmails.has(email);
+    const hasTicket = rsvpEmailMap.has(email);
+    const matchesCheckIn =
+      filterCheckIn === 'all' ? true :
+      filterCheckIn === 'checked_in' ? isCheckedIn :
+      filterCheckIn === 'not_checked_in' ? !isCheckedIn :
+      filterCheckIn === 'has_ticket' ? hasTicket : true;
+    return matchesSearch && matchesTier && matchesCheckIn;
   });
 
   const tierCounts: Record<string, number> = {};
@@ -217,12 +290,50 @@ export default function StaffMembersScreen({ navigation, route }: any) {
   const renderMemberCard = ({ item: member }: { item: any }) => {
     const isExpanded = expandedMember === member.id;
     const tierInfo = TIER_DISPLAY[member.membership_tier] || null;
-    const roleColor = ROLE_COLORS[member.role] || COLORS.gray;
+    const memberRole = getMemberRole(member);
+    const roleColor = ROLE_COLORS[memberRole] || COLORS.gray;
+    const email = (member.email || member.created_by || '').toLowerCase();
+    const isCheckedIn = checkedInEmails.has(email);
+    const rsvp = rsvpEmailMap.get(email);
+    const hasTicket = !!rsvp;
+    const ticketSource = rsvp?.source || (rsvp?.check_in_code?.startsWith('EB-') ? 'eventbrite' : rsvp?.check_in_code?.startsWith('HX-') ? 'humanitix' : hasTicket ? 'app' : null);
+    const srcColor = ticketSource === 'eventbrite' ? COLORS.orange : ticketSource === 'humanitix' ? '#00b0b9' : COLORS.success;
 
     return (
-      <Card key={member.id} style={{ marginBottom: SPACING.sm, padding: SPACING.md }}>
+      <Card key={member.id} style={{
+        marginBottom: SPACING.sm, padding: SPACING.md,
+        borderWidth: isCheckedIn ? 2 : 1,
+        borderColor: isCheckedIn ? COLORS.success : COLORS.cardBorder,
+        backgroundColor: isCheckedIn ? COLORS.success + '08' : undefined,
+      }}>
+        {/* Checked-in banner */}
+        {isCheckedIn && (
+          <View style={{
+            flexDirection: 'row', alignItems: 'center', gap: 6,
+            backgroundColor: COLORS.success + '18',
+            borderRadius: RADIUS.sm, paddingHorizontal: 8, paddingVertical: 4,
+            marginBottom: SPACING.sm,
+          }}>
+            <Icon name="checkmark-circle" size={14} color={COLORS.success} />
+            <Text style={{ color: COLORS.success, fontSize: 11, fontWeight: '700' }}>CHECKED IN</Text>
+          </View>
+        )}
+        {/* Ticket badge (not checked in yet but has RSVP/ticket) */}
+        {!isCheckedIn && hasTicket && (
+          <View style={{
+            flexDirection: 'row', alignItems: 'center', gap: 6,
+            backgroundColor: srcColor + '18',
+            borderRadius: RADIUS.sm, paddingHorizontal: 8, paddingVertical: 4,
+            marginBottom: SPACING.sm,
+          }}>
+            <Icon name="ticket" size={13} color={srcColor} />
+            <Text style={{ color: srcColor, fontSize: 11, fontWeight: '700' }}>
+              {ticketSource === 'eventbrite' ? 'EVENTBRITE TICKET' : ticketSource === 'humanitix' ? 'HUMANITIX TICKET' : 'RSVP\'D'} · NOT YET IN
+            </Text>
+          </View>
+        )}
         <TouchableOpacity
-          onPress={() => setExpandedMember(isExpanded ? null : member.id)}
+          onPress={() => navigation.navigate('MemberProfile', { member })}
           activeOpacity={0.7}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -253,8 +364,22 @@ export default function StaffMembersScreen({ navigation, route }: any) {
               {tierInfo && (
                 <Badge color={tierInfo.color}>{tierInfo.label}</Badge>
               )}
-              {member.role && member.role !== 'member' && (
-                <Badge color={roleColor}>{member.role}</Badge>
+              {memberRole && memberRole !== 'member' && (
+                <Badge color={roleColor}>{memberRole}</Badge>
+              )}
+              {!isCheckedIn && (
+                <TouchableOpacity
+                  onPress={() => handleCheckIn(member)}
+                  activeOpacity={0.7}
+                  style={{
+                    backgroundColor: hasTicket ? COLORS.success : COLORS.primary,
+                    borderRadius: RADIUS.sm, paddingHorizontal: 10, paddingVertical: 5,
+                    flexDirection: 'row', alignItems: 'center', gap: 4,
+                  }}
+                >
+                  <Icon name="person-add" size={12} color={COLORS.white} />
+                  <Text style={{ color: COLORS.white, fontSize: 11, fontWeight: '700' }}>Check In</Text>
+                </TouchableOpacity>
               )}
               <Icon name={isExpanded ? 'up' : 'down'} size={14} color={COLORS.textMuted} />
             </View>
@@ -284,6 +409,8 @@ export default function StaffMembersScreen({ navigation, route }: any) {
 
             {/* Quick action row */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+              <QuickAction icon="person" color={COLORS.textSecondary} label="Profile"
+                onPress={() => navigation.navigate('MemberProfile', { member })} />
               <QuickAction icon="users" color={COLORS.warning} label="Role"
                 onPress={() => setShowRolePicker(member)} />
               <QuickAction icon="calendar" color={COLORS.success} label="Check In"
@@ -317,8 +444,13 @@ export default function StaffMembersScreen({ navigation, route }: any) {
         {/* Stats */}
         <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg }}>
           <StatsCard title="Total" value={members.length} subtitle="members" color={COLORS.primary} />
-          <StatsCard title="Active" value={members.filter((m: any) => m.membership_tier).length} subtitle="subscribed" color={COLORS.success} />
-          <StatsCard title="Volunteers" value={members.filter((m: any) => m.role === 'volunteer').length} subtitle="assigned" color={COLORS.tierTDH} />
+          <StatsCard
+            title="Checked In"
+            value={tonightCheckIns.length}
+            subtitle={tonightEvent ? 'tonight' : 'no event'}
+            color={COLORS.success}
+          />
+          <StatsCard title="Tickets" value={tonightRsvps.length} subtitle="rsvp'd" color={COLORS.warning} />
         </View>
 
         {/* Action buttons */}
@@ -329,6 +461,31 @@ export default function StaffMembersScreen({ navigation, route }: any) {
         </View>
 
         <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search name or email..." />
+
+        {/* Check-in status filter (only show when there's a tonight event) */}
+        {tonightEvent && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: SPACING.sm, marginBottom: SPACING.sm }}>
+            {([
+              { key: 'all', label: 'Everyone', color: COLORS.primary },
+              { key: 'not_checked_in', label: '⏳ Not In Yet', color: COLORS.warning },
+              { key: 'checked_in', label: '✓ Checked In', color: COLORS.success },
+              { key: 'has_ticket', label: '🎟 Has Ticket', color: COLORS.orange },
+            ] as const).map(f => (
+              <TouchableOpacity
+                key={f.key}
+                onPress={() => setFilterCheckIn(prev => prev === f.key ? 'all' : f.key)}
+                style={{
+                  paddingHorizontal: 14, paddingVertical: 7, borderRadius: RADIUS.full,
+                  marginRight: SPACING.sm,
+                  backgroundColor: filterCheckIn === f.key ? f.color : f.color + '18',
+                  borderWidth: 1, borderColor: filterCheckIn === f.key ? f.color : 'transparent',
+                }}
+              >
+                <Text style={{ color: filterCheckIn === f.key ? COLORS.white : f.color, fontSize: 12, fontWeight: '600' }}>{f.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
 
         {/* Tier filter pills */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING.lg }}>
@@ -391,11 +548,12 @@ export default function StaffMembersScreen({ navigation, route }: any) {
               {showRolePicker?.name || showRolePicker?.full_name}
             </Text>
             {ROLES.map((role) => {
-              const isCurrentRole = showRolePicker?.role === role;
+              const currentRole = getMemberRole(showRolePicker);
+              const isCurrentRole = currentRole === role;
               return (
                 <TouchableOpacity key={role}
                   onPress={() => {
-                    if (!isCurrentRole) quickUpdateMutation.mutate({ id: showRolePicker.id, data: { role } });
+                    if (!isCurrentRole) quickUpdateMutation.mutate({ id: showRolePicker.id, data: { role }, member: showRolePicker });
                   }}
                   style={{
                     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
