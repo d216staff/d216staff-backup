@@ -1,6 +1,13 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
 import { supabase } from '@/api/supabaseClient';
 import { ensureSuperAdmin } from '@/lib/roles';
+
+/** Return the default dashboard path for a given role */
+export function getRoleDashboard(role) {
+  if (role === 'admin' || role === 'manager') return '/StaffDashboard';
+  if (role === 'volunteer') return '/StaffCheckIn';
+  return '/Home';
+}
 
 const AuthContext = createContext();
 
@@ -11,6 +18,8 @@ export const AuthProvider = ({ children }) => {
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(false);
   const [authError, setAuthError] = useState(null);
   const [appPublicSettings, setAppPublicSettings] = useState(null);
+  // Set to a path string after a fresh sign-in so App.jsx can navigate once
+  const [postLoginRedirect, setPostLoginRedirect] = useState(null);
 
   useEffect(() => {
     // Check current session on mount
@@ -25,7 +34,11 @@ export const AuthProvider = ({ children }) => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (event === 'SIGNED_IN' && session?.user) {
-          await loadUserProfile(session.user);
+          const mergedUser = await loadUserProfile(session.user);
+          // After OAuth redirect or any fresh sign-in, navigate to role dashboard
+          if (mergedUser) {
+            setPostLoginRedirect(getRoleDashboard(mergedUser.role));
+          }
         } else if (event === 'SIGNED_OUT') {
           setUser(null);
           setIsAuthenticated(false);
@@ -96,11 +109,14 @@ export const AuthProvider = ({ children }) => {
 
       setUser(mergedUser);
       setIsAuthenticated(true);
+      return mergedUser;
     } catch (err) {
       console.error('Failed to load user profile:', err);
       // Still set basic auth info even if profile fetch fails
-      setUser({ id: authUser.id, email: authUser.email, role: 'member' });
+      const fallback = { id: authUser.id, email: authUser.email, role: 'member' };
+      setUser(fallback);
       setIsAuthenticated(true);
+      return fallback;
     } finally {
       setIsLoadingAuth(false);
     }
@@ -166,6 +182,8 @@ export const AuthProvider = ({ children }) => {
       isLoadingPublicSettings,
       authError,
       appPublicSettings,
+      postLoginRedirect,
+      clearPostLoginRedirect: () => setPostLoginRedirect(null),
       logout,
       login,
       signUp,

@@ -13,6 +13,7 @@ import { createPageUrl } from "@/utils";
 import { toast } from "sonner";
 import Breadcrumb from "@/components/shared/Breadcrumb";
 import { EventDetailSkeleton } from "@/components/shared/Skeletons";
+import EventStaffPanel from "@/components/events/EventStaffPanel";
 
 export default function EventDetail() {
   const [searchParams] = useSearchParams();
@@ -206,6 +207,9 @@ export default function EventDetail() {
             </Card>
           </div>
         )}
+
+        {/* Staff console — only renders for volunteer+ users */}
+        <EventStaffPanel event={event} />
 
         {/* Integration badges */}
         {(event.eventbrite_id || event.humanitix_id) && (

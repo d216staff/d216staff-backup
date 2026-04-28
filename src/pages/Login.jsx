@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/AuthContext';
-import { useSearchParams } from 'react-router-dom';
+import { getRoleDashboard } from '@/lib/AuthContext';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 
 export default function Login() {
   const [searchParams] = useSearchParams();
-  const redirectTo = searchParams.get('redirect') || '/';
-  const { login, signUp, signInWithGoogle, sendMagicLink, resetPassword, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const redirectParam = searchParams.get('redirect');
+  const { login, signUp, signInWithGoogle, sendMagicLink, resetPassword, isAuthenticated, user } = useAuth();
   const [mode, setMode] = useState('login'); // login | signup | magic
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,10 +18,10 @@ export default function Login() {
 
   // Redirect if already authenticated
   useEffect(() => {
-    if (isAuthenticated) {
-      window.location.href = redirectTo;
+    if (isAuthenticated && user) {
+      navigate(redirectParam || getRoleDashboard(user.role), { replace: true });
     }
-  }, [isAuthenticated, redirectTo]);
+  }, [isAuthenticated, user]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -27,7 +29,7 @@ export default function Login() {
     setError(null);
     try {
       await login(email, password);
-      window.location.href = redirectTo;
+      // navigation handled by useEffect above once user state updates
     } catch (err) {
       setError(err.message);
     } finally {
@@ -54,7 +56,7 @@ export default function Login() {
     setLoading(true);
     setError(null);
     try {
-      await sendMagicLink(email, redirectTo);
+      await sendMagicLink(email, redirectParam || '/');
       setMessage('Check your email for a login link.');
     } catch (err) {
       setError(err.message);
@@ -67,7 +69,7 @@ export default function Login() {
     setLoading(true);
     setError(null);
     try {
-      await signInWithGoogle(redirectTo);
+      await signInWithGoogle(redirectParam || '/');
     } catch (err) {
       setError(err.message);
     } finally {

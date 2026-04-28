@@ -23,6 +23,7 @@ import { format } from "date-fns";
 import EventsSectionTabs from "../components/staff/EventsSectionTabs";
 import { useTonightEvent } from "@/hooks/useTonightEvent";
 import { GUEST_LIMITS } from "@/lib/membership";
+import { useCheckInSuccess } from "@/components/shared/CheckInSuccessBanner";
 
 export default function StaffCheckIn() {
   const navigate = useNavigate();
@@ -36,6 +37,7 @@ export default function StaffCheckIn() {
   const [compForm, setCompForm] = useState({ name: "", email: "", phone: "", role: "VIP", notes: "" });
 
   const { user } = useAuth();
+  const { showCheckInSuccess } = useCheckInSuccess();
 
   React.useEffect(() => {
     if (user && !hasRole(user, 'volunteer')) {
@@ -113,11 +115,12 @@ export default function StaffCheckIn() {
         check_in_time: new Date().toISOString(),
         check_in_method: 'manual',
       });
+      return volunteer;
     },
-    onSuccess: () => {
+    onSuccess: (volunteer) => {
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
-      toast.success('Volunteer checked in successfully');
+      showCheckInSuccess({ name: volunteer.name, sublabel: 'Volunteer' });
     },
   });
 
@@ -134,11 +137,12 @@ export default function StaffCheckIn() {
         check_in_time: new Date().toISOString(),
         check_in_method: 'manual',
       });
+      return comp;
     },
-    onSuccess: () => {
+    onSuccess: (comp) => {
       queryClient.invalidateQueries({ queryKey: ['comps'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
-      toast.success('Comp checked in successfully');
+      showCheckInSuccess({ name: comp.name, sublabel: 'Comp · VIP' });
     },
   });
 
@@ -187,6 +191,7 @@ export default function StaffCheckIn() {
       queryClient.invalidateQueries({ queryKey: ['all-members-for-checkin'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
       toast.success('Guest checked in and pass deducted');
+      showCheckInSuccess({ title: 'Guest checked in!', name: 'Guest', sublabel: 'Guest pass deducted' });
     },
     onError: (error) => {
       toast.error(error.message);
@@ -327,6 +332,7 @@ export default function StaffCheckIn() {
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
       queryClient.invalidateQueries({ queryKey: ['rsvps'] });
       toast.success('Member/Attendee checked in successfully');
+      showCheckInSuccess({ name: rsvp.user_name || rsvp.user_email, sublabel: 'RSVP' });
       setPinInput("");
 
       // Send check-in confirmation email (non-blocking)
