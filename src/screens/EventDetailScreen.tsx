@@ -11,6 +11,10 @@ import { Button } from '../components/ui/Button';
 import { HeaderBack, SearchBar } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 import { format } from 'date-fns';
+import { EventbriteQR } from '../components/events/EventbriteQR';
+import { QRFullscreenModal } from '../components/events/QRFullscreenModal';
+import { useAppSetting } from '../hooks/useAppSetting';
+import { getEventbriteId, buildRegularUrl, buildDiscountUrl } from '../lib/eventbriteUrls';
 
 /** Helper — fire success toast + haptic for any check-in action */
 const onCheckInSuccess = (name: string) => {
@@ -448,8 +452,12 @@ export default function EventDetailScreen({ navigation, route }: any) {
           </Card>
         )}
 
+        {/* ── Door QR codes (Eventbrite) ── */}
+        {isStaff && <EventbriteDoorQRs event={e} />}
+
         {/* ── Attendee List (staff only) ── */}
         {isStaff && <AttendeeSection
+          event={e}
           eventId={e.id}
           volunteers={volunteers}
           comps={comps}
@@ -501,7 +509,7 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 function AttendeeSection({
-  eventId, volunteers, comps, rsvps, vendorCheckIns, allMembers, eventCheckIns,
+  event, eventId, volunteers, comps, rsvps, vendorCheckIns, allMembers, eventCheckIns,
   searchQuery, setSearchQuery, filter, setFilter,
   checkInVolunteerMutation, checkInCompMutation, checkInVendorMutation, checkInRSVPMutation, checkInGuestMutation,
   updateMemberRoleMutation, updateMemberTierMutation, isAdmin, navigation,
@@ -641,6 +649,7 @@ function AttendeeSection({
         <AttendeeRow
           key={item.key}
           item={item}
+          event={event}
           isExpanded={expandedKey === item.key}
           onToggleExpand={() => setExpandedKey(expandedKey === item.key ? null : item.key)}
           checkInGuestMutation={checkInGuestMutation}
@@ -671,6 +680,7 @@ const TIERS = ['online', 'tdh', 'marquee', 'business'];
 
 function AttendeeRow({
   item,
+  event,
   isExpanded,
   onToggleExpand,
   checkInGuestMutation,
@@ -706,6 +716,14 @@ function AttendeeRow({
     () => allMembers.find((m: any) => (m.created_by || '').toLowerCase() === item.email.toLowerCase() || (m.email || '').toLowerCase() === item.email.toLowerCase()),
     [allMembers, item.email],
   );
+
+  // Online-tier members may need the 50%-discount Eventbrite QR before they can buy a ticket.
+  const tier = (member?.membership_tier || item.memberTier || '').toLowerCase();
+  const isOnlineTier = tier === 'online';
+  const ebId = getEventbriteId(event);
+  const { data: discountCode } = useAppSetting('eventbrite_online_discount_code');
+  const discountUrl = ebId && discountCode ? buildDiscountUrl(ebId, discountCode) : null;
+  const [showDiscountQR, setShowDiscountQR] = useState(false);
 
   return (
     <Animated.View style={{
@@ -844,8 +862,26 @@ function AttendeeRow({
               <ManageBtn icon="edit" color={COLORS.secondary} label="Edit"
                 onPress={() => navigation.navigate('MainTabs', { screen: 'People', params: { editMember: member } })} />
             )}
+
+            {/* Online-tier discount QR — show before they've bought a ticket */}
+            {isOnlineTier && discountUrl && !item.isCheckedIn && (
+              <ManageBtn icon="ticket" color={COLORS.success} label="50% QR"
+                onPress={() => setShowDiscountQR(true)} />
+            )}
           </View>
         </View>
+      )}
+
+      {/* Per-member discount QR modal */}
+      {discountUrl && (
+        <QRFullscreenModal
+          visible={showDiscountQR}
+          onClose={() => setShowDiscountQR(false)}
+          url={discountUrl}
+          title={`50% Off · ${item.name}`}
+          subtitle="Scan to buy this event's Eventbrite ticket with your Online-member discount applied"
+          variant="discount"
+        />
       )}
     </Animated.View>
   );
@@ -867,5 +903,85 @@ function ManageBtn({ icon, color, label, onPress }: any) {
       <Icon name={icon} size={11} color={color} />
       <Text style={{ color, fontSize: 10, fontWeight: '700' }}>{label}</Text>
     </TouchableOpacity>
+  );
+}
+
+/* ═════════════════════════════════════════════════════════════
+   EventbriteDoorQRs — two QR cards for the door:
+     • Regular ticket URL  (non-members buy at full price)
+     • Online-Member 50% discount URL  (Online-tier members)
+   Hidden when the event has no eventbrite_id.
+   ═══════════════════════════════════════════════════════════ */
+function EventbriteDoorQRs({ event }: { event: any }) {
+  const ebId = getEventbriteId(event);
+  const { data: discountCode } = useAppSetting('eventbrite_online_discount_code');
+  const [activeModal, setActiveModal] = useState<null | 'regular' | 'discount'>(null);
+
+  if (!ebId) return null;
+
+  const regularUrl = buildRegularUrl(ebId);
+  const discountUrl = discountCode ? buildDiscountUrl(ebId, discountCode) : null;
+
+  return (
+    <Card style={{ marginBottom: SPACING.lg, padding: SPACING.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: SPACING.sm }}>
+        <Icon name="qr" size={16} color={COLORS.primary} />
+        <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '800', letterSpacing: 0.3 }}>
+          Door QR Codes
+        </Text>
+      </View>
+      <Text style={{ color: COLORS.textMuted, fontSize: 11, marginBottom: SPACING.md }}>
+        Tap a QR to enlarge for guests to scan with their phone.
+      </Text>
+
+      <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
+        <EventbriteQR
+          url={regularUrl}
+          label="Buy Ticket"
+          sublabel="Non-members"
+          variant="regular"
+          onPress={() => setActiveModal('regular')}
+        />
+        {discountUrl ? (
+          <EventbriteQR
+            url={discountUrl}
+            label="Online 50% Off"
+            sublabel="Online members"
+            variant="discount"
+            onPress={() => setActiveModal('discount')}
+          />
+        ) : (
+          <View style={{
+            flex: 1, padding: SPACING.md, borderRadius: RADIUS.lg,
+            backgroundColor: COLORS.cardBg, borderWidth: 1,
+            borderColor: COLORS.cardBorder, alignItems: 'center', justifyContent: 'center',
+          }}>
+            <Icon name="warning" size={20} color={COLORS.warning} />
+            <Text style={{ color: COLORS.textMuted, fontSize: 10, textAlign: 'center', marginTop: 6 }}>
+              Set{'\n'}eventbrite_online_discount_code{'\n'}in app_settings
+            </Text>
+          </View>
+        )}
+      </View>
+
+      <QRFullscreenModal
+        visible={activeModal === 'regular'}
+        onClose={() => setActiveModal(null)}
+        url={regularUrl}
+        title={event?.title || 'Buy Ticket'}
+        subtitle="Scan to buy a ticket on Eventbrite (full price)"
+        variant="regular"
+      />
+      {discountUrl && (
+        <QRFullscreenModal
+          visible={activeModal === 'discount'}
+          onClose={() => setActiveModal(null)}
+          url={discountUrl}
+          title={event?.title || 'Online Member Discount'}
+          subtitle="Scan to buy with the Online-member 50% discount applied"
+          variant="discount"
+        />
+      )}
+    </Card>
   );
 }
