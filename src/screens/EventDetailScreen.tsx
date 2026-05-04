@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, Linking, RefreshControl, Alert, TextInput } from 'react-native';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Image, Linking, RefreshControl, Alert, TextInput, Animated, Vibration } from 'react-native';
+import Toast from 'react-native-toast-message';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
@@ -10,6 +11,29 @@ import { Button } from '../components/ui/Button';
 import { HeaderBack, SearchBar } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 import { format } from 'date-fns';
+
+/** Helper — fire success toast + haptic for any check-in action */
+const onCheckInSuccess = (name: string) => {
+  Vibration.vibrate(50);
+  Toast.show({
+    type: 'success',
+    text1: 'Checked In',
+    text2: name ? `${name} is in.` : 'Attendee checked in.',
+    position: 'top',
+    visibilityTime: 2000,
+  });
+};
+
+const onCheckInError = (err: any) => {
+  Vibration.vibrate([0, 100, 50, 100]);
+  Toast.show({
+    type: 'error',
+    text1: 'Check-In Failed',
+    text2: err?.message || 'Try again',
+    position: 'top',
+    visibilityTime: 3500,
+  });
+};
 
 export default function EventDetailScreen({ navigation, route }: any) {
   const event = route?.params?.event;
@@ -84,8 +108,10 @@ export default function EventDetailScreen({ navigation, route }: any) {
       if (e1) throw e1;
       const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: event.id, user_email: email || '', user_name: name || 'Volunteer', check_in_time: now, check_in_method: 'manual' });
       if (e2) throw e2;
+      return name;
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['event-volunteers'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+    onSuccess: (name) => { onCheckInSuccess(name); queryClient.invalidateQueries({ queryKey: ['event-volunteers'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+    onError: onCheckInError,
   });
 
   const checkInCompMutation = useMutation({
@@ -95,8 +121,10 @@ export default function EventDetailScreen({ navigation, route }: any) {
       if (e1) throw e1;
       const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: event.id, user_email: email || '', user_name: name || 'Comp', check_in_time: now, check_in_method: 'manual' });
       if (e2) throw e2;
+      return name;
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['event-comps'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+    onSuccess: (name) => { onCheckInSuccess(name); queryClient.invalidateQueries({ queryKey: ['event-comps'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+    onError: onCheckInError,
   });
 
   const checkInVendorMutation = useMutation({
@@ -106,8 +134,10 @@ export default function EventDetailScreen({ navigation, route }: any) {
       if (e1) throw e1;
       const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: event.id, user_email: email || '', user_name: name || 'Vendor', check_in_time: now, check_in_method: 'manual' });
       if (e2) throw e2;
+      return name;
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['event-vendors'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+    onSuccess: (name) => { onCheckInSuccess(name); queryClient.invalidateQueries({ queryKey: ['event-vendors'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+    onError: onCheckInError,
   });
 
   const checkInRSVPMutation = useMutation({
@@ -117,8 +147,10 @@ export default function EventDetailScreen({ navigation, route }: any) {
         check_in_time: new Date().toISOString(), check_in_method: 'manual',
       });
       if (error) throw error;
+      return rsvp.user_name;
     },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); queryClient.invalidateQueries({ queryKey: ['event-rsvps'] }); },
+    onSuccess: (name) => { onCheckInSuccess(name); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); queryClient.invalidateQueries({ queryKey: ['event-rsvps'] }); },
+    onError: onCheckInError,
   });
 
   const checkInGuestMutation = useMutation({
@@ -133,13 +165,43 @@ export default function EventDetailScreen({ navigation, route }: any) {
       if (e1) throw e1;
       const { error: e2 } = await supabase.from('members').update({ guests_remaining: member.guests_remaining - 1 }).eq('id', member.id);
       if (e2) throw e2;
+      return guestName;
     },
-    onSuccess: () => {
+    onSuccess: (guestName) => {
+      Vibration.vibrate(50);
+      Toast.show({ type: 'success', text1: 'Guest Added', text2: `${guestName} checked in. Pass deducted.`, position: 'top', visibilityTime: 2200 });
       queryClient.invalidateQueries({ queryKey: ['all-members-detail'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] });
-      Alert.alert('Guest Added', 'Guest checked in and pass deducted');
     },
-    onError: (err: any) => Alert.alert('Error', err.message),
+    onError: onCheckInError,
+  });
+
+  // ── Member management mutations (role/tier/edit) ──
+  const updateMemberRoleMutation = useMutation({
+    mutationFn: async ({ email, role }: { email: string; role: string }) => {
+      const { error } = await supabase.from('users').update({ role }).eq('email', email);
+      if (error) throw error;
+      return role;
+    },
+    onSuccess: (role) => {
+      Toast.show({ type: 'success', text1: 'Role Updated', text2: `Set to ${role}`, position: 'top', visibilityTime: 1800 });
+      queryClient.invalidateQueries({ queryKey: ['all-members-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['users-roles'] });
+    },
+    onError: (err: any) => Toast.show({ type: 'error', text1: 'Role Update Failed', text2: err.message, position: 'top' }),
+  });
+
+  const updateMemberTierMutation = useMutation({
+    mutationFn: async ({ id, tier }: { id: string; tier: string }) => {
+      const { error } = await supabase.from('members').update({ membership_tier: tier }).eq('id', id);
+      if (error) throw error;
+      return tier;
+    },
+    onSuccess: (tier) => {
+      Toast.show({ type: 'success', text1: 'Tier Updated', text2: `Set to ${tier}`, position: 'top', visibilityTime: 1800 });
+      queryClient.invalidateQueries({ queryKey: ['all-members-detail'] });
+    },
+    onError: (err: any) => Toast.show({ type: 'error', text1: 'Tier Update Failed', text2: err.message, position: 'top' }),
   });
 
   // ── Attendee search/filter state ──
@@ -404,6 +466,10 @@ export default function EventDetailScreen({ navigation, route }: any) {
           checkInVendorMutation={checkInVendorMutation}
           checkInRSVPMutation={checkInRSVPMutation}
           checkInGuestMutation={checkInGuestMutation}
+          updateMemberRoleMutation={updateMemberRoleMutation}
+          updateMemberTierMutation={updateMemberTierMutation}
+          isAdmin={user?.role === 'admin'}
+          navigation={navigation}
         />}
       </View>
     </ScrollView>
@@ -438,7 +504,9 @@ function AttendeeSection({
   eventId, volunteers, comps, rsvps, vendorCheckIns, allMembers, eventCheckIns,
   searchQuery, setSearchQuery, filter, setFilter,
   checkInVolunteerMutation, checkInCompMutation, checkInVendorMutation, checkInRSVPMutation, checkInGuestMutation,
+  updateMemberRoleMutation, updateMemberTierMutation, isAdmin, navigation,
 }: any) {
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const checkedInEmails = new Set(eventCheckIns.map((c: any) => (c.user_email || '').toLowerCase()));
   const getMember = (email: string) => allMembers.find((m: any) => (m.created_by || '').toLowerCase() === email.toLowerCase() || (m.email || '').toLowerCase() === email.toLowerCase());
 
@@ -547,87 +615,18 @@ function AttendeeSection({
 
       {/* People list */}
       {filtered.map(item => (
-        <View key={item.key} style={{
-          flexDirection: 'row', alignItems: 'center',
-          backgroundColor: item.isCheckedIn ? COLORS.cardBg + '60' : COLORS.cardBg,
-          borderRadius: RADIUS.md, borderWidth: 1, borderColor: item.isCheckedIn ? COLORS.success + '30' : COLORS.cardBorder,
-          padding: SPACING.sm, marginBottom: 4,
-        }}>
-          {/* Type badge */}
-          <View style={{
-            width: 34, height: 34, borderRadius: 17,
-            backgroundColor: (TYPE_COLORS[item.personType] || COLORS.gray) + '25',
-            alignItems: 'center', justifyContent: 'center', marginRight: SPACING.sm,
-          }}>
-            <Text style={{ color: TYPE_COLORS[item.personType] || COLORS.gray, fontSize: 9, fontWeight: '800' }}>
-              {TYPE_LABELS[item.personType] || '?'}
-            </Text>
-          </View>
-
-          {/* Name & info */}
-          <View style={{ flex: 1 }}>
-            <Text style={{
-              color: item.isCheckedIn ? COLORS.textSecondary : COLORS.white,
-              fontWeight: '600', fontSize: 13,
-              textDecorationLine: item.isCheckedIn ? 'line-through' : 'none',
-            }}>{item.name}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 }}>
-              <Text style={{ color: COLORS.textMuted, fontSize: 10 }} numberOfLines={1}>{item.email}</Text>
-              {item.memberTier && (
-                <View style={{ backgroundColor: COLORS.primary + '30', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
-                  <Text style={{ color: COLORS.secondary, fontSize: 8, fontWeight: '700', textTransform: 'uppercase' }}>{item.memberTier}</Text>
-                </View>
-              )}
-              {item.ticketSource === 'eventbrite' && (
-                <View style={{ backgroundColor: COLORS.orange + '25', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
-                  <Text style={{ color: COLORS.orange, fontSize: 8, fontWeight: '700' }}>Eventbrite</Text>
-                </View>
-              )}
-              {item.ticketSource === 'humanitix' && (
-                <View style={{ backgroundColor: '#00b0b920', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
-                  <Text style={{ color: '#00b0b9', fontSize: 8, fontWeight: '700' }}>Humanitix</Text>
-                </View>
-              )}
-            </View>
-          </View>
-
-          {/* Action buttons */}
-          <View style={{ alignItems: 'flex-end', gap: 3 }}>
-            {item.guestsRemaining > 0 && !item.isCheckedIn && (
-              <TouchableOpacity
-                onPress={() => {
-                  Alert.prompt('Add Guest', `${item.name} has ${item.guestsRemaining} pass${item.guestsRemaining !== 1 ? 'es' : ''} left.\nEnter guest name:`, (guestName) => {
-                    if (guestName) checkInGuestMutation.mutate({ memberEmail: item.email, guestName });
-                  });
-                }}
-                style={{ backgroundColor: COLORS.purple + '20', borderRadius: RADIUS.sm, paddingHorizontal: 6, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 2 }}
-                activeOpacity={0.7}
-              >
-                <Icon name="person-add" size={10} color={COLORS.purple} />
-                <Text style={{ color: COLORS.purple, fontWeight: '700', fontSize: 9 }}>+Guest ({item.guestsRemaining})</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              onPress={item.isCheckedIn ? undefined : item.checkIn}
-              disabled={item.isCheckedIn}
-              style={{
-                backgroundColor: item.isCheckedIn ? COLORS.success + '20' : COLORS.primary,
-                borderRadius: RADIUS.sm, paddingHorizontal: SPACING.sm, paddingVertical: 5,
-                minWidth: 64, alignItems: 'center',
-              }}
-              activeOpacity={0.7}
-            >
-              {item.isCheckedIn ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                  <Icon name="checkmark" size={12} color={COLORS.success} />
-                  <Text style={{ color: COLORS.success, fontWeight: '700', fontSize: 11 }}>In</Text>
-                </View>
-              ) : (
-                <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 11 }}>Check In</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
+        <AttendeeRow
+          key={item.key}
+          item={item}
+          isExpanded={expandedKey === item.key}
+          onToggleExpand={() => setExpandedKey(expandedKey === item.key ? null : item.key)}
+          checkInGuestMutation={checkInGuestMutation}
+          updateMemberRoleMutation={updateMemberRoleMutation}
+          updateMemberTierMutation={updateMemberTierMutation}
+          allMembers={allMembers}
+          isAdmin={isAdmin}
+          navigation={navigation}
+        />
       ))}
 
       {filtered.length === 0 && (
@@ -637,5 +636,213 @@ function AttendeeSection({
         </View>
       )}
     </View>
+  );
+}
+
+/* ═════════════════════════════════════════════════════════════
+   AttendeeRow — animated row with check-in + management drawer
+   ═══════════════════════════════════════════════════════════ */
+
+const ROLES = ['member', 'volunteer', 'manager', 'admin'];
+const TIERS = ['online', 'tdh', 'marquee', 'business'];
+
+function AttendeeRow({
+  item,
+  isExpanded,
+  onToggleExpand,
+  checkInGuestMutation,
+  updateMemberRoleMutation,
+  updateMemberTierMutation,
+  allMembers,
+  isAdmin,
+  navigation,
+}: any) {
+  const wasCheckedIn = useRef(item.isCheckedIn);
+  const flashAnim = useRef(new Animated.Value(0)).current;
+
+  // Flash animation when newly checked in
+  useEffect(() => {
+    if (item.isCheckedIn && !wasCheckedIn.current) {
+      Animated.sequence([
+        Animated.timing(flashAnim, { toValue: 1, duration: 250, useNativeDriver: false }),
+        Animated.timing(flashAnim, { toValue: 0, duration: 700, useNativeDriver: false }),
+      ]).start();
+    }
+    wasCheckedIn.current = item.isCheckedIn;
+  }, [item.isCheckedIn]);
+
+  const flashBg = flashAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [
+      item.isCheckedIn ? COLORS.cardBg + '60' : COLORS.cardBg,
+      COLORS.success + '50',
+    ],
+  });
+
+  const member = useMemo(
+    () => allMembers.find((m: any) => (m.created_by || '').toLowerCase() === item.email.toLowerCase() || (m.email || '').toLowerCase() === item.email.toLowerCase()),
+    [allMembers, item.email],
+  );
+
+  return (
+    <Animated.View style={{
+      backgroundColor: flashBg,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      borderColor: item.isCheckedIn ? COLORS.success + '30' : COLORS.cardBorder,
+      marginBottom: 4,
+      overflow: 'hidden',
+    }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', padding: SPACING.sm }}>
+        {/* Type badge */}
+        <View style={{
+          width: 34, height: 34, borderRadius: 17,
+          backgroundColor: (TYPE_COLORS[item.personType] || COLORS.gray) + '25',
+          alignItems: 'center', justifyContent: 'center', marginRight: SPACING.sm,
+        }}>
+          <Text style={{ color: TYPE_COLORS[item.personType] || COLORS.gray, fontSize: 9, fontWeight: '800' }}>
+            {TYPE_LABELS[item.personType] || '?'}
+          </Text>
+        </View>
+
+        {/* Name & info */}
+        <TouchableOpacity onPress={onToggleExpand} style={{ flex: 1 }} activeOpacity={0.7}>
+          <Text style={{
+            color: item.isCheckedIn ? COLORS.textSecondary : COLORS.white,
+            fontWeight: '600', fontSize: 13,
+            textDecorationLine: item.isCheckedIn ? 'line-through' : 'none',
+          }}>{item.name}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1, flexWrap: 'wrap' }}>
+            <Text style={{ color: COLORS.textMuted, fontSize: 10 }} numberOfLines={1}>{item.email}</Text>
+            {item.memberTier && (
+              <View style={{ backgroundColor: COLORS.primary + '30', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
+                <Text style={{ color: COLORS.secondary, fontSize: 8, fontWeight: '700', textTransform: 'uppercase' }}>{item.memberTier}</Text>
+              </View>
+            )}
+            {item.ticketSource === 'eventbrite' && (
+              <View style={{ backgroundColor: COLORS.orange + '25', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
+                <Text style={{ color: COLORS.orange, fontSize: 8, fontWeight: '700' }}>Eventbrite</Text>
+              </View>
+            )}
+            {item.ticketSource === 'humanitix' && (
+              <View style={{ backgroundColor: '#00b0b920', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
+                <Text style={{ color: '#00b0b9', fontSize: 8, fontWeight: '700' }}>Humanitix</Text>
+              </View>
+            )}
+          </View>
+        </TouchableOpacity>
+
+        {/* Action buttons */}
+        <View style={{ alignItems: 'flex-end', gap: 3 }}>
+          {item.guestsRemaining > 0 && !item.isCheckedIn && (
+            <TouchableOpacity
+              onPress={() => {
+                Alert.prompt(
+                  'Add Guest',
+                  `${item.name} has ${item.guestsRemaining} pass${item.guestsRemaining !== 1 ? 'es' : ''} left.\nEnter guest name:`,
+                  (guestName) => { if (guestName) checkInGuestMutation.mutate({ memberEmail: item.email, guestName }); }
+                );
+              }}
+              style={{ backgroundColor: COLORS.purple + '20', borderRadius: RADIUS.sm, paddingHorizontal: 6, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 2 }}
+              activeOpacity={0.7}
+            >
+              <Icon name="person-add" size={10} color={COLORS.purple} />
+              <Text style={{ color: COLORS.purple, fontWeight: '700', fontSize: 9 }}>+Guest ({item.guestsRemaining})</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            onPress={item.isCheckedIn ? undefined : item.checkIn}
+            disabled={item.isCheckedIn}
+            style={{
+              backgroundColor: item.isCheckedIn ? COLORS.success + '20' : COLORS.primary,
+              borderRadius: RADIUS.sm, paddingHorizontal: SPACING.sm, paddingVertical: 5,
+              minWidth: 64, alignItems: 'center',
+            }}
+            activeOpacity={0.7}
+          >
+            {item.isCheckedIn ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                <Icon name="checkmark" size={12} color={COLORS.success} />
+                <Text style={{ color: COLORS.success, fontWeight: '700', fontSize: 11 }}>In</Text>
+              </View>
+            ) : (
+              <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 11 }}>Check In</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Expanded management drawer (admin/manager only) */}
+      {isExpanded && (
+        <View style={{ paddingHorizontal: SPACING.sm, paddingBottom: SPACING.sm, paddingTop: 0, borderTopWidth: 1, borderTopColor: COLORS.cardBorder + '40' }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.sm }}>
+            {/* View profile */}
+            {member && (
+              <ManageBtn icon="person" color={COLORS.textSecondary} label="Profile"
+                onPress={() => navigation.navigate('MemberProfile', { member })} />
+            )}
+
+            {/* Assign Task */}
+            <ManageBtn icon="checklist" color={COLORS.cyan} label="Task"
+              onPress={() => navigation.navigate('StaffVolunteerManagement', { assignTo: item.name })} />
+
+            {/* Role picker (admin only) */}
+            {isAdmin && (
+              <ManageBtn icon="users" color={COLORS.warning} label="Role"
+                onPress={() => {
+                  Alert.alert(
+                    'Set Role',
+                    item.name,
+                    [
+                      ...ROLES.map(r => ({ text: r.toUpperCase(), onPress: () => updateMemberRoleMutation.mutate({ email: item.email, role: r }) })),
+                      { text: 'Cancel', style: 'cancel' as const },
+                    ]
+                  );
+                }} />
+            )}
+
+            {/* Tier picker (admin only) */}
+            {isAdmin && member && (
+              <ManageBtn icon="membership" color={COLORS.tierMarquee} label="Tier"
+                onPress={() => {
+                  Alert.alert(
+                    'Set Tier',
+                    item.name,
+                    [
+                      ...TIERS.map(t => ({ text: t.toUpperCase(), onPress: () => updateMemberTierMutation.mutate({ id: member.id, tier: t }) })),
+                      { text: 'Cancel', style: 'cancel' as const },
+                    ]
+                  );
+                }} />
+            )}
+
+            {/* Edit member (full management) */}
+            {member && (
+              <ManageBtn icon="edit" color={COLORS.secondary} label="Edit"
+                onPress={() => navigation.navigate('MainTabs', { screen: 'People', params: { editMember: member } })} />
+            )}
+          </View>
+        </View>
+      )}
+    </Animated.View>
+  );
+}
+
+function ManageBtn({ icon, color, label, onPress }: any) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.7}
+      style={{
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+        backgroundColor: color + '20',
+        borderWidth: 1, borderColor: color + '40',
+        borderRadius: RADIUS.sm,
+        paddingHorizontal: 8, paddingVertical: 5,
+      }}
+    >
+      <Icon name={icon} size={11} color={color} />
+      <Text style={{ color, fontSize: 10, fontWeight: '700' }}>{label}</Text>
+    </TouchableOpacity>
   );
 }

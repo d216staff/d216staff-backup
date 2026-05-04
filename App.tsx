@@ -1,6 +1,6 @@
 import React from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, LogBox } from 'react-native';
+import { View, Text, LogBox, ActivityIndicator } from 'react-native';
 
 LogBox.ignoreLogs(['Network request failed']);
 import { NavigationContainer, DefaultTheme, useNavigation, LinkingOptions, createNavigationContainerRef } from '@react-navigation/native';
@@ -37,6 +37,9 @@ import StaffSyncScreen from './src/screens/StaffSyncScreen';
 import MemberProfileScreen from './src/screens/MemberProfileScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 import CommunityScreen from './src/screens/CommunityScreen';
+
+// Auth
+import LoginScreen from './src/screens/LoginScreen';
 
 // Admin screens
 import AdminScreen from './src/screens/AdminScreen';
@@ -114,6 +117,9 @@ function withSafeArea(ScreenComponent: React.ComponentType<any>, opts?: { fullBl
 }
 
 function MainTabs() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+
   return (
     <Tab.Navigator
       tabBar={(props) => <FloatingTabBar {...props} />}
@@ -124,8 +130,8 @@ function MainTabs() {
     >
       <Tab.Screen
         name="Dashboard"
-        component={withSafeArea(StaffDashboardScreen)}
-        options={{ tabBarLabel: 'Dashboard' }}
+        component={withSafeArea(isAdmin ? AdminScreen : StaffDashboardScreen)}
+        options={{ tabBarLabel: isAdmin ? 'Admin' : 'Dashboard' }}
       />
       <Tab.Screen
         name="Events"
@@ -154,10 +160,43 @@ const stackScreenOptions = {
 
 function AppNavigator() {
   const navigation = useNavigation();
-  const { user } = useAuth();
+  const { user, isAuthenticated, isLoadingAuth } = useAuth();
   usePushNotifications(navigation);
   useAutoSync(user);
   useQuickActions(navigationRef);
+
+  // Initial loading splash — while session is being restored
+  if (isLoadingAuth) {
+    return (
+      <View style={{ flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center' }}>
+        <View
+          style={{
+            width: 88,
+            height: 88,
+            borderRadius: 22,
+            backgroundColor: COLORS.primary + '25',
+            borderWidth: 1,
+            borderColor: COLORS.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 24,
+          }}
+        >
+          <Text style={{ color: COLORS.white, fontSize: 36, fontWeight: '800' }}>D</Text>
+        </View>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
+    );
+  }
+
+  // Strict auth gate — login screen is the ONLY screen until signed in
+  if (!isAuthenticated) {
+    return (
+      <Stack.Navigator screenOptions={stackScreenOptions}>
+        <Stack.Screen name="Login" component={LoginScreen} />
+      </Stack.Navigator>
+    );
+  }
 
   return (
     <Stack.Navigator screenOptions={stackScreenOptions}>
