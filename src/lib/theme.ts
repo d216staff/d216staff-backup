@@ -35,6 +35,10 @@ export const COLORS = {
   inputBg: 'rgba(50, 16, 252, 0.2)',
   inputBorder: 'rgba(50, 16, 252, 0.5)',
 
+  // Shorthand aliases
+  card: 'rgba(50, 16, 252, 0.1)',
+  border: 'rgba(50, 16, 252, 0.3)',
+
   // Other
   overlay: 'rgba(0, 0, 0, 0.6)',
   transparent: 'transparent',
