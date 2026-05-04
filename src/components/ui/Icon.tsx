@@ -39,6 +39,11 @@ const ICON_MAP: Record<string, { set: 'ion' | 'mci'; name: string }> = {
   'camera': { set: 'ion', name: 'camera-outline' },
   'ticket': { set: 'ion', name: 'ticket-outline' },
   'globe': { set: 'ion', name: 'globe-outline' },
+  'qr': { set: 'ion', name: 'qr-code-outline' },
+  'play': { set: 'ion', name: 'play' },
+  'pause': { set: 'ion', name: 'pause' },
+  'checkmark': { set: 'ion', name: 'checkmark' },
+  'checkmark-circle': { set: 'ion', name: 'checkmark-circle' },
 
   // People
   'person': { set: 'ion', name: 'person-outline' },

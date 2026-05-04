@@ -45,7 +45,6 @@ import LoginScreen from './src/screens/LoginScreen';
 import AdminScreen from './src/screens/AdminScreen';
 import AdminPlansScreen from './src/screens/AdminPlansScreen';
 import AdminSubscriptionsScreen from './src/screens/AdminSubscriptionsScreen';
-import EventCheckInAdminScreen from './src/screens/EventCheckInAdminScreen';
 import EventCheckInKioskScreen from './src/screens/EventCheckInKioskScreen';
 import GoogleCalendarScreen from './src/screens/GoogleCalendarScreen';
 
@@ -221,7 +220,6 @@ function AppNavigator() {
       <Stack.Screen name="Admin" component={withSafeArea(AdminScreen)} />
       <Stack.Screen name="AdminPlans" component={withSafeArea(AdminPlansScreen)} />
       <Stack.Screen name="AdminSubscriptions" component={withSafeArea(AdminSubscriptionsScreen)} />
-      <Stack.Screen name="EventCheckInAdmin" component={withSafeArea(EventCheckInAdminScreen)} />
       <Stack.Screen name="EventCheckInKiosk" component={withSafeArea(EventCheckInKioskScreen)} />
       <Stack.Screen name="GoogleCalendar" component={withSafeArea(GoogleCalendarScreen)} />
       <Stack.Screen name="StaffSync" component={withSafeArea(StaffSyncScreen)} />

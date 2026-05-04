@@ -589,6 +589,29 @@ function AttendeeSection({
         </View>
       </View>
 
+      {/* Scan tickets CTA — primary action for the night-of */}
+      <TouchableOpacity
+        onPress={() => navigation.navigate('EventScanner', { event: { id: eventId, title: 'This Event' } })}
+        activeOpacity={0.85}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          backgroundColor: COLORS.primary,
+          borderRadius: RADIUS.md,
+          paddingVertical: 14,
+          marginBottom: SPACING.sm,
+          shadowColor: COLORS.primary,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.4,
+          shadowRadius: 8,
+        }}
+      >
+        <Icon name="qr" size={18} color={COLORS.white} />
+        <Text style={{ color: COLORS.white, fontSize: 15, fontWeight: '800' }}>Scan Tickets</Text>
+      </TouchableOpacity>
+
       {/* Search */}
       <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search attendees..." />
 

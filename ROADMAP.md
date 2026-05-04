@@ -77,6 +77,20 @@
 - [x] **Schema validation** — Added `validate_supabase_schema.sh` script and `npm run audit:supabase` command
 - [x] **Redundancy eliminated** — ~1500+ lines of duplicate code removed across 15+ files
 
+### Phase 8: Auth Gate + Event Night UX (Native Build Hardening)
+
+- [x] **AuthContext race condition fixed** (`0b31004`) — `signInWithGoogle` no longer fights `onAuthStateChange`; listener is single source of truth, parallel `users` + `members` queries, `INITIAL_SESSION` dedup
+- [x] **Members lookup column corrected** — `created_by` → `email`
+- [x] **Theme shorthand aliases** (`0280930`) — `COLORS.card`, `COLORS.border`
+- [x] **Strict auth gate** (`f4e9ccf`) — `App.tsx` renders ONLY `LoginScreen` when signed out; `MainTabs` swaps Dashboard between Admin/Staff based on `user.role`
+- [x] **Standalone `LoginScreen`** — Google + email/password + magic link + sign-up + forgot password (299 lines)
+- [x] **`EventDetailScreen` merged Member Management** — Inline `AttendeeRow` with animated flash, admin-gated drawer (Profile / Task / Role / Tier / Edit), `updateMemberRoleMutation` + `updateMemberTierMutation`, Toast + Vibration on every check-in mutation
+- [x] **`EventScannerScreen` rewritten for Eventbrite** — Triple-format QR detection (in-app JSON → exact `check_in_code` → ILIKE fallback), live check-in count (10s refetch), animated success/error flash overlay, recent scans log, pause/back chips, multi-format barcode support (qr / pdf417 / code128 / code39 / ean13 / ean8 / upc), `route.params.event` override for per-event scanning
+- [x] **"Scan Tickets" CTA on `EventDetailScreen`** — Primary attendee-section button passes the current event to scanner
+- [x] **Redundancy cleanup** — Deleted `EventCheckInAdminScreen` (duplicated EventDetail attendee section); removed dead sign-in branch from `ProfileScreen` (now unreachable behind auth gate)
+- [x] **Icon library extended** — Added `qr`, `play`, `pause`, `checkmark`, `checkmark-circle`
+- [x] **Native build patches** — patch-package for expo-notifications, expo-camera, expo-image-picker, @expo/dom-webview Swift; `ENABLE_USER_SCRIPT_SANDBOXING = NO` committed
+
 ---
 
 ## IN PROGRESS
@@ -110,6 +124,19 @@
 - [ ] **Pull-to-refresh** — Add RefreshControl to all list screens (some already have it)
 - [ ] **Loading skeletons** — Replace "Loading..." text with shimmer placeholders
 - [ ] **Error boundaries** — Graceful error states with retry buttons
+
+### Priority 2.5: Event Night UX (audit-derived)
+
+- [ ] **Inline task assignment in EventDetail row** — Replace navigate-away with bottom-sheet picker
+- [ ] **Long-press attendee row to undo check-in** — One-tap reversal with toast confirmation
+- [ ] **Tonight Mode** — Dedicated full-screen route combining EventDetail attendees + scanner side-by-side, hides bottom tabs, large-touch targets
+- [ ] **Door scanner kiosk lock** — Pin-protected fullscreen mode for unattended scanning station
+- [ ] **TS strict cleanup** — Resolve 8 implicit-any errors flagged in audit
+- [ ] **Verify AdminScreen tab-bar safe-area** — Confirm bottom inset on devices without home indicator
+- [ ] **Walk-up sales flow** — Quick "create RSVP + check in" combo for door cash sales without an Eventbrite ticket
+- [ ] **Sound cue on scan** — Optional success/fail beep (toggle in settings) using expo-av
+- [ ] **Scanner stats sheet** — Pull-up showing total scanned tonight, unique tickets, refusal count
+- [ ] **Member quick-create from scanner** — If non-member ticket-holder scans, prompt to capture them as a member on the spot
 
 ### Priority 3: Staff Features
 
