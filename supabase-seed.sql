@@ -162,7 +162,8 @@ INSERT INTO public.app_settings (setting_key, setting_value, description) VALUES
 -- ──────────────
 
 INSERT INTO public.app_settings (setting_key, setting_value, description) VALUES
-('eventbrite_discount_code', 'D216Online100!', 'Online member 100% comp discount code for Eventbrite'),
+('eventbrite_discount_code', 'D216Online100!', 'Online member 100% comp discount code for Eventbrite (legacy)'),
+('eventbrite_online_discount_code', 'D216GUESTS50', 'Online-tier member 50% Eventbrite discount code (used by mobile door QR)'),
 ('online_membership_discount_code', 'D216Online100!', 'Online membership comp 100% discount code'),
 ('venue_address', '216 E. Gutierrez Street, Santa Barbara, CA 93101', 'Primary venue address'),
 ('venue_phone', '(805) 380-5216', 'Primary venue phone number'),
