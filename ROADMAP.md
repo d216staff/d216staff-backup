@@ -20,7 +20,7 @@
 - [x] **Tab screens**: Home, Events, Videos, Community, Profile
 - [x] **Public screens**: About, Memberships, Shop, ArticleView, Journal, MarqueeEvents, Roadmap, Concierge, Marketplace, MediaLibrary, Checkout
 - [x] **Staff screens**: Dashboard, CheckIn, TonightList, Checklist, DoorSales, Events, Members, Volunteers, VolunteerManagement, Sync, Vendors, Venues
-- [x] **Admin screens**: Admin, Plans, Subscriptions, EventCheckInAdmin, EventCheckInKiosk
+- [x] **Admin screens**: Admin, Plans, Subscriptions
 - [x] **Scanner**: EventScanner (QR code scanning with expo-camera)
 - [x] **Calendar**: GoogleCalendar (add events to Google Calendar)
 
@@ -130,7 +130,6 @@
 - [ ] **Inline task assignment in EventDetail row** — Replace navigate-away with bottom-sheet picker
 - [ ] **Long-press attendee row to undo check-in** — One-tap reversal with toast confirmation
 - [ ] **Tonight Mode** — Dedicated full-screen route combining EventDetail attendees + scanner side-by-side, hides bottom tabs, large-touch targets
-- [ ] **Door scanner kiosk lock** — Pin-protected fullscreen mode for unattended scanning station
 - [ ] **TS strict cleanup** — Resolve 8 implicit-any errors flagged in audit
 - [ ] **Verify AdminScreen tab-bar safe-area** — Confirm bottom inset on devices without home indicator
 - [ ] **Walk-up sales flow** — Quick "create RSVP + check in" combo for door cash sales without an Eventbrite ticket

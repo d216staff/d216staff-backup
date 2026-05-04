@@ -31,7 +31,6 @@ function handleAction(action: QuickActions.Action | undefined, navigationRef: an
     '/people': { screen: 'MainTabs', params: { screen: 'People' } },
     '/profile': { screen: 'MainTabs', params: { screen: 'Profile' } },
     '/staffcheckin': { screen: 'StaffCheckIn' },
-    '/kiosk': { screen: 'EventCheckInKiosk' },
     '/scanner': { screen: 'EventScanner' },
     '/notifications': { screen: 'Notifications' },
     '/community': { screen: 'Community' },

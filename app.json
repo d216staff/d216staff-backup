@@ -63,20 +63,13 @@
             },
             {
               "id": "1",
-              "title": "Kiosk",
-              "subtitle": "Open Event Check-In Kiosk",
-              "icon": "favorite",
-              "params": { "href": "/kiosk" }
-            },
-            {
-              "id": "2",
               "title": "Scan Tickets",
               "subtitle": "Open the QR scanner",
               "icon": "search",
               "params": { "href": "/scanner" }
             },
             {
-              "id": "3",
+              "id": "2",
               "title": "Tonight's Events",
               "subtitle": "View tonight's events",
               "icon": "play",
