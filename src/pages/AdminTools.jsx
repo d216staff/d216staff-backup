@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import {
   Activity, RefreshCw, Users, UserCheck, KeyRound, Upload, AlertTriangle, CheckCircle2, Loader2,
+  Trash2, CalendarClock, MapPin,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
@@ -24,6 +25,118 @@ const STATUS_COLORS = {
 function fmt(d) {
   if (!d) return "—";
   try { return new Date(d).toLocaleString(); } catch { return String(d); }
+}
+
+function TonightAtTheDoor() {
+  const qc = useQueryClient();
+  const { data, isLoading } = useQuery({
+    queryKey: ["v_tonight_events"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("v_tonight_events").select("*").order("date");
+      if (error) throw error;
+      return data || [];
+    },
+    refetchInterval: 15000, // live-ish
+  });
+
+  React.useEffect(() => {
+    const ch = supabase
+      .channel("tonight-checkins")
+      .on("postgres_changes", { event: "*", schema: "public", table: "event_check_ins" }, () => {
+        qc.invalidateQueries({ queryKey: ["v_tonight_events"] });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [qc]);
+
+  return (
+    <Card className="bg-gradient-to-br from-[#3210FC]/15 to-transparent border-[#3210FC]/30 p-5">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+          <CalendarClock className="w-5 h-5 text-[#727CFF]" /> Tonight At The Door
+        </h3>
+        <Badge variant="outline" className="text-emerald-300 border-emerald-500/40 bg-emerald-500/10">
+          LIVE
+        </Badge>
+      </div>
+      {isLoading ? (
+        <p className="text-gray-400 text-sm">Loading…</p>
+      ) : !data?.length ? (
+        <p className="text-gray-400 text-sm">No events scheduled for today.</p>
+      ) : (
+        <div className="space-y-3">
+          {data.map((e) => {
+            const ratio = e.rsvp_count ? (e.check_in_count / e.rsvp_count) * 100 : 0;
+            return (
+              <div key={e.id} className="p-3 rounded-lg bg-black/30 border border-white/10">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-white font-semibold">{e.title}</div>
+                  <div className="text-xs text-gray-400 flex items-center gap-1">
+                    {e.location ? <><MapPin className="w-3 h-3" />{e.location}</> : null}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <div className="text-gray-300">
+                    <span className="text-emerald-300 font-bold">{e.check_in_count || 0}</span>
+                    <span className="text-gray-500"> / {e.rsvp_count || 0} RSVPs checked in</span>
+                  </div>
+                  <div className="text-xs text-gray-500">
+                    {e.last_check_in ? `last: ${fmt(e.last_check_in)}` : "no check-ins yet"}
+                  </div>
+                </div>
+                <div className="mt-2 h-1.5 bg-white/5 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#3210FC] to-[#727CFF] transition-all"
+                    style={{ width: `${Math.min(100, ratio)}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function StaleCheckInCleanup() {
+  const [days, setDays] = useState(90);
+  const [busy, setBusy] = useState(false);
+  const [moved, setMoved] = useState(null);
+  const run = async () => {
+    if (!confirm(`Archive check-ins older than ${days} days? They will be moved to event_check_ins_archive.`)) return;
+    setBusy(true); setMoved(null);
+    try {
+      const { data, error } = await supabase.rpc("cleanup_old_check_ins", { days_old: Number(days) });
+      if (error) throw error;
+      setMoved(data);
+      feedback.success();
+      toast.success(`Archived ${data} check-in(s)`);
+    } catch (e) {
+      feedback.error();
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="bg-gray-900/40 border-white/[0.08] p-5">
+      <h3 className="text-lg font-semibold text-white flex items-center gap-2 mb-2">
+        <Trash2 className="w-5 h-5 text-[#727CFF]" /> Stale Check-In Cleanup
+      </h3>
+      <p className="text-sm text-gray-400 mb-4">
+        Move check-ins older than N days into <code>event_check_ins_archive</code>. Reversible (data is preserved).
+      </p>
+      <div className="flex gap-2 items-center">
+        <Input type="number" min="1" value={days} onChange={(e) => setDays(e.target.value)} className="w-32 bg-black/30 border-white/10 text-white" />
+        <span className="text-sm text-gray-400">days</span>
+        <Button onClick={run} disabled={busy} className="bg-[#3210FC] hover:bg-[#3210FC]/90">
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Archive Now"}
+        </Button>
+        {moved !== null && <span className="text-emerald-300 text-sm">Archived {moved}</span>}
+      </div>
+    </Card>
+  );
 }
 
 function IntegrationHealth() {
@@ -315,9 +428,11 @@ export default function AdminTools() {
             <p className="text-gray-400">Health, staff provisioning, bulk updates, and impersonation.</p>
           </div>
           <IntegrationHealth />
+          <TonightAtTheDoor />
           <StaffBackfill />
           <BulkRoleTier />
           <ImpersonateStaff />
+          <StaleCheckInCleanup />
         </div>
       </div>
     </div>
