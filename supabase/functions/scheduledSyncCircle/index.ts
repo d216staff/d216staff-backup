@@ -67,8 +67,8 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const apiKey = Deno.env.get('CIRCLE_SO_API_KEY') || Deno.env.get('CIRCLE_API_KEY') || '';
-    const communityId = Deno.env.get('CIRCLE_SO_COMMUNITY_ID') || Deno.env.get('CIRCLE_COMMUNITY_ID') || '';
+    const apiKey = Deno.env.get('CIRCLE_SO_API_KEY') || Deno.env.get('CIRCLE_SO_API_KEY') || '';
+    const communityId = Deno.env.get('CIRCLE_SO_COMMUNITY_ID') || Deno.env.get('CIRCLE_SO_COMMUNITY_ID') || '';
 
     if (!apiKey) {
       return Response.json({ 

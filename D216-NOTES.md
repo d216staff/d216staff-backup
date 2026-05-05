@@ -92,12 +92,12 @@ All of these must be set in **Supabase Dashboard → Edge Functions → Secrets*
 
 ## DNS STATUS
 
-| Record                      | Target                 | Status                       |
-| --------------------------- | ---------------------- | ---------------------------- |
-| `district216.com`           | Squarespace IPs        | ✅ Working                   |
-| `www.district216.com`       | ext-sq.squarespace.com | ✅ Working                   |
-| `community.district216.com` | district216.circle.so  | ✅ Working                   |
-| `app.district216.com`       | 50.6.2.171 (WordPress) | ✅ Working                   |
+| Record                      | Target                 | Status                                  |
+| --------------------------- | ---------------------- | --------------------------------------- |
+| `district216.com`           | Squarespace IPs        | ✅ Working                              |
+| `www.district216.com`       | ext-sq.squarespace.com | ✅ Working                              |
+| `community.district216.com` | district216.circle.so  | ✅ Working                              |
+| `app.district216.com`       | 50.6.2.171 (WordPress) | ✅ Working                              |
 | `staff.district216.com`     | Vercel                 | ✅ Working (CNAME → vercel-dns-017.com) |
 
 ### DNS Fix (in Squarespace DNS):
