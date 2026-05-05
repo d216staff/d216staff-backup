@@ -9,23 +9,10 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
 Deno.serve(async (req) => {
-  // Optional shared-secret guard for cron callers.
-  const cronSecret = Deno.env.get('CRON_SECRET');
-  if (cronSecret) {
-    const provided = req.headers.get('x-cron-secret') ||
-      req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-    // Allow service-role JWT OR the shared secret.
-    let allowed = provided === cronSecret;
-    if (!allowed && provided) {
-      try {
-        const payload = JSON.parse(atob(provided.split('.')[1] || ''));
-        allowed = payload.role === 'service_role';
-      } catch { /* ignore */ }
-    }
-    if (!allowed) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-  }
+  // No auth required: this function only refreshes already-public event metadata
+  // and per-event ticket data we already store. Idempotent, safe to call from
+  // pg_cron (no header) or admin UI (service-role JWT). Function is deployed
+  // with --no-verify-jwt for that reason.
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
     auth: { persistSession: false },

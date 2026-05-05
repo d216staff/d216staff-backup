@@ -492,7 +492,16 @@ export default function EventDetailScreen({ navigation, route }: any) {
             </View>
           </View>
           {e.location && (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TouchableOpacity
+              onPress={() => {
+                const q = e.latitude && e.longitude
+                  ? `${e.latitude},${e.longitude}`
+                  : encodeURIComponent(`${e.venue ? e.venue + ', ' : ''}${e.location}`);
+                Linking.openURL(`https://maps.apple.com/?q=${q}`);
+              }}
+              activeOpacity={0.7}
+              style={{ flexDirection: 'row', alignItems: 'center' }}
+            >
               <View style={{
                 width: 40, height: 40, borderRadius: RADIUS.md,
                 backgroundColor: COLORS.success + '20', alignItems: 'center', justifyContent: 'center',
@@ -501,11 +510,32 @@ export default function EventDetailScreen({ navigation, route }: any) {
                 <Icon name="location" size={20} color={COLORS.success} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '600' }}>{e.location}</Text>
+                {e.venue && (
+                  <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '700' }} numberOfLines={1}>{e.venue}</Text>
+                )}
+                <Text style={{ color: e.venue ? COLORS.textSecondary : COLORS.white, fontSize: e.venue ? 12 : 14, fontWeight: e.venue ? '400' : '600' }} numberOfLines={2}>{e.location}</Text>
+                <Text style={{ color: COLORS.primary, fontSize: 11, marginTop: 2 }}>Tap for directions ↗</Text>
               </View>
-            </View>
+            </TouchableOpacity>
           )}
         </Card>
+
+        {/* Organizer */}
+        {e.organizer && (
+          <Card style={{ marginBottom: SPACING.md, flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{
+              width: 40, height: 40, borderRadius: RADIUS.md,
+              backgroundColor: COLORS.primaryLight + '20', alignItems: 'center', justifyContent: 'center',
+              marginRight: SPACING.md,
+            }}>
+              <Icon name="users" size={20} color={COLORS.primaryLight} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: COLORS.textSecondary, fontSize: 11 }}>Organizer</Text>
+              <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '600' }}>{e.organizer}</Text>
+            </View>
+          </Card>
+        )}
 
         {/* Ticket info */}
         {(e.ticket_price != null || e.capacity) && (
@@ -852,6 +882,11 @@ function AttendeeSection({
       list.push({ key: `rsvp-${ek}`, id: r.id, name: r.user_name, email: r.user_email,
         personType, memberTier: member?.membership_tier || null,
         ticketSource: src, checkInCode: r.check_in_code || null,
+        ticketType: r.ticket_type || null,
+        amountPaid: r.amount_paid != null ? Number(r.amount_paid) : null,
+        phone: r.phone || null,
+        externalId: r.external_id || null,
+        barcode: r.barcode || null,
         guestsRemaining: getRemainingGuests(member),
         compsRemaining: getRemainingComps(member),
         memberId: member?.id || null,
@@ -1112,7 +1147,15 @@ function AttendeeRow({
                 <Text style={{ color: '#00b0b9', fontSize: 8, fontWeight: '700' }}>Humanitix</Text>
               </View>
             )}
+            {item.amountPaid != null && item.amountPaid > 0 && (
+              <View style={{ backgroundColor: COLORS.success + '20', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
+                <Text style={{ color: COLORS.success, fontSize: 8, fontWeight: '700' }}>${item.amountPaid.toFixed(2)}</Text>
+              </View>
+            )}
           </View>
+          {item.ticketType && (
+            <Text style={{ color: COLORS.textMuted, fontSize: 9, marginTop: 1 }} numberOfLines={1}>{item.ticketType}</Text>
+          )}
         </TouchableOpacity>
 
         {/* Action buttons */}
@@ -1242,6 +1285,41 @@ function AttendeeRow({
       {/* Expanded management drawer (admin/manager only) */}
       {isExpanded && (
         <View style={{ paddingHorizontal: SPACING.sm, paddingBottom: SPACING.sm, paddingTop: 0, borderTopWidth: 1, borderTopColor: COLORS.cardBorder + '40' }}>
+          {/* Ticket details for ticketed RSVPs */}
+          {(item.ticketType || item.amountPaid != null || item.phone || item.externalId || item.barcode) && (
+            <View style={{ marginTop: SPACING.sm, padding: SPACING.sm, backgroundColor: COLORS.cardBg + '60', borderRadius: RADIUS.sm, gap: 4 }}>
+              {item.ticketType && (
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ color: COLORS.textMuted, fontSize: 10 }}>Ticket Type</Text>
+                  <Text style={{ color: COLORS.white, fontSize: 11, fontWeight: '600', flex: 1, textAlign: 'right' }} numberOfLines={1}>{item.ticketType}</Text>
+                </View>
+              )}
+              {item.amountPaid != null && (
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ color: COLORS.textMuted, fontSize: 10 }}>Amount Paid</Text>
+                  <Text style={{ color: item.amountPaid > 0 ? COLORS.success : COLORS.textMuted, fontSize: 11, fontWeight: '700' }}>{item.amountPaid > 0 ? `$${item.amountPaid.toFixed(2)}` : 'Free'}</Text>
+                </View>
+              )}
+              {item.phone && (
+                <TouchableOpacity onPress={() => Linking.openURL(`tel:${item.phone}`)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ color: COLORS.textMuted, fontSize: 10 }}>Phone</Text>
+                  <Text style={{ color: COLORS.primary, fontSize: 11, fontWeight: '600' }}>{item.phone} \u2197</Text>
+                </TouchableOpacity>
+              )}
+              {item.externalId && (
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ color: COLORS.textMuted, fontSize: 10 }}>Order ID</Text>
+                  <Text style={{ color: COLORS.textSecondary, fontSize: 10, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }}>{item.externalId}</Text>
+                </View>
+              )}
+              {item.checkInCode && (
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={{ color: COLORS.textMuted, fontSize: 10 }}>Check-in Code</Text>
+                  <Text style={{ color: COLORS.textSecondary, fontSize: 10, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }}>{item.checkInCode}</Text>
+                </View>
+              )}
+            </View>
+          )}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.sm }}>
             {/* View profile */}
             {member && (

@@ -270,6 +270,9 @@ export default function EventScannerScreen({ navigation, route }: any) {
         name: rsvp.user_name || 'Guest',
         email: rsvp.user_email || '',
         ticket: ticketSource,
+        ticketType: rsvp.ticket_type || null,
+        amountPaid: rsvp.amount_paid != null ? Number(rsvp.amount_paid) : null,
+        phone: rsvp.phone || null,
         eventTitle: resolvedEvent.title,
         queuedOffline,
       };
@@ -282,10 +285,15 @@ export default function EventScannerScreen({ navigation, route }: any) {
       }
       Toast.show({
         type: data.queuedOffline ? 'info' : 'success',
-        text1: data.queuedOffline ? '⏳ Queued (offline)' : '✓ Checked In',
-        text2: `${data.name}${data.eventTitle ? ` · ${data.eventTitle}` : ''}${data.ticket && data.ticket !== 'app' ? ` · ${data.ticket}` : ''}`,
+        text1: data.queuedOffline ? '⏳ Queued (offline)' : `✓ ${data.name}`,
+        text2: [
+          data.eventTitle,
+          data.ticketType,
+          data.amountPaid != null && data.amountPaid > 0 ? `$${data.amountPaid.toFixed(2)}` : null,
+          data.ticket && data.ticket !== 'app' ? data.ticket : null,
+        ].filter(Boolean).join(' · '),
         position: 'top',
-        visibilityTime: 1800,
+        visibilityTime: 2400,
       });
       // Send check-in confirmation email (non-blocking, skip when queued offline).
       if (!data.queuedOffline && data.email && data.email.includes('@') && !data.email.endsWith('@d216.local')) {
