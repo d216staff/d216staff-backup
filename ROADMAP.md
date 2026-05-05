@@ -91,6 +91,17 @@
 - [x] **Icon library extended** — Added `qr`, `play`, `pause`, `checkmark`, `checkmark-circle`
 - [x] **Native build patches** — patch-package for expo-notifications, expo-camera, expo-image-picker, @expo/dom-webview Swift; `ENABLE_USER_SCRIPT_SANDBOXING = NO` committed
 
+### Phase 9: Eventbrite Door Flow (Webhook-Free)
+
+- [x] **Door QR cards on EventDetailScreen** (`82ca640`) — Two side-by-side QRs (Buy Ticket + Online 50% Off), tap-to-enlarge fullscreen modal, hidden when no `eventbrite_id`
+- [x] **`eventbrite_online_discount_code` app setting** — Seeded `D216GUESTS50` in `supabase-seed.sql` (`b87c7d6`); editable from Supabase
+- [x] **Per-attendee 50% QR button** — Gated to `tier === 'online'` Online-tier members
+- [x] **Scanner 4th fallback — on-demand Eventbrite lookup** (`8a11569` mobile + `8560e3e` web) — When local rsvps lookups (JSON, exact, ILIKE) all miss, scanner invokes `sync-eventbrite { mode:'lookup_barcode', barcode }`. Function walks Eventbrite attendee API live (max 20 pages), upserts an `rsvps` row, returns `rsvp_id` so check-in proceeds. Eliminates need for Eventbrite webhook + Zapier.
+- [x] **Auth gate fix** (`97f17e0`) — `lookup_barcode` mode allows admin + manager + volunteer roles (full sync remains admin-only)
+- [x] **Deployed** (`ba3b11a`) — `sync-eventbrite` slug live on Supabase project `vvzbaiqhbdolarshknuo`
+
+> **Deploy note**: Repo has TWO copies of each function — `functions/<name>.ts` (source) and `supabase/functions/<slug>/index.ts` (what the CLI deploys). Always sync both before running `supabase functions deploy <slug>`. Client invokes hyphenated slugs (`sync-eventbrite`), not camelCase (`syncEventbrite`).
+
 ---
 
 ## IN PROGRESS
