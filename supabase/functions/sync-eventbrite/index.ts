@@ -61,10 +61,14 @@ serve(async (req) => {
         .not('eventbrite_id', 'is', null);
       events = allEvents || [];
 
-      // If no linked events exist AND we have an org ID, import events from Eventbrite
+      // If no linked events exist AND we have an org ID, import events from Eventbrite.
+      // Only pull events that are still upcoming/in-progress so we don't backfill
+      // years of completed events on every run.
       if (events.length === 0 && EB_ORG_ID) {
+        const startRange = new Date(Date.now() - 24 * 60 * 60 * 1000)
+          .toISOString().replace(/\.\d{3}Z$/, 'Z');
         const orgResp = await fetch(
-          `https://www.eventbriteapi.com/v3/organizations/${EB_ORG_ID}/events/?status=live,started,ended,completed&order_by=start_desc`,
+          `https://www.eventbriteapi.com/v3/organizations/${EB_ORG_ID}/events/?status=live,started&order_by=start_asc&start_date.range_start=${encodeURIComponent(startRange)}`,
           { headers: { Authorization: `Bearer ${EB_TOKEN}` } },
         );
         if (orgResp.ok) {
