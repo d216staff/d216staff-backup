@@ -179,7 +179,32 @@ export default function EventDetail() {
                   <MapPin className="w-5 h-5 text-[#3210FC]" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-white font-medium text-sm truncate">{event.location}</p>
+                  {event.venue && (
+                    <p className="text-white font-medium text-sm truncate">{event.venue}</p>
+                  )}
+                  <p className={`${event.venue ? 'text-[#727CFF] text-xs' : 'text-white font-medium text-sm'} truncate`}>{event.location}</p>
+                  {(event.latitude && event.longitude) ? (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${event.latitude},${event.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#727CFF] hover:text-white text-[11px] inline-flex items-center gap-1 mt-1"
+                    >
+                      <ExternalLink className="w-3 h-3" /> Directions
+                    </a>
+                  ) : (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#727CFF] hover:text-white text-[11px] inline-flex items-center gap-1 mt-1"
+                    >
+                      <ExternalLink className="w-3 h-3" /> Directions
+                    </a>
+                  )}
+                  {event.organizer && (
+                    <p className="text-white/40 text-[11px] mt-1">Hosted by {event.organizer}</p>
+                  )}
                 </div>
               </div>
             </Card>

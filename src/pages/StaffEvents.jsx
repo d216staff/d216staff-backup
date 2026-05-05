@@ -112,7 +112,7 @@ export default function StaffEventsPage() {
     mutationFn: async (eventId) => {
       const startedAt = Date.now();
       try {
-        const { data: response, error } = await supabase.functions.invoke('syncHumanitix', { body: { event_id: eventId } });
+        const { data: response, error } = await supabase.functions.invoke('sync-humanitix', { body: { event_id: eventId } });
         if (error) throw error;
         await supabase.rpc('log_sync_run', {
           p_source: 'humanitix', p_status: 'success', p_trigger: 'manual',

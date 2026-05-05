@@ -50,7 +50,7 @@ export default function StaffSync() {
     mutationFn: async () => {
       const startedAt = Date.now();
       try {
-        const { data: response, error } = await supabase.functions.invoke('syncWordPress');
+        const { data: response, error } = await supabase.functions.invoke('sync-wordpress');
         if (error) throw error;
         await supabase.rpc('log_sync_run', {
           p_source: 'wordpress',
@@ -92,7 +92,7 @@ export default function StaffSync() {
     mutationFn: async () => {
       const startedAt = Date.now();
       try {
-        const { data: response, error } = await supabase.functions.invoke('syncCircleSo');
+        const { data: response, error } = await supabase.functions.invoke('sync-circle');
         if (error) throw error;
         await supabase.rpc('log_sync_run', {
           p_source: 'circle',

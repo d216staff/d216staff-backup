@@ -219,7 +219,10 @@ const auth = {
 
 // ── Functions adapter ────────────────────────────────────────
 
-// Map camelCase function names → kebab-case Supabase Edge Function names
+// Map camelCase function names → kebab-case Supabase Edge Function names.
+// Only includes entries where the kebab-case version is actually deployed.
+// processPayment, expireCheckIns, sendEventReminders are still only available
+// under their camelCase slugs and pass through unchanged.
 const FN_MAP = {
   syncWordPress: 'sync-wordpress',
   syncCircleSo: 'sync-circle',
@@ -228,14 +231,11 @@ const FN_MAP = {
   scheduledSyncCircle: 'scheduled-sync-circle',
   scheduledSyncTickets: 'scheduled-sync-tickets',
   sendBulkVolunteerMessage: 'send-bulk-volunteer-message',
-  sendEmail: 'send-email',
   sendVolunteerReminders: 'send-volunteer-reminders',
-  sendEventReminders: 'send-event-reminders',
-  processPayment: 'process-payment',
+  sendEmail: 'send-email',
   conciergeChat: 'concierge-chat',
   sendPushNotification: 'send-push-notification',
   adminSetup: 'admin-setup',
-  expireCheckIns: 'expire-check-ins',
 };
 
 const functions = {

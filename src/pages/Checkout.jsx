@@ -219,7 +219,7 @@ export default function Checkout() {
             : { tier, cycle }),
         };
 
-        const { data: result, error } = await supabase.functions.invoke('process-payment', { body: paymentData });
+        const { data: result, error } = await supabase.functions.invoke('processPayment', { body: paymentData });
         if (error) throw error;
 
         if (result.success) {

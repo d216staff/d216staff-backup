@@ -167,7 +167,7 @@ export default function EventStaffPanel({ event }) {
     queryKey: ["event-staff-panel-rsvps", event.id],
     queryFn: async () => {
       const { data } = await supabase.from("rsvps")
-        .select("id, user_email, user_name, status, source, guest_count, check_in_code")
+        .select("id, user_email, user_name, status, source, guest_count, check_in_code, ticket_type, amount_paid, phone, external_id, barcode")
         .eq("event_id", event.id);
       return data || [];
     },
@@ -269,6 +269,13 @@ export default function EventStaffPanel({ event }) {
         name: r.user_name || email,
         rsvp_status: r.status,
         rsvp_source: r.source,
+        // Surface ticket-buyer fields regardless of source so staff search
+        // can return phone numbers and ticket details for any RSVP.
+        phone: r.phone,
+        ticket_type: r.ticket_type,
+        amount_paid: r.amount_paid,
+        external_id: r.external_id,
+        barcode: r.barcode,
         // If RSVP came from Eventbrite/Humanitix, surface as ticket holder
         ...(r.source === "eventbrite" || r.source === "humanitix"
           ? {
@@ -763,6 +770,21 @@ export default function EventStaffPanel({ event }) {
                       <p className="text-white/50 text-xs truncate flex items-center gap-1 mt-0.5">
                         <Mail className="w-3 h-3" /> {s.email}
                       </p>
+                      {(s.ticket_type || s.amount_paid != null || s.phone) && (
+                        <div className="flex flex-wrap gap-3 text-[10px] text-white/60 mt-1">
+                          {s.ticket_type && (
+                            <span><Ticket className="w-3 h-3 inline mr-0.5" /> {s.ticket_type}</span>
+                          )}
+                          {s.amount_paid != null && Number(s.amount_paid) > 0 && (
+                            <span className="text-emerald-300/80">${Number(s.amount_paid).toFixed(2)}</span>
+                          )}
+                          {s.phone && (
+                            <a href={`tel:${s.phone}`} className="text-sky-300/80 hover:text-sky-300" onClick={(e) => e.stopPropagation()}>
+                              <Phone className="w-3 h-3 inline mr-0.5" /> {s.phone}
+                            </a>
+                          )}
+                        </div>
+                      )}
                       {s.member_id && (
                         <div className="flex flex-wrap gap-3 text-[10px] text-white/50 mt-1">
                           <span><Gift className="w-3 h-3 inline mr-0.5" /> {guestsRemaining(s)} guest{guestsRemaining(s) === 1 ? "" : "s"} left</span>
@@ -1081,9 +1103,23 @@ export default function EventStaffPanel({ event }) {
                 <div className="flex-1 min-w-0">
                   <p className="text-white text-sm truncate">{o.user_name || o.user_email}</p>
                   <p className="text-white/40 text-xs">
-                    {o.source} · {o.check_in_code}
+                    {o.source}
+                    {o.ticket_type ? ` · ${o.ticket_type}` : ""}
+                    {Number(o.amount_paid) > 0 ? ` · $${Number(o.amount_paid).toFixed(2)}` : ""}
+                    {o.check_in_code ? ` · ${o.check_in_code}` : ""}
                     {o.guest_count > 0 ? ` · +${o.guest_count} guests` : ""}
                   </p>
+                  {(o.phone || o.barcode || o.external_id) && (
+                    <p className="text-white/30 text-[10px] truncate flex items-center gap-2 mt-0.5">
+                      {o.phone && (
+                        <a href={`tel:${o.phone}`} className="text-sky-300/80 hover:text-sky-300" onClick={(e) => e.stopPropagation()}>
+                          <Phone className="w-3 h-3 inline mr-0.5" />{o.phone}
+                        </a>
+                      )}
+                      {o.external_id && <span className="font-mono">#{o.external_id}</span>}
+                      {o.barcode && <span className="font-mono truncate">⛌ {String(o.barcode).slice(-8)}</span>}
+                    </p>
+                  )}
                 </div>
                 {checkedIn ? (
                   <Badge className="bg-emerald-500/20 text-emerald-300 border-0 text-xs">In</Badge>

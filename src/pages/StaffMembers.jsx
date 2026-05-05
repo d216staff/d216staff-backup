@@ -304,7 +304,7 @@ export default function StaffMembers() {
 
   const syncWooCommerceMutation = useMutation({
     mutationFn: async () => {
-      const { data: response, error } = await supabase.functions.invoke('syncWordPress', { body: {} });
+      const { data: response, error } = await supabase.functions.invoke('sync-wordpress', { body: {} });
       if (error) throw error;
       if (response?.error) throw new Error(response.error);
       return response;
@@ -323,7 +323,7 @@ export default function StaffMembers() {
 
   const syncCircleMutation = useMutation({
     mutationFn: async () => {
-      const { data: response, error } = await supabase.functions.invoke('syncCircleSo', { body: {} });
+      const { data: response, error } = await supabase.functions.invoke('sync-circle', { body: {} });
       if (error) throw error;
       if (response?.error) throw new Error(response.error);
       return response;
