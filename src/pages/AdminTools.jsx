@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import {
   Activity, RefreshCw, Users, UserCheck, KeyRound, Upload, AlertTriangle, CheckCircle2, Loader2,
-  Trash2, CalendarClock, MapPin,
+  Trash2, CalendarClock, MapPin, Ticket, Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
@@ -135,6 +135,75 @@ function StaleCheckInCleanup() {
         </Button>
         {moved !== null && <span className="text-emerald-300 text-sm">Archived {moved}</span>}
       </div>
+    </Card>
+  );
+}
+
+function TicketSyncTools() {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(null);
+  const [lastResult, setLastResult] = useState(null);
+
+  const runSync = async (fn, body, label) => {
+    setBusy(label); setLastResult(null);
+    try {
+      const { data, error } = await supabase.functions.invoke(fn, { body });
+      if (error) throw error;
+      setLastResult({ label, data });
+      feedback.success();
+      toast.success(`${label}: ${data?.events_processed ?? 0} events, ${data?.attendees_processed ?? data?.events_imported ?? 0} updates`);
+      qc.invalidateQueries({ queryKey: ["v_integration_health"] });
+    } catch (e) {
+      feedback.error();
+      toast.error(`${label}: ${e.message}`);
+      setLastResult({ label, error: e.message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Card className="bg-gray-900/40 border-white/[0.08] p-5">
+      <h3 className="text-lg font-semibold text-white flex items-center gap-2 mb-2">
+        <Ticket className="w-5 h-5 text-[#727CFF]" /> Ticket Sync (Eventbrite + Humanitix)
+      </h3>
+      <p className="text-sm text-gray-400 mb-4">
+        Pull events, venues, images, prices, and ticket buyers (name, email, phone, ticket type, amount paid, barcode).
+        <span className="block text-xs text-gray-500 mt-1">Use "Refresh Metadata" for a fast event-only refresh. Use "Full Sync" to also pull all attendees (slower).</span>
+      </p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="p-3 rounded-lg bg-black/30 border border-white/5">
+          <div className="text-sm font-medium text-white mb-2 flex items-center gap-1"><Zap className="w-4 h-4 text-amber-300" /> Eventbrite</div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => runSync("sync-eventbrite", { events_only: true }, "EB metadata")}>
+              {busy === "EB metadata" ? <Loader2 className="w-3 h-3 animate-spin" /> : "Refresh Metadata"}
+            </Button>
+            <Button size="sm" disabled={!!busy} className="bg-[#3210FC] hover:bg-[#3210FC]/90" onClick={() => runSync("sync-eventbrite", {}, "EB full")}>
+              {busy === "EB full" ? <Loader2 className="w-3 h-3 animate-spin" /> : "Full Sync"}
+            </Button>
+          </div>
+        </div>
+        <div className="p-3 rounded-lg bg-black/30 border border-white/5">
+          <div className="text-sm font-medium text-white mb-2 flex items-center gap-1"><Zap className="w-4 h-4 text-pink-300" /> Humanitix</div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => runSync("sync-humanitix", { events_only: true }, "HX metadata")}>
+              {busy === "HX metadata" ? <Loader2 className="w-3 h-3 animate-spin" /> : "Refresh Metadata"}
+            </Button>
+            <Button size="sm" disabled={!!busy} className="bg-[#3210FC] hover:bg-[#3210FC]/90" onClick={() => runSync("sync-humanitix", {}, "HX full")}>
+              {busy === "HX full" ? <Loader2 className="w-3 h-3 animate-spin" /> : "Full Sync"}
+            </Button>
+          </div>
+        </div>
+      </div>
+      <div className="mt-3">
+        <Button size="sm" variant="outline" disabled={!!busy} onClick={() => runSync("scheduled-sync-tickets", {}, "Scheduled run")}>
+          {busy === "Scheduled run" ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <RefreshCw className="w-3 h-3 mr-1" />}
+          Run Scheduled Sync (per-event, all upcoming)
+        </Button>
+      </div>
+      {lastResult && (
+        <pre className="mt-3 p-2 bg-black/40 rounded text-[11px] text-gray-300 overflow-x-auto max-h-48">{JSON.stringify(lastResult, null, 2)}</pre>
+      )}
     </Card>
   );
 }
@@ -428,6 +497,7 @@ export default function AdminTools() {
             <p className="text-gray-400">Health, staff provisioning, bulk updates, and impersonation.</p>
           </div>
           <IntegrationHealth />
+          <TicketSyncTools />
           <TonightAtTheDoor />
           <StaffBackfill />
           <BulkRoleTier />
