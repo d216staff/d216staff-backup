@@ -13,6 +13,15 @@ export const GUEST_LIMITS: Record<string, number> = {
   business: 12,
 };
 
+// Annual complimentary-ticket allowances per tier. Mirrors GUEST_LIMITS and
+// resets via the same yearly mechanism (members.comps_used_this_year).
+export const COMP_LIMITS: Record<string, number> = {
+  online: 0,
+  tdh: 6,
+  marquee: 8,
+  business: 12,
+};
+
 export const TIER_LABELS: Record<string, string> = {
   online: 'Online',
   tdh: 'TDH',
@@ -28,5 +37,16 @@ export function getRemainingGuests(member: { membership_tier?: string; guests_us
   if (!member) return 0;
   const limit = getGuestLimit(member.membership_tier);
   const used = member.guests_used_this_year || 0;
+  return Math.max(0, limit - used);
+}
+
+export function getCompLimit(tier?: string | null): number {
+  return COMP_LIMITS[tier ?? ''] || 0;
+}
+
+export function getRemainingComps(member: { membership_tier?: string; comps_used_this_year?: number } | null | undefined): number {
+  if (!member) return 0;
+  const limit = getCompLimit(member.membership_tier);
+  const used = member.comps_used_this_year || 0;
   return Math.max(0, limit - used);
 }

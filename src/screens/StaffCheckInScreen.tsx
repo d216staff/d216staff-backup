@@ -14,6 +14,26 @@ import { format } from 'date-fns';
 import { useTonightEvent } from '../hooks/useTonightEvent';
 import { GUEST_LIMITS } from '../lib/membership';
 
+/** Fire-and-forget check-in confirmation email. Skips synthetic addresses. */
+const sendCheckInEmail = (params: { email?: string | null; name?: string | null; eventTitle?: string | null }) => {
+  const { email, name, eventTitle } = params;
+  if (!email || !eventTitle) return;
+  if (!email.includes('@') || email.endsWith('@d216.local')) return;
+  if (email.startsWith('guest+') || email.startsWith('comp+')) return;
+  supabase.functions.invoke('send-email', {
+    body: {
+      type: 'check_in_confirmation',
+      data: {
+        recipient_email: email,
+        user_name: name || email,
+        event_title: eventTitle,
+        check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+        app_url: 'https://district216.com',
+      },
+    },
+  }).catch((err: any) => console.warn('Check-in email failed:', err?.message));
+};
+
 export default function StaffCheckInScreen({ navigation }: any) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -105,6 +125,7 @@ export default function StaffCheckInScreen({ navigation }: any) {
       setCheckingInKey(null);
       queryClient.invalidateQueries({ queryKey: ['volunteers'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      sendCheckInEmail({ email: vars.email, name: vars.name, eventTitle: tonightEvent?.title });
       showBanner('success', `${vars.name || 'Volunteer'} checked in!`);
     },
     onError: (error: any) => { setCheckingInKey(null); showBanner('error', error.message || 'Check-in failed'); },
@@ -123,6 +144,7 @@ export default function StaffCheckInScreen({ navigation }: any) {
       setCheckingInKey(null);
       queryClient.invalidateQueries({ queryKey: ['comps'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      sendCheckInEmail({ email: vars.email, name: vars.name, eventTitle: tonightEvent?.title });
       showBanner('success', `${vars.name || 'Comp'} checked in!`);
     },
     onError: (error: any) => { setCheckingInKey(null); showBanner('error', error.message || 'Check-in failed'); },
@@ -141,6 +163,7 @@ export default function StaffCheckInScreen({ navigation }: any) {
       setCheckingInKey(null);
       queryClient.invalidateQueries({ queryKey: ['vendor-checkins'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      sendCheckInEmail({ email: vars.email, name: vars.name, eventTitle: tonightEvent?.title });
       showBanner('success', `${vars.name || 'Vendor'} checked in!`);
     },
     onError: (error: any) => { setCheckingInKey(null); showBanner('error', error.message || 'Check-in failed'); },
@@ -162,6 +185,7 @@ export default function StaffCheckInScreen({ navigation }: any) {
       setCheckingInKey(null);
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
       queryClient.invalidateQueries({ queryKey: ['rsvps'] });
+      sendCheckInEmail({ email: rsvp.user_email, name: rsvp.user_name, eventTitle: tonightEvent?.title });
       showBanner('success', `${rsvp.user_name || 'Guest'} checked in!`);
       setPinInput('');
     },
@@ -186,6 +210,16 @@ export default function StaffCheckInScreen({ navigation }: any) {
 
       const { error: e2 } = await supabase.from('members').update({ guests_remaining: member.guests_remaining - 1 }).eq('id', member.id);
       if (e2) throw e2;
+
+      // Mirror to event_check_ins so analytics + counts pick it up.
+      await supabase.from('event_check_ins').insert({
+        event_id: tonightEvent.id,
+        user_email: `guest+${memberEmail}+${Date.now()}@d216.local`,
+        user_name: guestName,
+        check_in_method: 'manual',
+        check_in_time: new Date().toISOString(),
+        notes: `Guest of ${member.name || member.created_by}`,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['guest-entries'] });

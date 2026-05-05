@@ -94,6 +94,24 @@ export default function StaffMembersScreen({ navigation, route }: any) {
     return userRoleMap.get(m.user_email) || userRoleMap.get(m.email) || userRoleMap.get(m.created_by) || 'member';
   };
 
+  // Active subscriptions per email — lights up a badge on each member card
+  const { data: subsData = [] } = useQuery({
+    queryKey: ['member-subscriptions'],
+    queryFn: async () => {
+      const { data } = await supabase.from('subscriptions').select('user_email, status, billing_cycle, amount, membership_tier').eq('status', 'active');
+      return data || [];
+    },
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  const subByEmail = useMemo(() => {
+    const m = new Map<string, any>();
+    (subsData as any[]).forEach((s: any) => {
+      if (s.user_email) m.set(String(s.user_email).toLowerCase(), s);
+    });
+    return m;
+  }, [subsData]);
+
   const { data: events = [] } = useQuery({
     queryKey: ['tonight-events'],
     queryFn: async () => { const { data, error } = await supabase.from('events').select('*').eq('is_tonight_list', true); if (error) throw error; return data ?? []; },
@@ -162,13 +180,12 @@ export default function StaffMembersScreen({ navigation, route }: any) {
   const quickUpdateMutation = useMutation({
     mutationFn: async ({ id, data, member }: { id: string; data: any; member?: any }) => {
       if (data.role !== undefined) {
-        // role lives in users table, NOT members — update there only
+        // Use SECURITY DEFINER RPC — updates users.role AND auth metadata.
+        // Direct update is silently blocked by RLS for non-admin sessions and
+        // leaves auth.users metadata stale even when it succeeds.
         const email = member?.user_email || member?.email || member?.created_by;
         if (email) {
-          const { error } = await supabase
-            .from('users')
-            .update({ role: data.role })
-            .eq('email', email);
+          const { error } = await supabase.rpc('admin_set_user_role', { p_email: email, p_role: data.role });
           if (error) throw error;
         }
       } else {
@@ -189,13 +206,174 @@ export default function StaffMembersScreen({ navigation, route }: any) {
   });
 
   const checkInMutation = useMutation({
-    mutationFn: async (data: any) => { const { error } = await supabase.from('event_check_ins').insert(data); if (error) throw error; },
-    onSuccess: () => {
+    mutationFn: async (data: any) => { const { error } = await supabase.from('event_check_ins').insert(data); if (error) throw error; return data; },
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['tonight-check-ins'] });
       queryClient.invalidateQueries({ queryKey: ['staff-members'] });
+      // Send check-in confirmation email (non-blocking).
+      if (data?.user_email && tonightEvent?.id) {
+        supabase.functions.invoke('send-email', {
+          body: {
+            type: 'check_in_confirmation',
+            data: {
+              recipient_email: data.user_email,
+              user_name: data.user_name,
+              event_title: tonightEvent.title,
+              check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+              app_url: 'https://district216.com',
+            },
+          },
+        }).catch((err: any) => console.warn('Check-in email failed:', err?.message));
+      }
       // No alert — the green border is the visual confirmation
     },
     onError: (err: any) => Alert.alert('Error', err.message),
+  });
+
+  // Add a guest pass for a member at tonight's event.
+  // Mirrors web addGuestMutation: increments counter, inserts guest_entries,
+  // and writes to event_check_ins so it shows up in Analytics.
+  const addGuestMutation = useMutation({
+    mutationFn: async ({ member, guestName }: any) => {
+      if (!tonightEvent?.id) throw new Error('No event tonight');
+      if (!member?.id) throw new Error('Member required');
+      const memberEmail = member.email || member.created_by;
+      const memberName = member.name || member.full_name || memberEmail;
+
+      const { error: rpcErr } = await supabase.rpc('increment_guests_used', { p_member_id: member.id });
+      if (rpcErr) throw new Error(rpcErr.message);
+
+      const { error: e1 } = await supabase.from('guest_entries').insert({
+        event_id: tonightEvent.id,
+        member_email: memberEmail,
+        member_name: memberName,
+        guest_name: guestName,
+        check_in_time: new Date().toISOString(),
+        status: 'checked_in',
+      });
+      if (e1) {
+        await supabase.rpc('decrement_guests_used', { p_member_id: member.id });
+        throw e1;
+      }
+
+      // Mirror to event_check_ins so analytics + counts pick it up.
+      await supabase.from('event_check_ins').insert({
+        event_id: tonightEvent.id,
+        user_email: `guest+${memberEmail}+${Date.now()}@d216.local`,
+        user_name: guestName,
+        check_in_method: 'manual',
+        check_in_time: new Date().toISOString(),
+        notes: `Guest of ${memberName}`,
+      });
+      return { guestName, memberName };
+    },
+    onSuccess: ({ guestName, memberName }: any) => {
+      queryClient.invalidateQueries({ queryKey: ['tonight-check-ins'] });
+      queryClient.invalidateQueries({ queryKey: ['staff-members'] });
+      Alert.alert('Guest Checked In', `${guestName} · guest of ${memberName}`);
+    },
+    onError: (err: any) => Alert.alert('Error', err.message),
+  });
+
+  // Add a comp at tonight's event sponsored by a member.
+  const addCompMutation = useMutation({
+    mutationFn: async ({ member, compName, reason }: any) => {
+      if (!tonightEvent?.id) throw new Error('No event tonight');
+      if (!member?.id) throw new Error('Member required');
+      const memberEmail = member.email || member.created_by;
+      const memberName = member.name || member.full_name || memberEmail;
+
+      const { error: rpcErr } = await supabase.rpc('increment_comps_used', { p_member_id: member.id });
+      if (rpcErr) throw new Error(rpcErr.message);
+
+      const { error: compErr } = await supabase.from('comps').insert({
+        event_id: tonightEvent.id,
+        name: compName,
+        email: null,
+        role: reason || 'VIP',
+        notes: `Comp of ${memberName} (${member.membership_tier || 'unknown'} member)`,
+        status: 'checked_in',
+        check_in_time: new Date().toISOString(),
+        approved_by: memberEmail,
+      });
+      if (compErr) {
+        await supabase.rpc('decrement_comps_used', { p_member_id: member.id });
+        throw compErr;
+      }
+
+      // Mirror to event_check_ins for analytics.
+      await supabase.from('event_check_ins').insert({
+        event_id: tonightEvent.id,
+        user_email: `comp+${memberEmail}+${Date.now()}@d216.local`,
+        user_name: compName,
+        check_in_time: new Date().toISOString(),
+        check_in_method: 'manual',
+        is_vip: true,
+        notes: `Comp of ${memberName}`,
+      });
+      return { compName, memberName };
+    },
+    onSuccess: ({ compName, memberName }: any) => {
+      queryClient.invalidateQueries({ queryKey: ['tonight-check-ins'] });
+      queryClient.invalidateQueries({ queryKey: ['staff-members'] });
+      Alert.alert('Comp Checked In', `${compName} · comp of ${memberName}`);
+    },
+    onError: (err: any) => Alert.alert('Error', err.message),
+  });
+
+  const promptAddGuestOrComp = (member: any) => {
+    if (!tonightEvent) {
+      Alert.alert('No Event Tonight', 'There are no events scheduled for today.');
+      return;
+    }
+    const guestsLeft = Math.max(0, (member.guests_remaining ?? 0) || 0);
+    const compsLeft = Math.max(0, (member.comps_remaining ?? 0) || 0);
+    const opts: any[] = [];
+    if (guestsLeft > 0) {
+      opts.push({
+        text: `Add Guest (${guestsLeft} left)`,
+        onPress: () => Alert.prompt(
+          'Add Guest',
+          `${member.name || member.full_name} · ${guestsLeft} guest pass${guestsLeft !== 1 ? 'es' : ''} left.\nEnter guest name:`,
+          (guestName?: string) => { if (guestName) addGuestMutation.mutate({ member, guestName }); }
+        ),
+      });
+    }
+    if (compsLeft > 0) {
+      opts.push({
+        text: `Add Comp (${compsLeft} left)`,
+        onPress: () => Alert.prompt(
+          'Add Comp',
+          `${member.name || member.full_name} · ${compsLeft} comp${compsLeft !== 1 ? 's' : ''} left this year.\nEnter comp recipient name:`,
+          (compName?: string) => { if (compName) addCompMutation.mutate({ member, compName, reason: 'VIP' }); }
+        ),
+      });
+    }
+    if (opts.length === 0) {
+      Alert.alert('No Passes Available', `${member.name || 'This member'} has no guest or comp passes remaining.`);
+      return;
+    }
+    opts.push({ text: 'Cancel', style: 'cancel' as const });
+    Alert.alert('Add to Check-in', member.name || member.full_name || 'Member', opts);
+  };
+
+  // Undo a member check-in for tonight's event.
+  const undoCheckInMutation = useMutation({
+    mutationFn: async (member: any) => {
+      const email = (member.email || member.created_by || '').toLowerCase();
+      if (!tonightEvent?.id || !email) throw new Error('Missing event or email');
+      const { error } = await supabase
+        .from('event_check_ins')
+        .delete()
+        .eq('event_id', tonightEvent.id)
+        .eq('user_email', email);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tonight-check-ins'] });
+      queryClient.invalidateQueries({ queryKey: ['staff-members'] });
+    },
+    onError: (err: any) => Alert.alert('Undo Failed', err.message),
   });
 
   const syncWordPressMutation = useMutation({
@@ -244,7 +422,7 @@ export default function StaffMembersScreen({ navigation, route }: any) {
     checkInMutation.mutate({
       event_id: tonightEvent.id,
       user_name: member.name || member.full_name || 'Member',
-      user_email: member.email || member.created_by || '',
+      user_email: email,
       check_in_time: new Date().toISOString(),
       check_in_method: 'manual',
     });
@@ -293,6 +471,7 @@ export default function StaffMembersScreen({ navigation, route }: any) {
     const memberRole = getMemberRole(member);
     const roleColor = ROLE_COLORS[memberRole] || COLORS.gray;
     const email = (member.email || member.created_by || '').toLowerCase();
+    const sub = subByEmail.get(email);
     const isCheckedIn = checkedInEmails.has(email);
     const rsvp = rsvpEmailMap.get(email);
     const hasTicket = !!rsvp;
@@ -364,6 +543,19 @@ export default function StaffMembersScreen({ navigation, route }: any) {
               {tierInfo && (
                 <Badge color={tierInfo.color}>{tierInfo.label}</Badge>
               )}
+              {sub && (
+                <View style={{
+                  backgroundColor: COLORS.success + '25',
+                  borderWidth: 1, borderColor: COLORS.success + '70',
+                  borderRadius: RADIUS.sm, paddingHorizontal: 6, paddingVertical: 2,
+                  flexDirection: 'row', alignItems: 'center', gap: 3,
+                }}>
+                  <Icon name="checkmark-circle" size={10} color={COLORS.success} />
+                  <Text style={{ color: COLORS.success, fontSize: 9, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                    {sub.billing_cycle === 'yearly' ? 'YEARLY' : 'SUB'}
+                  </Text>
+                </View>
+              )}
               {memberRole && memberRole !== 'member' && (
                 <Badge color={roleColor}>{memberRole}</Badge>
               )}
@@ -379,6 +571,43 @@ export default function StaffMembersScreen({ navigation, route }: any) {
                 >
                   <Icon name="person-add" size={12} color={COLORS.white} />
                   <Text style={{ color: COLORS.white, fontSize: 11, fontWeight: '700' }}>Check In</Text>
+                </TouchableOpacity>
+              )}
+              {!isCheckedIn && (
+                <TouchableOpacity
+                  onPress={() => promptAddGuestOrComp(member)}
+                  activeOpacity={0.7}
+                  style={{
+                    backgroundColor: COLORS.purple + '25',
+                    borderWidth: 1, borderColor: COLORS.purple + '60',
+                    borderRadius: RADIUS.sm, paddingHorizontal: 8, paddingVertical: 5,
+                    flexDirection: 'row', alignItems: 'center', gap: 3,
+                  }}
+                >
+                  <Icon name="add" size={14} color={COLORS.purple} />
+                </TouchableOpacity>
+              )}
+              {isCheckedIn && (
+                <TouchableOpacity
+                  onPress={() => Alert.alert(
+                    'Undo check-in',
+                    `Mark ${member.name || member.full_name || 'this member'} as not signed in?`,
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Undo', style: 'destructive', onPress: () => undoCheckInMutation.mutate(member) },
+                    ]
+                  )}
+                  activeOpacity={0.7}
+                  style={{
+                    backgroundColor: COLORS.warning + '22',
+                    borderWidth: 1, borderColor: COLORS.warning,
+                    borderRadius: RADIUS.sm, paddingHorizontal: 10, paddingVertical: 5,
+                    flexDirection: 'row', alignItems: 'center', gap: 4,
+                  }}
+                  disabled={undoCheckInMutation.isPending}
+                >
+                  <Icon name="close" size={12} color={COLORS.warning} />
+                  <Text style={{ color: COLORS.warning, fontSize: 11, fontWeight: '700' }}>Undo</Text>
                 </TouchableOpacity>
               )}
               <Icon name={isExpanded ? 'up' : 'down'} size={14} color={COLORS.textMuted} />
@@ -413,8 +642,25 @@ export default function StaffMembersScreen({ navigation, route }: any) {
                 onPress={() => navigation.navigate('MemberProfile', { member })} />
               <QuickAction icon="users" color={COLORS.warning} label="Role"
                 onPress={() => setShowRolePicker(member)} />
-              <QuickAction icon="calendar" color={COLORS.success} label="Check In"
-                onPress={() => handleCheckIn(member)} />
+              <QuickAction
+                icon={isCheckedIn ? 'close' : 'calendar'}
+                color={isCheckedIn ? COLORS.warning : COLORS.success}
+                label={isCheckedIn ? 'Undo In' : 'Check In'}
+                onPress={() => {
+                  if (isCheckedIn) {
+                    Alert.alert(
+                      'Undo check-in',
+                      `Mark ${member.name || member.full_name || 'this member'} as not signed in?`,
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Undo', style: 'destructive', onPress: () => undoCheckInMutation.mutate(member) },
+                      ]
+                    );
+                  } else {
+                    handleCheckIn(member);
+                  }
+                }}
+              />
               <QuickAction icon="checklist" color={COLORS.cyan} label="Task"
                 onPress={() => handleAssignTask(member)} />
               <QuickAction icon="membership" color={COLORS.tierMarquee} label="Tier"

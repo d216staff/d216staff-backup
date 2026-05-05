@@ -36,32 +36,106 @@ export default function StaffSyncScreen({ navigation }: any) {
     Alert.alert(`${title}`, parts.length ? parts.join('\n') : 'Sync completed successfully');
   };
 
+  const logSync = async (
+    source: string,
+    status: 'success' | 'failure',
+    startedAt: number,
+    extra: Record<string, any> = {},
+  ) => {
+    try {
+      await supabase.rpc('log_sync_run', {
+        p_source: source,
+        p_status: status,
+        p_trigger: 'manual',
+        p_duration_ms: Date.now() - startedAt,
+        p_initiated_by: user?.email || null,
+        ...extra,
+      });
+    } catch (e) {
+      // best-effort logging only
+    }
+  };
+
   const syncWordPressMutation = useMutation({
-    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('sync-wordpress', { body: {} }); if (error) throw error; return data; },
+    mutationFn: async () => {
+      const startedAt = Date.now();
+      try {
+        const { data, error } = await supabase.functions.invoke('syncWordPress', { body: {} });
+        if (error) throw error;
+        await logSync('wordpress', 'success', startedAt, {
+          p_records_seen: data?.synced ?? null,
+          p_records_created: data?.created ?? null,
+          p_records_updated: data?.updated ?? null,
+          p_details: data || null,
+        });
+        return data;
+      } catch (e: any) {
+        await logSync('wordpress', 'failure', startedAt, { p_error: String(e?.message || e) });
+        throw e;
+      }
+    },
     onSuccess: (result) => showSyncResult('WordPress Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncCircleMutation = useMutation({
-    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('sync-circle', { body: {} }); if (error) throw error; return data; },
+    mutationFn: async () => {
+      const startedAt = Date.now();
+      try {
+        const { data, error } = await supabase.functions.invoke('syncCircleSo', { body: {} });
+        if (error) throw error;
+        await logSync('circle', 'success', startedAt, {
+          p_records_seen: data?.synced ?? null,
+          p_records_created: data?.created ?? null,
+          p_records_updated: data?.updated ?? null,
+          p_details: data || null,
+        });
+        return data;
+      } catch (e: any) {
+        await logSync('circle', 'failure', startedAt, { p_error: String(e?.message || e) });
+        throw e;
+      }
+    },
     onSuccess: (result) => showSyncResult('Circle.so Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncEventbriteMutation = useMutation({
-    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('sync-eventbrite', { body: {} }); if (error) throw error; return data; },
+    mutationFn: async () => {
+      const startedAt = Date.now();
+      try {
+        const { data, error } = await supabase.functions.invoke('sync-eventbrite', { body: {} });
+        if (error) throw error;
+        await logSync('eventbrite', 'success', startedAt, { p_details: data || null });
+        return data;
+      } catch (e: any) {
+        await logSync('eventbrite', 'failure', startedAt, { p_error: String(e?.message || e) });
+        throw e;
+      }
+    },
     onSuccess: (result) => showSyncResult('Eventbrite Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncHumanitixMutation = useMutation({
-    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('sync-humanitix', { body: {} }); if (error) throw error; return data; },
+    mutationFn: async () => {
+      const startedAt = Date.now();
+      try {
+        const { data, error } = await supabase.functions.invoke('syncHumanitix', { body: {} });
+        if (error) throw error;
+        await logSync('humanitix', 'success', startedAt, { p_details: data || null });
+        return data;
+      } catch (e: any) {
+        await logSync('humanitix', 'failure', startedAt, { p_error: String(e?.message || e) });
+        throw e;
+      }
+    },
     onSuccess: (result) => showSyncResult('Humanitix Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
   const syncScheduledMutation = useMutation({
-    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('scheduled-sync-circle', { body: {} }); if (error) throw error; return data; },
+    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('scheduledSyncCircle', { body: {} }); if (error) throw error; return data; },
     onSuccess: (result) => showSyncResult('Circle Scheduled Sync', result),
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });

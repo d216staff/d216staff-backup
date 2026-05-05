@@ -271,34 +271,32 @@ export default function AdminScreen({ navigation }: any) {
         </Card>
       </TouchableOpacity>
 
-      {/* ═══ Sync Settings Card ═══ */}
+      {/* ═══ Analytics Card ═══ */}
       <TouchableOpacity
-        onPress={() => navigation.navigate('StaffSync')}
+        onPress={() => navigation.navigate('Analytics')}
         activeOpacity={0.8}
       >
         <Card style={{ marginBottom: SPACING.xl, padding: SPACING.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{
               width: 44, height: 44, borderRadius: 22,
-              backgroundColor: COLORS.cyan + '25', alignItems: 'center', justifyContent: 'center',
+              backgroundColor: COLORS.purple + '25', alignItems: 'center', justifyContent: 'center',
               marginRight: SPACING.md,
             }}>
-              <Icon name="sync" size={22} color={COLORS.cyan} />
+              <Icon name="bar-chart" size={22} color={COLORS.purple} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: 'bold' }}>Sync Settings</Text>
-              <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>External service integrations</Text>
+              <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: 'bold' }}>Analytics</Text>
+              <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>Live KPIs · sync health · revenue</Text>
             </View>
-            <Icon name="forward" size={18} color={COLORS.textMuted} />
-          </View>
-          <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
-            <QuickAction icon="logo-wordpress" color={COLORS.blue} label="WordPress" onPress={() => navigation.navigate('StaffSync')} />
-            <QuickAction icon="people-circle" color={COLORS.purple} label="Circle" onPress={() => navigation.navigate('StaffSync')} />
-            <QuickAction icon="ticket" color={COLORS.orange} label="Eventbrite" onPress={() => navigation.navigate('StaffSync')} />
-            <QuickAction icon="calendar" color={COLORS.success} label="Humanitix" onPress={() => navigation.navigate('StaffSync')} />
+            <Icon name="chevron-forward" size={20} color={COLORS.textMuted} />
           </View>
         </Card>
       </TouchableOpacity>
+
+      {/* Sync runs automatically via cron (cron-tickets every 30m, cron-circle every 6h)
+          and on-demand via webhooks. Manual sync UI was removed — health is visible
+          in Analytics > Integration Health. */}
 
       {/* ═══ ACCESS CONTROL SECTION ═══ */}
       <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.sm }}>

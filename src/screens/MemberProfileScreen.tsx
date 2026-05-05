@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity, TextInput, Modal, Alert, Share } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
@@ -10,6 +11,7 @@ import { Icon } from '../components/ui/Icon';
 import { HeaderBack, LoadingScreen } from '../components/ui/Common';
 import { GUEST_LIMITS } from '../lib/membership';
 import { format, formatDistanceToNow } from 'date-fns';
+import Toast from 'react-native-toast-message';
 
 const TIER_INFO: Record<string, { label: string; color: string }> = {
   online: { label: 'Online', color: COLORS.tierOnline },
@@ -28,12 +30,21 @@ const ACTIVITY_ICONS: Record<string, { icon: string; color: string }> = {
   volunteer: { icon: 'star', color: COLORS.warning },
 };
 
-const TABS = ['Activity', 'Events', 'Orders', 'Billing'] as const;
+const TABS = ['Activity', 'Events', 'Orders', 'Billing', 'Audit'] as const;
 
 export default function MemberProfileScreen({ navigation, route }: any) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const member = route?.params?.member;
   const [activeTab, setActiveTab] = useState<typeof TABS[number]>('Activity');
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [messageSubject, setMessageSubject] = useState('');
+  const [messageBody, setMessageBody] = useState('');
+  const [notesDraft, setNotesDraft] = useState<string | null>(null);
+
+  const role = (user?.role || 'member').toLowerCase();
+  const isManagerUp = role === 'admin' || role === 'manager';
+  const isAdmin = role === 'admin';
 
   const email = (member?.email || member?.created_by || '').toLowerCase();
 
@@ -80,6 +91,22 @@ export default function MemberProfileScreen({ navigation, route }: any) {
     enabled: !!email,
   });
 
+  // Admin audit log (manager+ only). Table may be missing on older envs.
+  const { data: auditLog = [], refetch: rAu } = useQuery({
+    queryKey: ['mp-audit', email],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('admin_audit_log')
+        .select('*')
+        .or(`subject_email.eq.${email},actor_email.eq.${email}`)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) return [];
+      return data || [];
+    },
+    enabled: !!email && (role === 'admin' || role === 'manager'),
+  });
+
   // ── Event name lookup ──
   const allEventIds = useMemo(() => [...new Set([
     ...checkIns.map((c: any) => c.event_id),
@@ -102,7 +129,84 @@ export default function MemberProfileScreen({ navigation, route }: any) {
   const eventMap = useMemo(() => Object.fromEntries(events.map((e: any) => [e.id, e])), [events]);
   const getEventName = (id: string) => (eventMap as any)[id]?.title || id?.substring(0, 8) || 'Unknown';
 
-  const refetchAll = () => { rCi(); rRs(); rOr(); rGe(); rCo(); rSu(); rVo(); };
+  const refetchAll = () => { rCi(); rRs(); rOr(); rGe(); rCo(); rSu(); rVo(); rAu(); };
+
+  // ── Admin mutations ──
+  const setTierMutation = useMutation({
+    mutationFn: async (tier: string) => {
+      const { error } = await supabase.from('members').update({ membership_tier: tier }).eq('id', member.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      Toast.show({ type: 'success', text1: 'Tier updated', position: 'top' });
+      queryClient.invalidateQueries({ queryKey: ['members'] });
+      navigation.setParams?.({ member: { ...member, membership_tier: lastTierRef.current } });
+    },
+    onError: (e: any) => Toast.show({ type: 'error', text1: 'Update failed', text2: e?.message, position: 'top' }),
+  });
+  const lastTierRef = React.useRef(member?.membership_tier);
+
+  const setRoleMutation = useMutation({
+    mutationFn: async (newRole: string) => {
+      const { error } = await supabase.rpc('admin_set_user_role', {
+        p_email: email,
+        p_role: newRole,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      Toast.show({ type: 'success', text1: 'Role updated', position: 'top' });
+      queryClient.invalidateQueries({ queryKey: ['members'] });
+    },
+    onError: (e: any) => Toast.show({ type: 'error', text1: 'Update failed', text2: e?.message, position: 'top' }),
+  });
+
+  const saveNotesMutation = useMutation({
+    mutationFn: async (notes: string) => {
+      const { error } = await supabase.from('members').update({ admin_notes: notes }).eq('id', member.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      Toast.show({ type: 'success', text1: 'Notes saved', position: 'top' });
+      setNotesDraft(null);
+      queryClient.invalidateQueries({ queryKey: ['members'] });
+    },
+    onError: (e: any) => Toast.show({ type: 'error', text1: 'Save failed', text2: e?.message, position: 'top' }),
+  });
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async ({ subject, message }: { subject: string; message: string }) => {
+      if (!email || email.endsWith('@d216.local')) throw new Error('No real email on file');
+      await supabase.from('notifications').insert({
+        recipient_email: email,
+        type: 'message',
+        channel: 'email',
+        title: subject,
+        message,
+        from_email: user?.email,
+      });
+      const { error } = await supabase.functions.invoke('send-email', {
+        body: {
+          type: 'direct_message',
+          data: {
+            recipient_email: email,
+            user_name: member?.full_name || email,
+            subject,
+            message,
+            from_name: user?.full_name || 'District 216',
+          },
+        },
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      Toast.show({ type: 'success', text1: 'Message sent', position: 'top' });
+      setMessageOpen(false);
+      setMessageSubject('');
+      setMessageBody('');
+    },
+    onError: (e: any) => Toast.show({ type: 'error', text1: 'Send failed', text2: e?.message, position: 'top' }),
+  });
 
   // ── Stats ──
   const totalSpent = orders.reduce((s: number, o: any) => s + (o.total || 0), 0);
@@ -156,6 +260,42 @@ export default function MemberProfileScreen({ navigation, route }: any) {
     );
   }
 
+  // Copy email to clipboard.
+  const handleCopyEmail = async () => {
+    if (!email) return;
+    try {
+      await Clipboard.setStringAsync(email);
+      Toast.show({ type: 'success', text1: 'Email copied', position: 'top' });
+    } catch {
+      Toast.show({ type: 'error', text1: 'Copy failed', position: 'top' });
+    }
+  };
+
+  // Build a CSV of the unified history and hand off to native Share.
+  const handleExportHistory = async () => {
+    const escape = (v: any) => {
+      const s = v == null ? '' : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const headers = ['date', 'type', 'title', 'detail', 'meta'];
+    const rows = timeline.map((t: any) => ({
+      date: t.date ? new Date(t.date).toISOString() : '',
+      type: t.type,
+      title: t.title,
+      detail: t.detail,
+      meta: t.meta || '',
+    }));
+    const csv = [headers.join(','), ...rows.map((r: any) => headers.map((h) => escape((r as any)[h])).join(','))].join('\n');
+    try {
+      await Share.share({
+        title: `D216 history — ${member.full_name || email}`,
+        message: csv,
+      });
+    } catch {
+      /* user cancelled */
+    }
+  };
+
   const tier = TIER_INFO[member.membership_tier];
   const activeSub = subscriptions.find((s: any) => s.status === 'active');
   const initials = (member.full_name || member.name || '?').split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase();
@@ -195,10 +335,15 @@ export default function MemberProfileScreen({ navigation, route }: any) {
               </View>
 
               <View style={{ marginTop: SPACING.sm, gap: 2 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <TouchableOpacity
+                  onPress={handleCopyEmail}
+                  activeOpacity={0.7}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                >
                   <Icon name="mail" size={13} color={COLORS.textSecondary} />
                   <Text style={{ color: COLORS.textMuted, fontSize: 12 }}>{email}</Text>
-                </View>
+                  <Icon name="copy" size={11} color={COLORS.textMuted} />
+                </TouchableOpacity>
                 {member.phone && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Icon name="call" size={13} color={COLORS.textSecondary} />
@@ -274,6 +419,110 @@ export default function MemberProfileScreen({ navigation, route }: any) {
           </Card>
         )}
 
+        {/* Admin tools (manager+) */}
+        {isManagerUp && (
+          <Card style={{ padding: SPACING.md, marginBottom: SPACING.lg, borderColor: COLORS.primary + '40', borderWidth: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: SPACING.sm }}>
+              <Icon name="shield-checkmark" size={14} color={COLORS.primary} />
+              <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 12, letterSpacing: 0.5 }}>ADMIN TOOLS</Text>
+            </View>
+
+            {/* Tier */}
+            <Text style={{ color: COLORS.textMuted, fontSize: 10, textTransform: 'uppercase', marginBottom: 4 }}>Tier</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: SPACING.md }}>
+              {(['online', 'tdh', 'marquee', 'business'] as const).map(t => {
+                const active = (member?.membership_tier || '').toLowerCase() === t;
+                return (
+                  <TouchableOpacity
+                    key={t}
+                    onPress={() => { lastTierRef.current = t; setTierMutation.mutate(t); }}
+                    disabled={setTierMutation.isPending}
+                    style={{
+                      paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.pill,
+                      backgroundColor: active ? COLORS.primary : COLORS.primary + '20',
+                    }}
+                  >
+                    <Text style={{ color: COLORS.white, fontSize: 11, fontWeight: active ? '700' : '500' }}>
+                      {TIER_INFO[t]?.label || t}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Role (admin only) */}
+            {isAdmin && (
+              <>
+                <Text style={{ color: COLORS.textMuted, fontSize: 10, textTransform: 'uppercase', marginBottom: 4 }}>Role</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: SPACING.md }}>
+                  {(['member', 'volunteer', 'staff', 'manager', 'admin'] as const).map(r => {
+                    const active = (member?.user_role || member?.role || 'member').toLowerCase() === r;
+                    return (
+                      <TouchableOpacity
+                        key={r}
+                        onPress={() => {
+                          Alert.alert('Change role', `Set ${email} to ${r}?`, [
+                            { text: 'Cancel', style: 'cancel' },
+                            { text: 'Confirm', onPress: () => setRoleMutation.mutate(r) },
+                          ]);
+                        }}
+                        disabled={setRoleMutation.isPending}
+                        style={{
+                          paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.pill,
+                          backgroundColor: active ? COLORS.warning : COLORS.warning + '20',
+                        }}
+                      >
+                        <Text style={{ color: COLORS.white, fontSize: 11, fontWeight: active ? '700' : '500' }}>{r}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+
+            {/* Send message */}
+            <TouchableOpacity
+              onPress={() => setMessageOpen(true)}
+              style={{
+                backgroundColor: COLORS.primary, padding: SPACING.sm, borderRadius: RADIUS.md,
+                flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: SPACING.sm,
+              }}
+            >
+              <Icon name="send" size={14} color={COLORS.white} />
+              <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 13 }}>Send message + email</Text>
+            </TouchableOpacity>
+
+            {/* Notes */}
+            <Text style={{ color: COLORS.textMuted, fontSize: 10, textTransform: 'uppercase', marginBottom: 4 }}>Internal notes</Text>
+            <TextInput
+              value={notesDraft ?? member?.admin_notes ?? ''}
+              onChangeText={setNotesDraft}
+              multiline
+              placeholder="Notes visible to staff only"
+              placeholderTextColor={COLORS.textMuted}
+              style={{
+                backgroundColor: COLORS.background, color: COLORS.white,
+                borderRadius: RADIUS.md, padding: SPACING.sm, minHeight: 60,
+                borderWidth: 1, borderColor: COLORS.border, fontSize: 13,
+              }}
+            />
+            {notesDraft !== null && notesDraft !== (member?.admin_notes || '') && (
+              <TouchableOpacity
+                onPress={() => saveNotesMutation.mutate(notesDraft)}
+                disabled={saveNotesMutation.isPending}
+                style={{
+                  marginTop: 6, paddingVertical: 6, borderRadius: RADIUS.md,
+                  backgroundColor: COLORS.success, alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 12 }}>
+                  {saveNotesMutation.isPending ? 'Saving…' : 'Save notes'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </Card>
+        )}
+
         {/* Tabs */}
         <View style={{ flexDirection: 'row', gap: 6, marginBottom: SPACING.lg }}>
           {TABS.map(tab => (
@@ -306,7 +555,18 @@ export default function MemberProfileScreen({ navigation, route }: any) {
               <Text style={{ color: COLORS.textMuted, marginTop: SPACING.sm }}>No activity yet</Text>
             </Card>
           ) : (
-            timeline.map((item, i) => {
+            <>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.sm }}>
+                <Text style={{ color: COLORS.textMuted, fontSize: 11 }}>
+                  {timeline.length} event{timeline.length === 1 ? '' : 's'}
+                </Text>
+                <TouchableOpacity onPress={handleExportHistory} activeOpacity={0.7}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary + '20' }}>
+                  <Icon name="share-outline" size={12} color={COLORS.primary} />
+                  <Text style={{ color: COLORS.primary, fontSize: 11, fontWeight: '600' }}>Export CSV</Text>
+                </TouchableOpacity>
+              </View>
+              {timeline.map((item, i) => {
               const ai = ACTIVITY_ICONS[item.type] || { icon: 'ellipse', color: COLORS.textMuted };
               return (
                 <Card key={i} style={{ padding: SPACING.md, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: SPACING.md }}>
@@ -335,7 +595,8 @@ export default function MemberProfileScreen({ navigation, route }: any) {
                   )}
                 </Card>
               );
-            })
+            })}
+            </>
           )
         )}
 
@@ -452,6 +713,62 @@ export default function MemberProfileScreen({ navigation, route }: any) {
           )
         )}
 
+        {activeTab === 'Audit' && (
+          !isManagerUp ? (
+            <Card style={{ padding: SPACING.xxl, alignItems: 'center' }}>
+              <Icon name="lock-closed" size={32} color={COLORS.textMuted} />
+              <Text style={{ color: COLORS.textMuted, marginTop: SPACING.sm }}>
+                Audit log is staff-only.
+              </Text>
+            </Card>
+          ) : auditLog.length === 0 ? (
+            <Card style={{ padding: SPACING.xxl, alignItems: 'center' }}>
+              <Icon name="document-text" size={32} color={COLORS.textMuted} />
+              <Text style={{ color: COLORS.textMuted, marginTop: SPACING.sm }}>
+                No admin actions recorded for this member.
+              </Text>
+            </Card>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.sm }}>
+                <Text style={{ color: COLORS.textMuted, fontSize: 11 }}>
+                  {auditLog.length} record{auditLog.length === 1 ? '' : 's'}
+                </Text>
+                <TouchableOpacity onPress={handleExportHistory} activeOpacity={0.7}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary + '20' }}>
+                  <Icon name="share-outline" size={12} color={COLORS.primary} />
+                  <Text style={{ color: COLORS.primary, fontSize: 11, fontWeight: '600' }}>Export history CSV</Text>
+                </TouchableOpacity>
+              </View>
+              {auditLog.map((entry: any) => (
+                <Card key={entry.id} style={{ padding: SPACING.md, marginBottom: 4 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: SPACING.sm }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 13 }}>
+                        {(entry.action || 'action').replace(/_/g, ' ')}
+                      </Text>
+                      <Text style={{ color: COLORS.textMuted, fontSize: 11, marginTop: 2 }} numberOfLines={3}>
+                        {entry.actor_email ? `by ${entry.actor_email}` : ''}
+                        {entry.subject_email ? `${entry.actor_email ? ' → ' : ''}${entry.subject_email}` : ''}
+                      </Text>
+                      {entry.metadata && Object.keys(entry.metadata || {}).length > 0 && (
+                        <Text style={{ color: COLORS.textMuted, fontSize: 10, marginTop: 4, fontFamily: 'Menlo' }} numberOfLines={3}>
+                          {JSON.stringify(entry.metadata)}
+                        </Text>
+                      )}
+                    </View>
+                    {entry.created_at && (
+                      <Text style={{ color: COLORS.textMuted, fontSize: 10 }}>
+                        {format(new Date(entry.created_at), 'MMM d, h:mm a')}
+                      </Text>
+                    )}
+                  </View>
+                </Card>
+              ))}
+            </>
+          )
+        )}
+
         {/* Notes */}
         {member.notes ? (
           <Card style={{ padding: SPACING.md, marginTop: SPACING.lg }}>
@@ -462,6 +779,63 @@ export default function MemberProfileScreen({ navigation, route }: any) {
           </Card>
         ) : null}
       </ScrollView>
+
+      {/* Send Message Modal */}
+      <Modal visible={messageOpen} transparent animationType="slide" onRequestClose={() => setMessageOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' }}>
+          <View style={{
+            backgroundColor: COLORS.card, padding: SPACING.lg, borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl,
+          }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md }}>
+              <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: '700' }}>
+                Message {member?.full_name || email}
+              </Text>
+              <TouchableOpacity onPress={() => setMessageOpen(false)}>
+                <Icon name="close" size={22} color={COLORS.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              value={messageSubject}
+              onChangeText={setMessageSubject}
+              placeholder="Subject"
+              placeholderTextColor={COLORS.textMuted}
+              style={{
+                backgroundColor: COLORS.background, color: COLORS.white,
+                padding: SPACING.sm, borderRadius: RADIUS.md, marginBottom: SPACING.sm,
+                borderWidth: 1, borderColor: COLORS.border,
+              }}
+            />
+            <TextInput
+              value={messageBody}
+              onChangeText={setMessageBody}
+              placeholder="Message"
+              placeholderTextColor={COLORS.textMuted}
+              multiline
+              style={{
+                backgroundColor: COLORS.background, color: COLORS.white,
+                padding: SPACING.sm, borderRadius: RADIUS.md, minHeight: 120,
+                borderWidth: 1, borderColor: COLORS.border, textAlignVertical: 'top',
+              }}
+            />
+            <Text style={{ color: COLORS.textMuted, fontSize: 11, marginTop: 6 }}>
+              Sends in-app notification + email via hello@district216.com.
+            </Text>
+            <TouchableOpacity
+              onPress={() => sendMessageMutation.mutate({ subject: messageSubject.trim(), message: messageBody.trim() })}
+              disabled={!messageSubject.trim() || !messageBody.trim() || sendMessageMutation.isPending}
+              style={{
+                marginTop: SPACING.md, paddingVertical: 12, borderRadius: RADIUS.md,
+                backgroundColor: COLORS.primary, alignItems: 'center',
+                opacity: !messageSubject.trim() || !messageBody.trim() || sendMessageMutation.isPending ? 0.5 : 1,
+              }}
+            >
+              <Text style={{ color: COLORS.white, fontWeight: '700' }}>
+                {sendMessageMutation.isPending ? 'Sending…' : 'Send'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

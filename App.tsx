@@ -34,6 +34,7 @@ import VendorManagementScreen from './src/screens/VendorManagementScreen';
 import StaffVenuesScreen from './src/screens/StaffVenuesScreen';
 import StaffVolunteerManagementScreen from './src/screens/StaffVolunteerManagementScreen';
 import StaffSyncScreen from './src/screens/StaffSyncScreen';
+import AnalyticsScreen from './src/screens/AnalyticsScreen';
 import MemberProfileScreen from './src/screens/MemberProfileScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 import CommunityScreen from './src/screens/CommunityScreen';
@@ -221,6 +222,7 @@ function AppNavigator() {
       <Stack.Screen name="AdminSubscriptions" component={withSafeArea(AdminSubscriptionsScreen)} />
       <Stack.Screen name="GoogleCalendar" component={withSafeArea(GoogleCalendarScreen)} />
       <Stack.Screen name="StaffSync" component={withSafeArea(StaffSyncScreen)} />
+      <Stack.Screen name="Analytics" component={withSafeArea(AnalyticsScreen)} />
     </Stack.Navigator>
   );
 }

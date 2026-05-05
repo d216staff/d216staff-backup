@@ -42,6 +42,8 @@ FUNCTIONS=(
   humanitix-webhook
   wordpress-webhook
   concierge-chat
+  admin-setup
+  send-push-notification
 )
 
 DEPLOYED=0

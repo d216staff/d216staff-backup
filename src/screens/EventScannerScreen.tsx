@@ -1,15 +1,17 @@
-import React, { useState, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Vibration, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Text, StyleSheet, Animated, Vibration, ScrollView, TouchableOpacity, Modal, FlatList } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
+import feedback from '../lib/feedback';
 import { COLORS, SPACING, RADIUS } from '../lib/theme';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
 import { useTonightEvent } from '../hooks/useTonightEvent';
+import { enqueueCheckIn, drainQueue, getQueueSize } from '../lib/offlineCheckInQueue';
 
 /**
  * EventScannerScreen — robust ticket QR/barcode scanner.
@@ -19,8 +21,12 @@ import { useTonightEvent } from '../hooks/useTonightEvent';
  *   2. Humanitix ticket reference (e.g. "HX-XXXX") — looked up via rsvps.check_in_code
  *   3. D216 in-app JSON QR ({ rsvp_id, event_id, email })
  *
- * Optional route param `event` overrides "tonight's event" so staff can
- * scan tickets for any specific event from EventDetail.
+ * Event resolution order (no need to pick beforehand):
+ *   * route.params.event  — explicit override from EventDetail
+ *   * tonight's event    — auto-detected by date / is_tonight_list flag
+ *   * staff picker       — modal listing upcoming events when neither exists
+ *   * QR-driven         — D216 JSON with event_id auto-selects; barcode auto-selects
+ *                        when there's exactly one matching upcoming event
  */
 export default function EventScannerScreen({ navigation, route }: any) {
   const { user } = useAuth();
@@ -32,7 +38,67 @@ export default function EventScannerScreen({ navigation, route }: any) {
   const [scanLog, setScanLog] = useState<Array<{ ok: boolean; name: string; ticket?: string; time: string }>>([]);
 
   const { data: tonightEvent } = useTonightEvent();
-  const event = route?.params?.event || tonightEvent;
+  // Local override lets staff change event mid-session, or pick one when
+  // there's no tonight event configured.
+  const [overrideEvent, setOverrideEvent] = useState<any>(null);
+  const [showPicker, setShowPicker] = useState(false);
+  const event = overrideEvent || route?.params?.event || tonightEvent;
+
+  // Upcoming events for the picker + cross-event barcode search.
+  const { data: upcomingEvents = [] } = useQuery({
+    queryKey: ['scanner-upcoming-events'],
+    queryFn: async () => {
+      const since = new Date();
+      since.setHours(0, 0, 0, 0);
+      const horizon = new Date();
+      horizon.setDate(horizon.getDate() + 60);
+      const { data } = await supabase
+        .from('events')
+        .select('id, title, date, eventbrite_id, humanitix_id, image_url, is_tonight_list')
+        .gte('date', since.toISOString())
+        .lte('date', horizon.toISOString())
+        .order('date', { ascending: true })
+        .limit(50);
+      return data ?? [];
+    },
+    staleTime: 60_000,
+  });
+
+  // If staff first opens the scanner with no resolvable event, surface the picker automatically.
+  useEffect(() => {
+    if (!event && upcomingEvents.length > 0) setShowPicker(true);
+  }, [event, upcomingEvents.length]);
+
+  // Offline check-in queue: track size + auto-drain on mount and periodically.
+  const [queueSize, setQueueSize] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = async () => {
+      const n = await getQueueSize();
+      if (!cancelled) setQueueSize(n);
+    };
+    const tryDrain = async () => {
+      const before = await getQueueSize();
+      if (before === 0) { if (!cancelled) setQueueSize(0); return; }
+      const res = await drainQueue();
+      if (cancelled) return;
+      setQueueSize(res.remaining);
+      if (res.sent > 0) {
+        Toast.show({
+          type: 'success',
+          text1: `Synced ${res.sent} queued check-in${res.sent === 1 ? '' : 's'}`,
+          position: 'top',
+          visibilityTime: 1800,
+        });
+        queryClient.invalidateQueries({ queryKey: ['scanner-live-count'] });
+        queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] });
+      }
+    };
+    refresh();
+    tryDrain();
+    const interval = setInterval(tryDrain, 30_000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [queryClient]);
 
   // Live count of check-ins for this event (auto-refreshes every 10s)
   const { data: liveCheckIns = [] } = useQuery({
@@ -60,51 +126,73 @@ export default function EventScannerScreen({ navigation, route }: any) {
 
   const checkInMutation = useMutation({
     mutationFn: async (code: string) => {
-      if (!event) throw new Error('No active event');
       const trimmed = code.trim();
       let rsvp: any = null;
+      // Resolve the event: caller may pass `event` from outer scope, but we
+      // also try to discover it from the QR itself when no event is set.
+      let resolvedEvent: any = event;
 
-      // 1) JSON (D216 in-app QR)
+      // 1) JSON (D216 in-app QR) — auto-resolves event_id even without tonight event.
       try {
         const parsed = JSON.parse(trimmed);
         const id = parsed.rsvp_id || parsed.id;
         if (id) {
           const { data } = await supabase.from('rsvps').select('*').eq('id', id).limit(1);
-          if (data && data.length) rsvp = data[0];
+          if (data && data.length) {
+            rsvp = data[0];
+            if (!resolvedEvent && rsvp.event_id) {
+              const { data: ev } = await supabase
+                .from('events').select('*').eq('id', rsvp.event_id).limit(1);
+              if (ev && ev.length) resolvedEvent = ev[0];
+            }
+          }
         }
       } catch {
         /* not JSON, fall through */
       }
 
-      // 2) Plain barcode → check_in_code lookup (Eventbrite, Humanitix)
+      // 2) Plain barcode → check_in_code lookup
       if (!rsvp) {
-        const { data } = await supabase
-          .from('rsvps')
-          .select('*')
-          .eq('event_id', event.id)
-          .eq('check_in_code', trimmed)
-          .limit(1);
-        if (data && data.length) rsvp = data[0];
+        // If we already know the event, scope to it. Otherwise search across
+        // all upcoming events to auto-pick.
+        let q = supabase.from('rsvps').select('*').eq('check_in_code', trimmed).limit(5);
+        if (resolvedEvent) q = q.eq('event_id', resolvedEvent.id);
+        const { data } = await q;
+        if (data && data.length) {
+          if (!resolvedEvent) {
+            // Filter to upcoming events only.
+            const upcomingIds = new Set(upcomingEvents.map((e: any) => e.id));
+            const matches = data.filter((r: any) => upcomingIds.has(r.event_id));
+            if (matches.length === 1) {
+              rsvp = matches[0];
+              const ev = upcomingEvents.find((e: any) => e.id === rsvp.event_id);
+              if (ev) resolvedEvent = ev;
+            } else if (matches.length > 1) {
+              throw new Error('Ticket matches multiple events — pick one with "Change event"');
+            }
+          } else {
+            rsvp = data[0];
+          }
+        }
       }
 
       // 3) Suffix fallback (some QR readers prepend characters)
-      if (!rsvp) {
+      if (!rsvp && resolvedEvent) {
         const { data } = await supabase
           .from('rsvps')
           .select('*')
-          .eq('event_id', event.id)
+          .eq('event_id', resolvedEvent.id)
           .ilike('check_in_code', `%${trimmed}%`)
           .limit(1);
         if (data && data.length) rsvp = data[0];
       }
 
       // 4) On-demand Eventbrite API lookup (no webhook needed)
-      if (!rsvp && (event as any).eventbrite_id) {
+      if (!rsvp && resolvedEvent && (resolvedEvent as any).eventbrite_id) {
         const { data: lookup, error: lookupErr } = await supabase.functions.invoke('sync-eventbrite', {
-          body: { event_id: event.id, mode: 'lookup_barcode', barcode: trimmed },
+          body: { event_id: resolvedEvent.id, mode: 'lookup_barcode', barcode: trimmed },
         });
         if (lookupErr) {
-          // Surface a clearer error if the function rejected
           throw new Error(lookupErr.message || 'Eventbrite lookup failed');
         }
         if (lookup?.found && lookup.cancelled) {
@@ -116,6 +204,9 @@ export default function EventScannerScreen({ navigation, route }: any) {
         }
       }
 
+      if (!resolvedEvent) {
+        throw new Error('No event selected — tap "Pick event" then scan');
+      }
       if (!rsvp) throw new Error('Ticket not found for this event');
       if (rsvp.status === 'cancelled' || rsvp.status === 'refunded') {
         throw new Error(`Ticket is ${rsvp.status}`);
@@ -125,7 +216,7 @@ export default function EventScannerScreen({ navigation, route }: any) {
       const { data: existing } = await supabase
         .from('event_check_ins')
         .select('id')
-        .eq('event_id', event.id)
+        .eq('event_id', resolvedEvent.id)
         .eq('user_email', rsvp.user_email || '')
         .is('checked_out_at', null)
         .limit(1);
@@ -133,33 +224,84 @@ export default function EventScannerScreen({ navigation, route }: any) {
         throw new Error(`${rsvp.user_name || 'Guest'} already checked in`);
       }
 
-      const { error: ciErr } = await supabase.from('event_check_ins').insert({
-        event_id: event.id,
+      const checkInPayload = {
+        event_id: resolvedEvent.id,
         user_name: rsvp.user_name || 'Guest',
         user_email: rsvp.user_email || '',
         check_in_method: 'qr_code',
         check_in_time: new Date().toISOString(),
-      });
-      if (ciErr) throw ciErr;
+      };
 
-      await supabase.from('rsvps').update({ status: 'checked_in' }).eq('id', rsvp.id);
+      let queuedOffline = false;
+      try {
+        const { error: ciErr } = await supabase.from('event_check_ins').insert(checkInPayload);
+        if (ciErr) {
+          // Network/transient errors → queue offline so the scan isn't lost.
+          const msg = String(ciErr.message || '').toLowerCase();
+          if (msg.includes('network') || msg.includes('fetch') || msg.includes('timeout')) {
+            await enqueueCheckIn({ ...checkInPayload, rsvp_id: rsvp.id ?? null });
+            queuedOffline = true;
+          } else {
+            throw ciErr;
+          }
+        }
+      } catch (e: any) {
+        const msg = String(e?.message || '').toLowerCase();
+        if (msg.includes('network') || msg.includes('fetch') || msg.includes('timeout')) {
+          await enqueueCheckIn({ ...checkInPayload, rsvp_id: rsvp.id ?? null });
+          queuedOffline = true;
+        } else {
+          throw e;
+        }
+      }
+
+      if (!queuedOffline) {
+        await supabase.from('rsvps').update({ status: 'checked_in' }).eq('id', rsvp.id);
+      }
+
+      // If we just auto-resolved an event from the QR, lock it in for subsequent scans.
+      if (!event || event.id !== resolvedEvent.id) setOverrideEvent(resolvedEvent);
 
       const ticketSource = rsvp.source ||
         (rsvp.check_in_code?.startsWith('EB-') ? 'eventbrite' :
          rsvp.check_in_code?.startsWith('HX-') ? 'humanitix' : 'app');
 
-      return { name: rsvp.user_name || 'Guest', ticket: ticketSource };
+      return {
+        name: rsvp.user_name || 'Guest',
+        email: rsvp.user_email || '',
+        ticket: ticketSource,
+        eventTitle: resolvedEvent.title,
+        queuedOffline,
+      };
     },
     onSuccess: (data) => {
-      Vibration.vibrate(60);
+      if (data.queuedOffline) feedback.warning(); else feedback.scan();
       flash();
+      if (data.queuedOffline) {
+        getQueueSize().then(setQueueSize).catch(() => {});
+      }
       Toast.show({
-        type: 'success',
-        text1: '✓ Checked In',
-        text2: `${data.name}${data.ticket && data.ticket !== 'app' ? ` · ${data.ticket}` : ''}`,
+        type: data.queuedOffline ? 'info' : 'success',
+        text1: data.queuedOffline ? '⏳ Queued (offline)' : '✓ Checked In',
+        text2: `${data.name}${data.eventTitle ? ` · ${data.eventTitle}` : ''}${data.ticket && data.ticket !== 'app' ? ` · ${data.ticket}` : ''}`,
         position: 'top',
         visibilityTime: 1800,
       });
+      // Send check-in confirmation email (non-blocking, skip when queued offline).
+      if (!data.queuedOffline && data.email && data.email.includes('@') && !data.email.endsWith('@d216.local')) {
+        supabase.functions.invoke('send-email', {
+          body: {
+            type: 'check_in_confirmation',
+            data: {
+              recipient_email: data.email,
+              user_name: data.name,
+              event_title: data.eventTitle,
+              check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+              app_url: 'https://district216.com',
+            },
+          },
+        }).catch((err: any) => console.warn('Check-in email failed:', err?.message));
+      }
       setScanLog((prev) => [
         { ok: true, name: data.name, ticket: data.ticket, time: new Date().toLocaleTimeString() },
         ...prev,
@@ -170,7 +312,7 @@ export default function EventScannerScreen({ navigation, route }: any) {
       queryClient.invalidateQueries({ queryKey: ['tonight-check-ins'] });
     },
     onError: (err: any) => {
-      Vibration.vibrate([0, 100, 80, 100]);
+      feedback.error();
       flash();
       Toast.show({
         type: 'error',
@@ -220,17 +362,27 @@ export default function EventScannerScreen({ navigation, route }: any) {
   }
   if (!event) {
     return (
-      <View style={styles.centerContainer}>
-        <Card style={{ padding: SPACING.xl, alignItems: 'center', width: '100%' }}>
-          <Icon name="warning" size={56} color={COLORS.warning} style={{ marginBottom: SPACING.lg }} />
-          <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.sm }}>
-            No Event Selected
-          </Text>
-          <Text style={{ color: COLORS.textSecondary, fontSize: 14, textAlign: 'center', marginBottom: SPACING.xl }}>
-            Open an event and tap "Scan Tickets," or set an event as Tonight's List.
-          </Text>
-          <Button title="Back" variant="outline" onPress={() => navigation.goBack()} fullWidth />
-        </Card>
+      <View style={{ flex: 1, backgroundColor: COLORS.background }}>
+        <View style={styles.centerContainer}>
+          <Card style={{ padding: SPACING.xl, alignItems: 'center', width: '100%' }}>
+            <Icon name="warning" size={56} color={COLORS.warning} style={{ marginBottom: SPACING.lg }} />
+            <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.sm }}>
+              Pick an event to scan for
+            </Text>
+            <Text style={{ color: COLORS.textSecondary, fontSize: 14, textAlign: 'center', marginBottom: SPACING.xl }}>
+              No event is flagged for tonight. Choose one below or set Tonight's List from Staff Events.
+            </Text>
+            <Button title="Pick event" onPress={() => setShowPicker(true)} fullWidth />
+            <View style={{ height: SPACING.sm }} />
+            <Button title="Back" variant="outline" onPress={() => navigation.goBack()} fullWidth />
+          </Card>
+        </View>
+        <EventPickerModal
+          visible={showPicker}
+          events={upcomingEvents}
+          onClose={() => setShowPicker(false)}
+          onPick={(e) => { setOverrideEvent(e); setShowPicker(false); }}
+        />
       </View>
     );
   }
@@ -247,13 +399,36 @@ export default function EventScannerScreen({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: '800' }}>Scan Tickets</Text>
-            <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
-              {event.title}
-            </Text>
+            <TouchableOpacity onPress={() => setShowPicker(true)} activeOpacity={0.7}>
+              <Text style={{ color: COLORS.primary, fontSize: 12, marginTop: 2, textDecorationLine: 'underline' }} numberOfLines={1}>
+                {event.title} · change
+              </Text>
+            </TouchableOpacity>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={{ color: COLORS.success, fontWeight: '800', fontSize: 22 }}>{liveCheckIns.length}</Text>
             <Text style={{ color: COLORS.textMuted, fontSize: 10 }}>checked in</Text>
+            {queueSize > 0 && (
+              <TouchableOpacity
+                onPress={async () => {
+                  const res = await drainQueue();
+                  setQueueSize(res.remaining);
+                  Toast.show({
+                    type: res.sent > 0 ? 'success' : 'info',
+                    text1: res.sent > 0 ? `Synced ${res.sent}` : `Queue: ${res.remaining}`,
+                    text2: res.remaining > 0 ? 'Still offline — try again' : undefined,
+                    position: 'top',
+                    visibilityTime: 1600,
+                  });
+                  if (res.sent > 0) {
+                    queryClient.invalidateQueries({ queryKey: ['scanner-live-count'] });
+                  }
+                }}
+                style={{ marginTop: 4, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: '#F59E0B22', borderRadius: 4 }}
+              >
+                <Text style={{ color: '#F59E0B', fontSize: 9, fontWeight: '700' }}>⏳ {queueSize} queued · sync</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>
@@ -290,6 +465,14 @@ export default function EventScannerScreen({ navigation, route }: any) {
           >
             <Icon name={paused ? 'play' : 'pause'} size={14} color={COLORS.white} />
             <Text style={styles.chipText}>{paused ? 'Resume' : 'Pause'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setShowPicker(true)}
+            activeOpacity={0.8}
+            style={styles.chip}
+          >
+            <Icon name="calendar" size={14} color={COLORS.white} />
+            <Text style={styles.chipText}>Change event</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -336,7 +519,110 @@ export default function EventScannerScreen({ navigation, route }: any) {
           </ScrollView>
         )}
       </View>
+
+      <EventPickerModal
+        visible={showPicker}
+        events={upcomingEvents}
+        currentEventId={event?.id}
+        onClose={() => setShowPicker(false)}
+        onPick={(e) => { setOverrideEvent(e); setShowPicker(false); }}
+      />
     </View>
+  );
+}
+
+/** Modal that lets staff pick which event to scan for. */
+function EventPickerModal({
+  visible, events, currentEventId, onClose, onPick,
+}: {
+  visible: boolean;
+  events: any[];
+  currentEventId?: string;
+  onClose: () => void;
+  onPick: (e: any) => void;
+}) {
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
+        <View style={{
+          backgroundColor: COLORS.background,
+          borderTopLeftRadius: RADIUS.lg,
+          borderTopRightRadius: RADIUS.lg,
+          paddingTop: SPACING.lg,
+          paddingHorizontal: SPACING.lg,
+          paddingBottom: SPACING.xl,
+          maxHeight: '80%',
+        }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.md }}>
+            <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: '800' }}>Pick event to scan</Text>
+            <TouchableOpacity onPress={onClose}>
+              <Icon name="close" size={22} color={COLORS.textSecondary} />
+            </TouchableOpacity>
+          </View>
+          {events.length === 0 ? (
+            <Text style={{ color: COLORS.textSecondary, fontSize: 13, paddingVertical: SPACING.lg, textAlign: 'center' }}>
+              No upcoming events found.
+            </Text>
+          ) : (
+            <FlatList
+              data={events}
+              keyExtractor={(e) => e.id}
+              ItemSeparatorComponent={() => <View style={{ height: 6 }} />}
+              renderItem={({ item }) => {
+                const isCurrent = item.id === currentEventId;
+                const dt = item.date ? new Date(item.date) : null;
+                return (
+                  <TouchableOpacity
+                    onPress={() => onPick(item)}
+                    activeOpacity={0.8}
+                    style={{
+                      backgroundColor: isCurrent ? COLORS.primary + '22' : COLORS.cardBackground || '#1a1530',
+                      borderColor: isCurrent ? COLORS.primary : 'transparent',
+                      borderWidth: 1,
+                      borderRadius: RADIUS.md,
+                      padding: SPACING.md,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <View style={{ flex: 1, paddingRight: SPACING.sm }}>
+                        <Text style={{ color: COLORS.white, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>
+                          {item.title}
+                        </Text>
+                        {dt && (
+                          <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginTop: 2 }}>
+                            {dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                            {' \u00b7 '}
+                            {dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                          </Text>
+                        )}
+                        <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
+                          {item.is_tonight_list && (
+                            <View style={{ backgroundColor: COLORS.success + '33', paddingHorizontal: 6, paddingVertical: 2, borderRadius: RADIUS.sm }}>
+                              <Text style={{ color: COLORS.success, fontSize: 9, fontWeight: '700' }}>TONIGHT</Text>
+                            </View>
+                          )}
+                          {item.eventbrite_id && (
+                            <View style={{ backgroundColor: '#f0581f33', paddingHorizontal: 6, paddingVertical: 2, borderRadius: RADIUS.sm }}>
+                              <Text style={{ color: '#f0581f', fontSize: 9, fontWeight: '700' }}>EVENTBRITE</Text>
+                            </View>
+                          )}
+                          {item.humanitix_id && (
+                            <View style={{ backgroundColor: COLORS.success + '33', paddingHorizontal: 6, paddingVertical: 2, borderRadius: RADIUS.sm }}>
+                              <Text style={{ color: COLORS.success, fontSize: 9, fontWeight: '700' }}>HUMANITIX</Text>
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                      {isCurrent && <Icon name="checkmark-circle" size={22} color={COLORS.primary} />}
+                    </View>
+                  </TouchableOpacity>
+                );
+              }}
+            />
+          )}
+        </View>
+      </View>
+    </Modal>
   );
 }
 

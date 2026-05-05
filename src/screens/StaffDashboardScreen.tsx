@@ -125,6 +125,16 @@ export default function StaffDashboardScreen({ navigation }: any) {
         await supabase.rpc('decrement_guests_used', { p_member_id: myMember.id });
         throw e1;
       }
+
+      // Mirror to event_check_ins so analytics + counts pick it up.
+      await supabase.from('event_check_ins').insert({
+        event_id: tonightEvent!.id,
+        user_email: `guest+${user!.email}+${Date.now()}@d216.local`,
+        user_name: guestName,
+        check_in_method: 'manual',
+        check_in_time: new Date().toISOString(),
+        notes: `Guest of ${(user as any)?.full_name || user!.email}`,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-guest-entries'] });

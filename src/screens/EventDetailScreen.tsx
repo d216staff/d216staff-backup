@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, Linking, RefreshControl, Alert, TextInput, Animated, Vibration } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, Linking, RefreshControl, Alert, TextInput, Animated, Vibration, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../api/supabase';
@@ -15,10 +15,13 @@ import { EventbriteQR } from '../components/events/EventbriteQR';
 import { QRFullscreenModal } from '../components/events/QRFullscreenModal';
 import { useAppSetting } from '../hooks/useAppSetting';
 import { getEventbriteId, buildRegularUrl, buildDiscountUrl } from '../lib/eventbriteUrls';
+import { getRemainingGuests, getRemainingComps } from '../lib/membership';
+import feedback from '../lib/feedback';
+import { notifyStaff, notifyUsers } from '../lib/notify';
 
 /** Helper — fire success toast + haptic for any check-in action */
 const onCheckInSuccess = (name: string) => {
-  Vibration.vibrate(50);
+  feedback.success();
   Toast.show({
     type: 'success',
     text1: 'Checked In',
@@ -29,7 +32,7 @@ const onCheckInSuccess = (name: string) => {
 };
 
 const onCheckInError = (err: any) => {
-  Vibration.vibrate([0, 100, 50, 100]);
+  feedback.error();
   Toast.show({
     type: 'error',
     text1: 'Check-In Failed',
@@ -37,6 +40,26 @@ const onCheckInError = (err: any) => {
     position: 'top',
     visibilityTime: 3500,
   });
+};
+
+/** Fire-and-forget check-in confirmation email. Skips synthetic guest+/comp+ addresses. */
+const sendCheckInEmail = (params: { email?: string | null; name?: string | null; eventTitle?: string | null }) => {
+  const { email, name, eventTitle } = params;
+  if (!email || !eventTitle) return;
+  if (email.startsWith('guest+') || email.startsWith('comp+')) return; // synthetic
+  if (!email.includes('@') || email.endsWith('@d216.local')) return;
+  supabase.functions.invoke('send-email', {
+    body: {
+      type: 'check_in_confirmation',
+      data: {
+        recipient_email: email,
+        user_name: name || email,
+        event_title: eventTitle,
+        check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+        app_url: 'https://district216.com',
+      },
+    },
+  }).catch((err: any) => console.warn('Check-in email failed:', err?.message));
 };
 
 export default function EventDetailScreen({ navigation, route }: any) {
@@ -91,6 +114,12 @@ export default function EventDetailScreen({ navigation, route }: any) {
     enabled: !!event?.id && isStaff,
   });
 
+  const { data: guestEntries = [] } = useQuery({
+    queryKey: ['event-guests', event?.id],
+    queryFn: async () => { const { data, error } = await supabase.from('guest_entries').select('*').eq('event_id', event.id); if (error) throw error; return data ?? []; },
+    enabled: !!event?.id && isStaff,
+  });
+
   const { data: allMembers = [] } = useQuery({
     queryKey: ['all-members-detail'],
     queryFn: async () => { const { data, error } = await supabase.from('members').select('*'); if (error) throw error; return data ?? []; },
@@ -104,6 +133,25 @@ export default function EventDetailScreen({ navigation, route }: any) {
     staleTime: 10_000,
   });
 
+  // ── Users → role map (so MEMBER rows can show admin/manager/volunteer badges) ──
+  const { data: userRolesRows = [] } = useQuery({
+    queryKey: ['users-roles'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('users').select('email, role');
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!event?.id && isStaff,
+    staleTime: 30_000,
+  });
+  const roleByEmail = useMemo(() => {
+    const m: Record<string, string> = {};
+    (userRolesRows as any[]).forEach((u) => {
+      if (u?.email && u?.role) m[u.email.toLowerCase()] = u.role;
+    });
+    return m;
+  }, [userRolesRows]);
+
   // ── Check-in mutations ──
   const checkInVolunteerMutation = useMutation({
     mutationFn: async ({ id, name, email }: any) => {
@@ -112,9 +160,9 @@ export default function EventDetailScreen({ navigation, route }: any) {
       if (e1) throw e1;
       const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: event.id, user_email: email || '', user_name: name || 'Volunteer', check_in_time: now, check_in_method: 'manual' });
       if (e2) throw e2;
-      return name;
+      return { name, email };
     },
-    onSuccess: (name) => { onCheckInSuccess(name); queryClient.invalidateQueries({ queryKey: ['event-volunteers'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+    onSuccess: ({ name, email }) => { onCheckInSuccess(name); sendCheckInEmail({ email, name, eventTitle: event?.title }); queryClient.invalidateQueries({ queryKey: ['event-volunteers'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
     onError: onCheckInError,
   });
 
@@ -125,9 +173,9 @@ export default function EventDetailScreen({ navigation, route }: any) {
       if (e1) throw e1;
       const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: event.id, user_email: email || '', user_name: name || 'Comp', check_in_time: now, check_in_method: 'manual' });
       if (e2) throw e2;
-      return name;
+      return { name, email };
     },
-    onSuccess: (name) => { onCheckInSuccess(name); queryClient.invalidateQueries({ queryKey: ['event-comps'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+    onSuccess: ({ name, email }) => { onCheckInSuccess(name); sendCheckInEmail({ email, name, eventTitle: event?.title }); queryClient.invalidateQueries({ queryKey: ['event-comps'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
     onError: onCheckInError,
   });
 
@@ -138,9 +186,9 @@ export default function EventDetailScreen({ navigation, route }: any) {
       if (e1) throw e1;
       const { error: e2 } = await supabase.from('event_check_ins').insert({ event_id: event.id, user_email: email || '', user_name: name || 'Vendor', check_in_time: now, check_in_method: 'manual' });
       if (e2) throw e2;
-      return name;
+      return { name, email };
     },
-    onSuccess: (name) => { onCheckInSuccess(name); queryClient.invalidateQueries({ queryKey: ['event-vendors'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
+    onSuccess: ({ name, email }) => { onCheckInSuccess(name); sendCheckInEmail({ email, name, eventTitle: event?.title }); queryClient.invalidateQueries({ queryKey: ['event-vendors'] }); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); },
     onError: onCheckInError,
   });
 
@@ -151,9 +199,20 @@ export default function EventDetailScreen({ navigation, route }: any) {
         check_in_time: new Date().toISOString(), check_in_method: 'manual',
       });
       if (error) throw error;
-      return rsvp.user_name;
+      return { name: rsvp.user_name, email: rsvp.user_email };
     },
-    onSuccess: (name) => { onCheckInSuccess(name); queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] }); queryClient.invalidateQueries({ queryKey: ['event-rsvps'] }); },
+    onSuccess: ({ name, email }) => {
+      onCheckInSuccess(name);
+      sendCheckInEmail({ email, name, eventTitle: event?.title });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['event-rsvps'] });
+      notifyStaff({
+        title: 'Check-in',
+        body: `${name} — ${event?.title || 'event'}`,
+        type: 'check_in',
+        data: { eventId: event?.id },
+      }).catch(() => {});
+    },
     onError: onCheckInError,
   });
 
@@ -161,36 +220,152 @@ export default function EventDetailScreen({ navigation, route }: any) {
     mutationFn: async ({ memberEmail, guestName }: any) => {
       const member = allMembers.find((m: any) => m.created_by === memberEmail || m.email === memberEmail);
       if (!member) throw new Error('Member not found');
-      if ((member.guests_remaining || 0) <= 0) throw new Error('No guest passes remaining');
+      const remaining = getRemainingGuests(member);
+      if (remaining <= 0) throw new Error('No guest passes remaining');
+      // Atomic increment via RPC — same one the web app uses.
+      const { error: rpcErr } = await supabase.rpc('increment_guests_used', { p_member_id: member.id });
+      if (rpcErr) throw rpcErr;
       const { error: e1 } = await supabase.from('guest_entries').insert({
         event_id: event.id, member_email: memberEmail, member_name: member.full_name || member.name || memberEmail,
         guest_name: guestName, check_in_time: new Date().toISOString(), status: 'checked_in',
       });
-      if (e1) throw e1;
-      const { error: e2 } = await supabase.from('members').update({ guests_remaining: member.guests_remaining - 1 }).eq('id', member.id);
-      if (e2) throw e2;
-      return guestName;
+      if (e1) {
+        // Roll back the counter if the insert failed.
+        await supabase.rpc('decrement_guests_used', { p_member_id: member.id });
+        throw e1;
+      }
+      // Mirror to event_check_ins so the row shows up everywhere.
+      await supabase.from('event_check_ins').insert({
+        event_id: event.id,
+        user_email: `guest+${memberEmail}+${Date.now()}@d216.local`,
+        user_name: guestName,
+        check_in_method: 'manual',
+        check_in_time: new Date().toISOString(),
+        notes: `Guest of ${member.full_name || member.name || memberEmail}`,
+      });
+      return { guestName, memberName: member.full_name || member.name || memberEmail };
     },
-    onSuccess: (guestName) => {
+    onSuccess: ({ guestName, memberName }) => {
       Vibration.vibrate(50);
-      Toast.show({ type: 'success', text1: 'Guest Added', text2: `${guestName} checked in. Pass deducted.`, position: 'top', visibilityTime: 2200 });
+      Toast.show({ type: 'success', text1: 'Guest Added', text2: `${guestName} · guest of ${memberName}`, position: 'top', visibilityTime: 2200 });
       queryClient.invalidateQueries({ queryKey: ['all-members-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['event-guests'] });
+    },
+    onError: onCheckInError,
+  });
+
+  // ── Comp pass mutation (mirrors web addCompMutation) ──
+  const addCompMutation = useMutation({
+    mutationFn: async ({ memberEmail, compName, reason }: any) => {
+      const member = allMembers.find((m: any) => m.created_by === memberEmail || m.email === memberEmail);
+      if (!member) throw new Error('Member not found');
+      const remaining = getRemainingComps(member);
+      if (remaining <= 0) throw new Error('No comps remaining');
+      const { error: rpcErr } = await supabase.rpc('increment_comps_used', { p_member_id: member.id });
+      if (rpcErr) throw rpcErr;
+      const memberName = member.full_name || member.name || memberEmail;
+      const { error: compErr } = await supabase.from('comps').insert({
+        event_id: event.id,
+        name: compName,
+        email: null,
+        status: 'checked_in',
+        notes: `Comp of ${memberName} (${member.membership_tier} member)${reason ? ` \u00b7 ${reason}` : ''}`,
+        check_in_time: new Date().toISOString(),
+      });
+      if (compErr) {
+        await supabase.rpc('decrement_comps_used', { p_member_id: member.id });
+        throw compErr;
+      }
+      // Mirror to event_check_ins for unified attendance.
+      await supabase.from('event_check_ins').insert({
+        event_id: event.id,
+        user_email: `comp+${memberEmail}+${Date.now()}@d216.local`,
+        user_name: compName,
+        check_in_method: 'manual',
+        check_in_time: new Date().toISOString(),
+        notes: `Comp of ${memberName}`,
+      });
+      return { compName, memberName };
+    },
+    onSuccess: ({ compName, memberName }) => {
+      Vibration.vibrate(50);
+      Toast.show({ type: 'success', text1: 'Comp Checked In', text2: `${compName} · comp of ${memberName}`, position: 'top', visibilityTime: 2400 });
+      queryClient.invalidateQueries({ queryKey: ['all-members-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['event-comps'] });
       queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] });
     },
     onError: onCheckInError,
   });
 
+  // ── Undo / un-checkin mutation ──
+  const undoCheckInMutation = useMutation({
+    mutationFn: async (arg: any) => {
+      // arg shape: { type: 'member' | 'comp' | 'guest' | 'volunteer' | 'vendor' | 'rsvp', email, memberId?, compId?, volunteerId?, vendorId?, rsvpId? }
+      if (arg.type === 'volunteer' && arg.volunteerId) {
+        await supabase.from('volunteers').update({ status: 'pending', check_in_time: null }).eq('id', arg.volunteerId);
+      } else if (arg.type === 'vendor' && arg.vendorId) {
+        await supabase.from('vendor_check_ins').update({ status: 'pending', check_in_time: null }).eq('id', arg.vendorId);
+      } else if (arg.type === 'comp' && arg.compId) {
+        await supabase.from('comps').delete().eq('id', arg.compId);
+        if (arg.memberId) await supabase.rpc('decrement_comps_used', { p_member_id: arg.memberId });
+      } else if (arg.type === 'guest' && arg.guestId) {
+        // Look up the sponsor BEFORE deleting so we can restore their counter.
+        const { data: g } = await supabase.from('guest_entries').select('member_email').eq('id', arg.guestId).maybeSingle();
+        await supabase.from('guest_entries').delete().eq('id', arg.guestId);
+        const sponsorEmail = (g?.member_email || '').toLowerCase();
+        if (sponsorEmail) {
+          const sponsor = (allMembers as any[]).find((m: any) => (m.email || '').toLowerCase() === sponsorEmail || (m.created_by || '').toLowerCase() === sponsorEmail);
+          if (sponsor) await supabase.rpc('decrement_guests_used', { p_member_id: sponsor.id });
+        }
+      } else if (arg.type === 'rsvp' && arg.rsvpId) {
+        await supabase.from('rsvps').update({ status: 'going' }).eq('id', arg.rsvpId);
+      }
+      // Always remove the matching event_check_ins row(s).
+      if (arg.email) {
+        await supabase.from('event_check_ins')
+          .delete()
+          .eq('event_id', event.id)
+          .eq('user_email', arg.email);
+      }
+      return arg.name || 'Attendee';
+    },
+    onSuccess: (name) => {
+      feedback.warning();
+      Toast.show({ type: 'success', text1: 'Check-in Undone', text2: `${name} marked not in`, position: 'top', visibilityTime: 1800 });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['event-volunteers'] });
+      queryClient.invalidateQueries({ queryKey: ['event-comps'] });
+      queryClient.invalidateQueries({ queryKey: ['event-vendors'] });
+      queryClient.invalidateQueries({ queryKey: ['event-rsvps'] });
+      queryClient.invalidateQueries({ queryKey: ['event-guests'] });
+      queryClient.invalidateQueries({ queryKey: ['all-members-detail'] });
+    },
+    onError: (err: any) => Toast.show({ type: 'error', text1: 'Undo Failed', text2: err.message, position: 'top' }),
+  });
+
   // ── Member management mutations (role/tier/edit) ──
   const updateMemberRoleMutation = useMutation({
     mutationFn: async ({ email, role }: { email: string; role: string }) => {
-      const { error } = await supabase.from('users').update({ role }).eq('email', email);
+      // Use SECURITY DEFINER RPC so it updates BOTH `users.role` AND
+      // `auth.users.raw_user_meta_data.role` atomically (matches web behavior).
+      // Direct `update users` requires admin RLS + leaves auth metadata stale.
+      const { error } = await supabase.rpc('admin_set_user_role', { p_email: email, p_role: role });
       if (error) throw error;
-      return role;
+      return { email, role };
     },
-    onSuccess: (role) => {
+    onSuccess: ({ email, role }) => {
+      feedback.success();
       Toast.show({ type: 'success', text1: 'Role Updated', text2: `Set to ${role}`, position: 'top', visibilityTime: 1800 });
       queryClient.invalidateQueries({ queryKey: ['all-members-detail'] });
       queryClient.invalidateQueries({ queryKey: ['users-roles'] });
+      // Tell the affected user (push + in-app + email).
+      notifyUsers([email], {
+        title: 'Your role was updated',
+        body: `You are now: ${role}`,
+        type: 'role',
+        email: { type: 'role_changed', new_role: role, actor_name: user?.full_name || user?.email },
+      }).catch(() => {});
     },
     onError: (err: any) => Toast.show({ type: 'error', text1: 'Role Update Failed', text2: err.message, position: 'top' }),
   });
@@ -258,9 +433,16 @@ export default function EventDetailScreen({ navigation, route }: any) {
   };
 
   return (
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: COLORS.background }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    >
     <ScrollView
       style={{ flex: 1, backgroundColor: COLORS.background }}
-      contentContainerStyle={{ paddingBottom: 100 }}
+      contentContainerStyle={{ paddingBottom: 320 }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={COLORS.primary} />}
     >
       {/* Hero image */}
@@ -452,8 +634,8 @@ export default function EventDetailScreen({ navigation, route }: any) {
           </Card>
         )}
 
-        {/* ── Door QR codes (Eventbrite) ── */}
-        {isStaff && <EventbriteDoorQRs event={e} />}
+        {/* ── Ticket QR codes (Eventbrite) — visible to everyone ── */}
+        <EventbriteDoorQRs event={e} />
 
         {/* ── Attendee List (staff only) ── */}
         {isStaff && <AttendeeSection
@@ -463,6 +645,7 @@ export default function EventDetailScreen({ navigation, route }: any) {
           comps={comps}
           rsvps={rsvps}
           vendorCheckIns={vendorCheckIns}
+          guestEntries={guestEntries}
           allMembers={allMembers}
           eventCheckIns={eventCheckIns}
           searchQuery={attendeeSearch}
@@ -474,13 +657,86 @@ export default function EventDetailScreen({ navigation, route }: any) {
           checkInVendorMutation={checkInVendorMutation}
           checkInRSVPMutation={checkInRSVPMutation}
           checkInGuestMutation={checkInGuestMutation}
+          addCompMutation={addCompMutation}
+          undoCheckInMutation={undoCheckInMutation}
           updateMemberRoleMutation={updateMemberRoleMutation}
           updateMemberTierMutation={updateMemberTierMutation}
           isAdmin={user?.role === 'admin'}
+          isManager={user?.role === 'admin' || user?.role === 'manager'}
+          currentUserEmail={user?.email}
+          eventId={event.id}
+          roleByEmail={roleByEmail}
           navigation={navigation}
         />}
       </View>
     </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+/* ═════════════════════════════════════════════════════════════
+   Eventbrite Door QRs — public ticket QR + 50% discount QR
+   Held up at the door so people without a ticket can scan and
+   buy on the spot. Shows for any event with an Eventbrite ID.
+   ═══════════════════════════════════════════════════════════ */
+function EventbriteDoorQRs({ event }: { event: any }) {
+  const { data: discountCode } = useAppSetting('eventbrite_online_discount_code');
+  const ebId = getEventbriteId(event);
+  const [showRegular, setShowRegular] = useState(false);
+  const [showDiscount, setShowDiscount] = useState(false);
+
+  if (!ebId) return null;
+
+  const effectiveDiscount = discountCode || 'D216GUESTS50';
+  const regularUrl = buildRegularUrl(ebId);
+  const discountUrl = buildDiscountUrl(ebId, effectiveDiscount);
+
+  return (
+    <Card style={{ marginTop: SPACING.md, padding: SPACING.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: SPACING.sm }}>
+        <Icon name="qr" size={16} color={COLORS.primary} />
+        <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '800' }}>
+          Buy Tickets at the Door
+        </Text>
+      </View>
+      <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginBottom: SPACING.md }}>
+        Tap a QR to enlarge — hold up to a guest's phone so they can scan and buy.
+      </Text>
+
+      <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
+        <EventbriteQR
+          url={regularUrl}
+          label="Buy Ticket"
+          sublabel="Full price"
+          variant="regular"
+          onPress={() => setShowRegular(true)}
+        />
+        <EventbriteQR
+          url={discountUrl}
+          label="50% OFF"
+          sublabel={`Code: ${effectiveDiscount}`}
+          variant="discount"
+          onPress={() => setShowDiscount(true)}
+        />
+      </View>
+
+      <QRFullscreenModal
+        visible={showRegular}
+        onClose={() => setShowRegular(false)}
+        url={regularUrl}
+        title={event.title || 'Buy Ticket'}
+        subtitle="Scan to buy a ticket on Eventbrite"
+        variant="regular"
+      />
+      <QRFullscreenModal
+        visible={showDiscount}
+        onClose={() => setShowDiscount(false)}
+        url={discountUrl}
+        title="50% OFF Ticket"
+        subtitle={`Discount code "${effectiveDiscount}" applied automatically at checkout`}
+        variant="discount"
+      />
+    </Card>
   );
 }
 
@@ -495,6 +751,7 @@ const PERSON_FILTERS = [
   { key: 'humanitix', label: '🎟 Humanitix' },
   { key: 'rsvp', label: 'RSVPs (App)' },
   { key: 'volunteer', label: 'Volunteers' },
+  { key: 'guest', label: 'Guests' },
   { key: 'comp', label: 'Comps' },
   { key: 'vendor', label: 'Vendors' },
 ];
@@ -502,17 +759,19 @@ const PERSON_FILTERS = [
 const TYPE_COLORS: Record<string, string> = {
   volunteer: COLORS.green, comp: COLORS.purple, member: COLORS.blue,
   rsvp: COLORS.cyan, vendor: COLORS.warning, eventbrite: COLORS.orange, humanitix: '#00b0b9',
+  guest: COLORS.pink || '#ff5fa2',
 };
 const TYPE_LABELS: Record<string, string> = {
   volunteer: 'VOL', comp: 'COMP', member: 'MBR',
-  rsvp: 'RSVP', vendor: 'VND', eventbrite: 'EB', humanitix: 'HX',
+  rsvp: 'RSVP', vendor: 'VND', eventbrite: 'EB', humanitix: 'HX', guest: 'GST',
 };
 
 function AttendeeSection({
-  event, eventId, volunteers, comps, rsvps, vendorCheckIns, allMembers, eventCheckIns,
+  event, eventId, volunteers, comps, rsvps, vendorCheckIns, guestEntries = [], allMembers, eventCheckIns,
   searchQuery, setSearchQuery, filter, setFilter,
   checkInVolunteerMutation, checkInCompMutation, checkInVendorMutation, checkInRSVPMutation, checkInGuestMutation,
-  updateMemberRoleMutation, updateMemberTierMutation, isAdmin, navigation,
+  addCompMutation, undoCheckInMutation,
+  updateMemberRoleMutation, updateMemberTierMutation, isAdmin, isManager, currentUserEmail, roleByEmail = {}, navigation,
 }: any) {
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const checkedInEmails = new Set(eventCheckIns.map((c: any) => (c.user_email || '').toLowerCase()));
@@ -525,22 +784,61 @@ function AttendeeSection({
     volunteers.forEach((v: any) => {
       const key = `vol-${v.id}`;
       if (seen.has(key)) return; seen.add(key);
-      list.push({ key, name: v.name, email: v.email, personType: 'volunteer', memberTier: null, guestsRemaining: 0,
-        isCheckedIn: v.status === 'checked_in', checkIn: () => checkInVolunteerMutation.mutate({ id: v.id, name: v.name, email: v.email }) });
+      list.push({ key, id: v.id, name: v.name, email: v.email, personType: 'volunteer', memberTier: null, guestsRemaining: 0, compsRemaining: 0,
+        isCheckedIn: v.status === 'checked_in', checkIn: () => checkInVolunteerMutation.mutate({ id: v.id, name: v.name, email: v.email }),
+        undo: () => undoCheckInMutation.mutate({ type: 'volunteer', volunteerId: v.id, email: v.email, name: v.name }) });
     });
 
     comps.forEach((c: any) => {
       const key = `comp-${c.id}`;
       if (seen.has(key)) return; seen.add(key);
-      list.push({ key, name: c.name, email: c.email, personType: 'comp', memberTier: null, guestsRemaining: 0,
-        isCheckedIn: c.status === 'checked_in', checkIn: () => checkInCompMutation.mutate({ id: c.id, name: c.name, email: c.email }) });
+      list.push({ key, id: c.id, name: c.name, email: c.email, personType: 'comp', memberTier: null, guestsRemaining: 0, compsRemaining: 0,
+        isCheckedIn: c.status === 'checked_in', checkIn: () => checkInCompMutation.mutate({ id: c.id, name: c.name, email: c.email }),
+        // Comp rows often link back to a member via notes — we don't have that mapping here, so just delete the comp row + matching check-in.
+        undo: () => undoCheckInMutation.mutate({ type: 'comp', compId: c.id, email: c.email, name: c.name }) });
     });
 
     vendorCheckIns.forEach((v: any) => {
       const key = `vendor-${v.id}`;
       if (seen.has(key)) return; seen.add(key);
-      list.push({ key, name: v.vendor_name, email: v.contact_person || v.vendor_email, personType: 'vendor', memberTier: null, guestsRemaining: 0,
-        isCheckedIn: v.status === 'checked_in' || v.status === 'setup_complete', checkIn: () => checkInVendorMutation.mutate({ id: v.id, name: v.vendor_name, email: v.contact_person || v.vendor_email }) });
+      list.push({ key, id: v.id, name: v.vendor_name, email: v.contact_person || v.vendor_email, personType: 'vendor', memberTier: null, guestsRemaining: 0, compsRemaining: 0,
+        isCheckedIn: v.status === 'checked_in' || v.status === 'setup_complete',
+        checkIn: () => checkInVendorMutation.mutate({ id: v.id, name: v.vendor_name, email: v.contact_person || v.vendor_email }),
+        undo: () => undoCheckInMutation.mutate({ type: 'vendor', vendorId: v.id, email: v.contact_person || v.vendor_email, name: v.vendor_name }) });
+    });
+
+    guestEntries.forEach((g: any) => {
+      const key = `guest-${g.id}`;
+      if (seen.has(key)) return; seen.add(key);
+      const sponsorEmail = (g.member_email || '').toLowerCase();
+      const syntheticEmail = `guest+${g.id}@d216.local`;
+      list.push({
+        key,
+        id: g.id,
+        name: g.guest_name || 'Guest',
+        email: sponsorEmail ? `Guest of ${g.member_name || sponsorEmail}` : 'Guest',
+        personType: 'guest',
+        memberTier: null,
+        guestsRemaining: 0,
+        compsRemaining: 0,
+        sponsorEmail,
+        sponsorName: g.member_name,
+        isCheckedIn: g.status === 'checked_in' || checkedInEmails.has(syntheticEmail),
+        // Existing guest_entries created via "+Guest" already insert status='checked_in' + mirror to event_check_ins.
+        // This fallback flips a stale 'pending' row to checked_in and mirrors it.
+        checkIn: async () => {
+          await supabase.from('guest_entries').update({ status: 'checked_in', check_in_time: new Date().toISOString() }).eq('id', g.id);
+          await supabase.from('event_check_ins').insert({
+            event_id: event.id,
+            user_email: syntheticEmail,
+            user_name: g.guest_name || 'Guest',
+            check_in_method: 'manual',
+            check_in_time: new Date().toISOString(),
+            notes: `Guest of ${g.member_name || sponsorEmail}`,
+          });
+        },
+        undo: () => undoCheckInMutation.mutate({ type: 'guest', guestId: g.id, email: syntheticEmail, name: g.guest_name }),
+      });
     });
 
     rsvps.forEach((r: any) => {
@@ -551,24 +849,31 @@ function AttendeeSection({
       const src: string = r.source || (r.check_in_code?.startsWith('EB-') ? 'eventbrite' : r.check_in_code?.startsWith('HX-') ? 'humanitix' : 'app');
       const isTicketed = src === 'eventbrite' || src === 'humanitix';
       const personType = isTicketed ? src : (member?.membership_tier ? 'member' : 'rsvp');
-      list.push({ key: `rsvp-${ek}`, name: r.user_name, email: r.user_email,
+      list.push({ key: `rsvp-${ek}`, id: r.id, name: r.user_name, email: r.user_email,
         personType, memberTier: member?.membership_tier || null,
         ticketSource: src, checkInCode: r.check_in_code || null,
-        guestsRemaining: member?.guests_remaining || 0,
-        isCheckedIn: checkedInEmails.has(ek), checkIn: () => checkInRSVPMutation.mutate(r) });
+        guestsRemaining: getRemainingGuests(member),
+        compsRemaining: getRemainingComps(member),
+        memberId: member?.id || null,
+        isCheckedIn: checkedInEmails.has(ek), checkIn: () => checkInRSVPMutation.mutate(r),
+        undo: () => undoCheckInMutation.mutate({ type: 'rsvp', rsvpId: r.id, email: r.user_email, name: r.user_name }) });
     });
 
     allMembers.forEach((m: any) => {
       const ek = (m.email || m.created_by || '').toLowerCase();
       if (!ek || seen.has(`rsvp-${ek}`) || seen.has(`member-${ek}`)) return; seen.add(`member-${ek}`);
-      list.push({ key: `member-${ek}`, name: m.full_name || m.name || ek, email: ek,
-        personType: 'member', memberTier: m.membership_tier || null, guestsRemaining: m.guests_remaining || 0,
+      list.push({ key: `member-${ek}`, id: m.id, name: m.full_name || m.name || ek, email: ek,
+        personType: 'member', memberTier: m.membership_tier || null,
+        guestsRemaining: getRemainingGuests(m),
+        compsRemaining: getRemainingComps(m),
+        memberId: m.id,
         isCheckedIn: checkedInEmails.has(ek),
-        checkIn: () => checkInRSVPMutation.mutate({ user_email: ek, user_name: m.full_name || m.name || ek }) });
+        checkIn: () => checkInRSVPMutation.mutate({ user_email: ek, user_name: m.full_name || m.name || ek }),
+        undo: () => undoCheckInMutation.mutate({ type: 'member', email: ek, name: m.full_name || m.name || ek }) });
     });
 
     return list;
-  }, [volunteers, comps, vendorCheckIns, rsvps, allMembers, eventCheckIns]);
+  }, [volunteers, comps, vendorCheckIns, guestEntries, rsvps, allMembers, eventCheckIns]);
 
   const filtered = useMemo(() => {
     let list = people;
@@ -653,10 +958,15 @@ function AttendeeSection({
           isExpanded={expandedKey === item.key}
           onToggleExpand={() => setExpandedKey(expandedKey === item.key ? null : item.key)}
           checkInGuestMutation={checkInGuestMutation}
+          addCompMutation={addCompMutation}
+          undoCheckInMutation={undoCheckInMutation}
           updateMemberRoleMutation={updateMemberRoleMutation}
           updateMemberTierMutation={updateMemberTierMutation}
           allMembers={allMembers}
           isAdmin={isAdmin}
+          isManager={isManager}
+          currentUserEmail={currentUserEmail}
+          userRole={roleByEmail[(item.email || '').toLowerCase()] || null}
           navigation={navigation}
         />
       ))}
@@ -678,16 +988,34 @@ function AttendeeSection({
 const ROLES = ['member', 'volunteer', 'manager', 'admin'];
 const TIERS = ['online', 'tdh', 'marquee', 'business'];
 
+const TIER_COLOR_MAP: Record<string, string> = {
+  online: COLORS.tierOnline,
+  tdh: COLORS.tierTDH,
+  marquee: COLORS.tierMarquee,
+  business: COLORS.tierBusiness,
+};
+const ROLE_COLOR_MAP: Record<string, string> = {
+  admin: COLORS.error || '#ef4444',
+  manager: COLORS.orange || '#f97316',
+  volunteer: COLORS.green || '#22c55e',
+  member: COLORS.textSecondary,
+};
+
 function AttendeeRow({
   item,
   event,
   isExpanded,
   onToggleExpand,
   checkInGuestMutation,
+  addCompMutation,
+  undoCheckInMutation,
   updateMemberRoleMutation,
   updateMemberTierMutation,
   allMembers,
   isAdmin,
+  isManager,
+  currentUserEmail,
+  userRole,
   navigation,
 }: any) {
   const wasCheckedIn = useRef(item.isCheckedIn);
@@ -717,13 +1045,16 @@ function AttendeeRow({
     [allMembers, item.email],
   );
 
-  // Online-tier members may need the 50%-discount Eventbrite QR before they can buy a ticket.
-  const tier = (member?.membership_tier || item.memberTier || '').toLowerCase();
-  const isOnlineTier = tier === 'online';
+  // Members may need the 50%-discount Eventbrite QR before they've bought a ticket.
+  // Falls back to D216GUESTS50 promo code if no setting is configured, so every event has a QR.
   const ebId = getEventbriteId(event);
   const { data: discountCode } = useAppSetting('eventbrite_online_discount_code');
-  const discountUrl = ebId && discountCode ? buildDiscountUrl(ebId, discountCode) : null;
+  const effectiveDiscount = discountCode || 'D216GUESTS50';
+  const discountUrl = ebId ? buildDiscountUrl(ebId, effectiveDiscount) : null;
   const [showDiscountQR, setShowDiscountQR] = useState(false);
+
+  // Show the ticket QR for members who don't already have a ticket / RSVP / check-in.
+  const needsTicket = !item.isCheckedIn && !item.ticketSource;
 
   return (
     <Animated.View style={{
@@ -755,11 +1086,22 @@ function AttendeeRow({
           }}>{item.name}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1, flexWrap: 'wrap' }}>
             <Text style={{ color: COLORS.textMuted, fontSize: 10 }} numberOfLines={1}>{item.email}</Text>
-            {item.memberTier && (
-              <View style={{ backgroundColor: COLORS.primary + '30', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
-                <Text style={{ color: COLORS.secondary, fontSize: 8, fontWeight: '700', textTransform: 'uppercase' }}>{item.memberTier}</Text>
-              </View>
-            )}
+            {item.memberTier && (() => {
+              const tc = TIER_COLOR_MAP[String(item.memberTier).toLowerCase()] || COLORS.primary;
+              return (
+                <View style={{ backgroundColor: tc + '25', borderRadius: 3, paddingHorizontal: 5, paddingVertical: 1, borderWidth: 1, borderColor: tc + '60' }}>
+                  <Text style={{ color: tc, fontSize: 9, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>{item.memberTier}</Text>
+                </View>
+              );
+            })()}
+            {userRole && userRole !== 'member' && (() => {
+              const rc = ROLE_COLOR_MAP[userRole] || COLORS.textSecondary;
+              return (
+                <View style={{ backgroundColor: rc + '25', borderRadius: 3, paddingHorizontal: 5, paddingVertical: 1, borderWidth: 1, borderColor: rc + '60' }}>
+                  <Text style={{ color: rc, fontSize: 9, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>{userRole}</Text>
+                </View>
+              );
+            })()}
             {item.ticketSource === 'eventbrite' && (
               <View style={{ backgroundColor: COLORS.orange + '25', borderRadius: 3, paddingHorizontal: 4, paddingVertical: 1 }}>
                 <Text style={{ color: COLORS.orange, fontSize: 8, fontWeight: '700' }}>Eventbrite</Text>
@@ -775,41 +1117,125 @@ function AttendeeRow({
 
         {/* Action buttons */}
         <View style={{ alignItems: 'flex-end', gap: 3 }}>
-          {item.guestsRemaining > 0 && !item.isCheckedIn && (
+          {/* Show ticket QR — visible whenever member has no ticket yet */}
+          {needsTicket && discountUrl && (
             <TouchableOpacity
-              onPress={() => {
-                Alert.prompt(
-                  'Add Guest',
-                  `${item.name} has ${item.guestsRemaining} pass${item.guestsRemaining !== 1 ? 'es' : ''} left.\nEnter guest name:`,
-                  (guestName) => { if (guestName) checkInGuestMutation.mutate({ memberEmail: item.email, guestName }); }
-                );
-              }}
-              style={{ backgroundColor: COLORS.purple + '20', borderRadius: RADIUS.sm, paddingHorizontal: 6, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 2 }}
+              onPress={() => setShowDiscountQR(true)}
+              style={{ backgroundColor: COLORS.success + '20', borderRadius: RADIUS.sm, paddingHorizontal: 6, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 2 }}
               activeOpacity={0.7}
             >
-              <Icon name="person-add" size={10} color={COLORS.purple} />
-              <Text style={{ color: COLORS.purple, fontWeight: '700', fontSize: 9 }}>+Guest ({item.guestsRemaining})</Text>
+              <Icon name="ticket" size={10} color={COLORS.success} />
+              <Text style={{ color: COLORS.success, fontWeight: '700', fontSize: 9 }}>Ticket QR</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity
-            onPress={item.isCheckedIn ? undefined : item.checkIn}
-            disabled={item.isCheckedIn}
-            style={{
-              backgroundColor: item.isCheckedIn ? COLORS.success + '20' : COLORS.primary,
-              borderRadius: RADIUS.sm, paddingHorizontal: SPACING.sm, paddingVertical: 5,
-              minWidth: 64, alignItems: 'center',
-            }}
-            activeOpacity={0.7}
-          >
-            {item.isCheckedIn ? (
+
+          {/* Unified "+" picker for Add Guest / Add Comp (matches web pattern) */}
+          {!item.isCheckedIn && (item.guestsRemaining > 0 || item.compsRemaining > 0 || isManager) && (
+            <TouchableOpacity
+              onPress={() => {
+                const opts: any[] = [];
+                if (item.guestsRemaining > 0) {
+                  opts.push({
+                    text: `Add Guest (${item.guestsRemaining} left)`,
+                    onPress: () => Alert.prompt(
+                      'Add Guest',
+                      `${item.name} has ${item.guestsRemaining} guest pass${item.guestsRemaining !== 1 ? 'es' : ''} left.\nEnter guest name:`,
+                      (guestName?: string) => { if (guestName) checkInGuestMutation.mutate({ memberEmail: item.email, guestName }); }
+                    ),
+                  });
+                }
+                if (item.compsRemaining > 0) {
+                  opts.push({
+                    text: `Add Comp (${item.compsRemaining} left)`,
+                    onPress: () => Alert.prompt(
+                      'Add Comp',
+                      `${item.name} has ${item.compsRemaining} comp${item.compsRemaining !== 1 ? 's' : ''} left this year.\nEnter comp recipient name:`,
+                      (compName?: string) => { if (compName) addCompMutation.mutate({ memberEmail: item.email, compName, reason: 'VIP' }); }
+                    ),
+                  });
+                }
+                if (isManager) {
+                  opts.push({
+                    text: 'Admin Comp (no member quota)',
+                    onPress: () => Alert.prompt(
+                      'Admin Comp',
+                      `Issue a free comp for this event under your name. ${item.name} won't have a quota deducted.\nEnter recipient name:`,
+                      async (compName?: string) => {
+                        if (!compName) return;
+                        try {
+                          const now = new Date().toISOString();
+                          await supabase.from('comps').insert({
+                            event_id: event.id,
+                            name: compName,
+                            email: null,
+                            status: 'checked_in',
+                            notes: `Issued by admin ${currentUserEmail || ''}`,
+                            check_in_time: now,
+                            approved_by: currentUserEmail || null,
+                          });
+                          await supabase.from('event_check_ins').insert({
+                            event_id: event.id,
+                            user_email: `comp+admin+${Date.now()}@d216.local`,
+                            user_name: compName,
+                            check_in_method: 'manual',
+                            check_in_time: now,
+                            notes: `Admin comp by ${currentUserEmail || 'staff'}`,
+                          });
+                          Vibration.vibrate(50);
+                          Toast.show({ type: 'success', text1: 'Admin Comp Issued', text2: compName, position: 'top' });
+                        } catch (e: any) {
+                          Toast.show({ type: 'error', text1: 'Comp Failed', text2: e.message, position: 'top' });
+                        }
+                      }
+                    ),
+                  });
+                }
+                opts.push({ text: 'Cancel', style: 'cancel' as const });
+                Alert.alert('Add to Check-in', item.name, opts);
+              }}
+              style={{ backgroundColor: COLORS.purple + '20', borderRadius: RADIUS.sm, paddingHorizontal: 7, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 2 }}
+              activeOpacity={0.7}
+            >
+              <Icon name="add" size={11} color={COLORS.purple} />
+              <Text style={{ color: COLORS.purple, fontWeight: '700', fontSize: 10 }}>
+                +Guest/Comp
+              </Text>
+            </TouchableOpacity>
+          )}
+          {item.isCheckedIn ? (
+            <TouchableOpacity
+              onPress={() => {
+                if (!item.undo) return;
+                Alert.alert('Undo check-in?', `Mark ${item.name} as not in.`, [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Undo', style: 'destructive', onPress: () => item.undo() },
+                ]);
+              }}
+              style={{
+                backgroundColor: COLORS.success + '20',
+                borderRadius: RADIUS.sm, paddingHorizontal: SPACING.sm, paddingVertical: 5,
+                minWidth: 64, alignItems: 'center',
+              }}
+              activeOpacity={0.7}
+            >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                 <Icon name="checkmark" size={12} color={COLORS.success} />
-                <Text style={{ color: COLORS.success, fontWeight: '700', fontSize: 11 }}>In</Text>
+                <Text style={{ color: COLORS.success, fontWeight: '700', fontSize: 11 }}>In · Undo</Text>
               </View>
-            ) : (
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={item.checkIn}
+              style={{
+                backgroundColor: COLORS.primary,
+                borderRadius: RADIUS.sm, paddingHorizontal: SPACING.sm, paddingVertical: 5,
+                minWidth: 64, alignItems: 'center',
+              }}
+              activeOpacity={0.7}
+            >
               <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 11 }}>Check In</Text>
-            )}
-          </TouchableOpacity>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
@@ -829,13 +1255,16 @@ function AttendeeRow({
 
             {/* Role picker (admin only) */}
             {isAdmin && (
-              <ManageBtn icon="users" color={COLORS.warning} label="Role"
+              <ManageBtn icon="users" color={COLORS.warning} label={`Role${userRole ? `: ${userRole}` : ''}`}
                 onPress={() => {
                   Alert.alert(
                     'Set Role',
-                    item.name,
+                    `${item.name}\nCurrent: ${userRole || 'member (default)'}`,
                     [
-                      ...ROLES.map(r => ({ text: r.toUpperCase(), onPress: () => updateMemberRoleMutation.mutate({ email: item.email, role: r }) })),
+                      ...ROLES.map(r => ({
+                        text: `${userRole === r ? '\u2713 ' : ''}${r.toUpperCase()}`,
+                        onPress: () => updateMemberRoleMutation.mutate({ email: item.email, role: r }),
+                      })),
                       { text: 'Cancel', style: 'cancel' as const },
                     ]
                   );
@@ -844,13 +1273,16 @@ function AttendeeRow({
 
             {/* Tier picker (admin only) */}
             {isAdmin && member && (
-              <ManageBtn icon="membership" color={COLORS.tierMarquee} label="Tier"
+              <ManageBtn icon="membership" color={COLORS.tierMarquee} label={`Tier${member.membership_tier ? `: ${member.membership_tier}` : ''}`}
                 onPress={() => {
                   Alert.alert(
                     'Set Tier',
-                    item.name,
+                    `${item.name}\nCurrent: ${member.membership_tier || '—'}`,
                     [
-                      ...TIERS.map(t => ({ text: t.toUpperCase(), onPress: () => updateMemberTierMutation.mutate({ id: member.id, tier: t }) })),
+                      ...TIERS.map(t => ({
+                        text: `${member.membership_tier === t ? '\u2713 ' : ''}${t.toUpperCase()}`,
+                        onPress: () => updateMemberTierMutation.mutate({ id: member.id, tier: t }),
+                      })),
                       { text: 'Cancel', style: 'cancel' as const },
                     ]
                   );
@@ -861,12 +1293,6 @@ function AttendeeRow({
             {member && (
               <ManageBtn icon="edit" color={COLORS.secondary} label="Edit"
                 onPress={() => navigation.navigate('MainTabs', { screen: 'People', params: { editMember: member } })} />
-            )}
-
-            {/* Online-tier discount QR — show before they've bought a ticket */}
-            {isOnlineTier && discountUrl && !item.isCheckedIn && (
-              <ManageBtn icon="ticket" color={COLORS.success} label="50% QR"
-                onPress={() => setShowDiscountQR(true)} />
             )}
           </View>
         </View>
@@ -920,48 +1346,38 @@ function EventbriteDoorQRs({ event }: { event: any }) {
   if (!ebId) return null;
 
   const regularUrl = buildRegularUrl(ebId);
-  const discountUrl = discountCode ? buildDiscountUrl(ebId, discountCode) : null;
+  // Default to D216GUESTS50 if app_settings hasn't been seeded yet — same code
+  // is used across every event so every event always gets a discount QR.
+  const effectiveDiscount = discountCode || 'D216GUESTS50';
+  const discountUrl = buildDiscountUrl(ebId, effectiveDiscount);
 
   return (
     <Card style={{ marginBottom: SPACING.lg, padding: SPACING.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: SPACING.sm }}>
         <Icon name="qr" size={16} color={COLORS.primary} />
         <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '800', letterSpacing: 0.3 }}>
-          Door QR Codes
+          Scan to get tickets
         </Text>
       </View>
       <Text style={{ color: COLORS.textMuted, fontSize: 11, marginBottom: SPACING.md }}>
-        Tap a QR to enlarge for guests to scan with their phone.
+        Tap a QR to enlarge — point your camera or hold up to a friend's phone.
       </Text>
 
       <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
         <EventbriteQR
           url={regularUrl}
-          label="Buy Ticket"
-          sublabel="Non-members"
+          label="Buy Tickets"
+          sublabel="Regular price"
           variant="regular"
           onPress={() => setActiveModal('regular')}
         />
-        {discountUrl ? (
-          <EventbriteQR
-            url={discountUrl}
-            label="Online 50% Off"
-            sublabel="Online members"
-            variant="discount"
-            onPress={() => setActiveModal('discount')}
-          />
-        ) : (
-          <View style={{
-            flex: 1, padding: SPACING.md, borderRadius: RADIUS.lg,
-            backgroundColor: COLORS.cardBg, borderWidth: 1,
-            borderColor: COLORS.cardBorder, alignItems: 'center', justifyContent: 'center',
-          }}>
-            <Icon name="warning" size={20} color={COLORS.warning} />
-            <Text style={{ color: COLORS.textMuted, fontSize: 10, textAlign: 'center', marginTop: 6 }}>
-              Set{'\n'}eventbrite_online_discount_code{'\n'}in app_settings
-            </Text>
-          </View>
-        )}
+        <EventbriteQR
+          url={discountUrl}
+          label="50% Off — Members"
+          sublabel="D216 member discount"
+          variant="discount"
+          onPress={() => setActiveModal('discount')}
+        />
       </View>
 
       <QRFullscreenModal
@@ -972,16 +1388,14 @@ function EventbriteDoorQRs({ event }: { event: any }) {
         subtitle="Scan to buy a ticket on Eventbrite (full price)"
         variant="regular"
       />
-      {discountUrl && (
-        <QRFullscreenModal
-          visible={activeModal === 'discount'}
-          onClose={() => setActiveModal(null)}
-          url={discountUrl}
-          title={event?.title || 'Online Member Discount'}
-          subtitle="Scan to buy with the Online-member 50% discount applied"
-          variant="discount"
-        />
-      )}
+      <QRFullscreenModal
+        visible={activeModal === 'discount'}
+        onClose={() => setActiveModal(null)}
+        url={discountUrl}
+        title={event?.title || 'Member 50% Off'}
+        subtitle="Scan to buy with the D216 member 50% discount applied"
+        variant="discount"
+      />
     </Card>
   );
 }
