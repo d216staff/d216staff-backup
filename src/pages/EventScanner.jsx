@@ -71,6 +71,26 @@ export default function EventScanner() {
         rsvpResults = pinResults || [];
       }
 
+      // Fall back to the external ticket barcode (Eventbrite QR / Humanitix ticket id).
+      if (!rsvpResults || rsvpResults.length === 0) {
+        const { data: barcodeResults } = await supabase
+          .from('rsvps')
+          .select('*')
+          .eq('barcode', checkInIdentifier)
+          .eq('event_id', selectedEvent.id);
+        rsvpResults = barcodeResults || [];
+      }
+
+      // Last fallback: the external order id (e.g. EB order_id).
+      if (!rsvpResults || rsvpResults.length === 0) {
+        const { data: orderResults } = await supabase
+          .from('rsvps')
+          .select('*')
+          .eq('external_id', checkInIdentifier)
+          .eq('event_id', selectedEvent.id);
+        rsvpResults = orderResults || [];
+      }
+
       if (rsvpResults.length === 0) {
         throw new Error('Invalid code or not registered for this event'); // More generic message
       }
