@@ -13,14 +13,19 @@ Deno.serve(async (req) => {
       (cronSecret && providedCron === cronSecret) ||
       (serviceRoleKey && providedAuth === `Bearer ${serviceRoleKey}`);
 
+    const { event_id, mode, barcode } = await req.json();
+
     if (!isSystemCall) {
       const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
+      // Door scanner (lookup_barcode) is also used by managers/volunteers.
+      // Full sync remains admin-only.
+      const allowedRoles = mode === 'lookup_barcode'
+        ? ['admin', 'manager', 'volunteer']
+        : ['admin'];
+      if (!user || !allowedRoles.includes(user.role)) {
         return Response.json({ error: 'Unauthorized' }, { status: 401 });
       }
     }
-
-    const { event_id, mode, barcode } = await req.json();
 
     if (!event_id) {
       return Response.json({ error: 'event_id is required' }, { status: 400 });
