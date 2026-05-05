@@ -53,15 +53,12 @@ serve(async (req) => {
       }
       events = [event];
     } else {
-      const { data: allEvents } = await supabase
-        .from('events')
-        .select('*')
-        .not('humanitix_id', 'is', null);
-      events = allEvents || [];
+      // Always re-fetch from Humanitix so we pick up new events AND refresh
+      // metadata (image/venue/capacity/price) on existing rows.
+      events = [];
 
-      // If no linked events exist, try to import events from Humanitix.
       // Humanitix /v1/events requires `page` query param; iterate pages.
-      if (events.length === 0) {
+      {
         const hxEvents: any[] = [];
         for (let page = 1; page <= 10; page++) {
           const orgResp = await fetch(
@@ -91,25 +88,51 @@ serve(async (req) => {
             const loc = hxe.eventLocation || {};
             const venue = loc.venueName || loc.venue || null;
             const address = loc.address || null;
+            const latLng = Array.isArray(loc.latLng) ? loc.latLng : null;
             const hxUrl = hxe.url || (hxe.slug ? `https://events.humanitix.com/${hxe.slug}` : null);
+            // Pick the lowest paid price across ticket types as the displayed price.
+            const tts = (hxe.ticketTypes || []) as any[];
+            const paidPrices = tts
+              .map((t: any) => Number(t.price))
+              .filter((p: number) => !isNaN(p) && p > 0);
+            const minPrice = paidPrices.length ? Math.min(...paidPrices) : null;
+            const totalQty = tts.reduce(
+              (s: number, t: any) => s + (Number(t.quantity) || 0),
+              0,
+            );
+            const eventPayload: Record<string, unknown> = {
+              title,
+              description: hxe.description || hxe.sharingDescription || '',
+              date: hxe.startDate || hxe.start_date || new Date().toISOString(),
+              end_date: hxe.endDate || hxe.end_date || null,
+              image_url: banner,
+              humanitix_id: String(hxId),
+              humanitix_url: hxUrl,
+              venue: venue,
+              location: address,
+              latitude: latLng ? latLng[0] : null,
+              longitude: latLng ? latLng[1] : null,
+              capacity: Number(hxe.totalCapacity) || totalQty || null,
+              ticket_price: minPrice,
+              ticket_url: hxUrl,
+              organizer: 'District216',
+            };
             if (!existing) {
-              const { data: inserted, error: insErr } = await supabase.from('events').insert({
-                title,
-                description: hxe.description || '',
-                date: hxe.startDate || hxe.start_date || new Date().toISOString(),
-                end_date: hxe.endDate || hxe.end_date || null,
-                image_url: banner,
-                humanitix_id: String(hxId),
-                humanitix_url: hxUrl,
-                venue: venue,
-                location: address,
-                capacity: hxe.totalCapacity || null,
-              }).select().single();
+              const { data: inserted, error: insErr } = await supabase
+                .from('events')
+                .insert(eventPayload)
+                .select()
+                .single();
               if (insErr) console.error('hx insert err', insErr.message, 'for', title);
               if (inserted) { events.push(inserted); eventsImported++; }
             } else {
-              const { data: ev } = await supabase.from('events').select('*').eq('id', existing.id).single();
-              if (ev) events.push(ev);
+              const { data: updated } = await supabase
+                .from('events')
+                .update(eventPayload)
+                .eq('id', existing.id)
+                .select()
+                .single();
+              if (updated) events.push(updated);
             }
           }
         }
@@ -126,6 +149,13 @@ serve(async (req) => {
     let totalCreated = 0;
     let totalUpdated = 0;
     let totalSynced = 0;
+
+    if (body.events_only) {
+      return new Response(
+        JSON.stringify({ success: true, events_processed: events.length, events_imported: eventsImported, mode: 'events_only' }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
 
     for (const event of events) {
       if (!event.humanitix_id) continue;
@@ -153,8 +183,16 @@ serve(async (req) => {
           const name =
             ticket.name ||
             ticket.buyer_name ||
+            [order.firstName, order.lastName].filter(Boolean).join(' ') ||
             `${order.buyer?.first_name || ''} ${order.buyer?.last_name || ''}`.trim() ||
             email;
+          const phone = order.mobile || order.phone || ticket.mobile || ticket.phone || null;
+          const ticketType = ticket.ticketTypeName || ticket.ticket_type || ticket.name || null;
+          const totals = order.totals || order.purchaseTotals || {};
+          const amount = typeof totals.total === 'number' ? totals.total : null;
+          const externalId = order._id || order.id || order.orderName || null;
+          const barcode = ticket._id || ticket.barcode || null;
+          const cancelled = order.status === 'cancelled' || order.status === 'refunded';
 
           const { data: existing } = await supabase
             .from('rsvps')
@@ -163,22 +201,28 @@ serve(async (req) => {
             .eq('user_email', email)
             .maybeSingle();
 
+          const updatePatch: Record<string, unknown> = {
+            user_name: name,
+            status: cancelled ? 'cancelled' : 'going',
+            phone,
+            ticket_type: ticketType,
+            amount_paid: amount,
+            external_id: externalId ? String(externalId) : null,
+            barcode: barcode ? String(barcode) : null,
+          };
+
           if (existing) {
-            await supabase
-              .from('rsvps')
-              .update({ user_name: name, status: 'going' })
-              .eq('id', existing.id);
+            await supabase.from('rsvps').update(updatePatch).eq('id', existing.id);
             totalUpdated++;
           } else {
             await supabase.from('rsvps').insert({
               event_id: event.id,
               user_email: email,
-              user_name: name,
-              status: 'going',
               source: 'humanitix',
               check_in_code: generateCheckInCode(),
               pin: generatePin(),
-              rsvp_date: order.created_at || new Date().toISOString(),
+              rsvp_date: order.completedAt || order.createdAt || order.created_at || new Date().toISOString(),
+              ...updatePatch,
             });
             totalCreated++;
           }
