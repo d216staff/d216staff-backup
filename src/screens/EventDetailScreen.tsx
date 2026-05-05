@@ -610,10 +610,10 @@ export default function EventDetailScreen({ navigation, route }: any) {
         )}
 
         {/* Integration info */}
-        {(e.eventbrite_event_id || e.humanitix_event_id) && (
+        {(e.eventbrite_id || e.eventbrite_event_id || e.humanitix_id || e.humanitix_event_id) && (
           <Card style={{ marginTop: SPACING.md }}>
             <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '700', marginBottom: SPACING.sm }}>Ticket Platforms</Text>
-            {e.eventbrite_event_id && (
+            {(e.eventbrite_id || e.eventbrite_event_id) && (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.sm }}>
                 <View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -637,7 +637,7 @@ export default function EventDetailScreen({ navigation, route }: any) {
                 )}
               </View>
             )}
-            {e.humanitix_event_id && (
+            {(e.humanitix_id || e.humanitix_event_id) && (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -694,7 +694,6 @@ export default function EventDetailScreen({ navigation, route }: any) {
           isAdmin={user?.role === 'admin'}
           isManager={user?.role === 'admin' || user?.role === 'manager'}
           currentUserEmail={user?.email}
-          eventId={event.id}
           roleByEmail={roleByEmail}
           navigation={navigation}
         />}
@@ -705,70 +704,8 @@ export default function EventDetailScreen({ navigation, route }: any) {
 }
 
 /* ═════════════════════════════════════════════════════════════
-   Eventbrite Door QRs — public ticket QR + 50% discount QR
-   Held up at the door so people without a ticket can scan and
-   buy on the spot. Shows for any event with an Eventbrite ID.
+   EventbriteDoorQRs — moved below; keep one canonical impl.
    ═══════════════════════════════════════════════════════════ */
-function EventbriteDoorQRs({ event }: { event: any }) {
-  const { data: discountCode } = useAppSetting('eventbrite_online_discount_code');
-  const ebId = getEventbriteId(event);
-  const [showRegular, setShowRegular] = useState(false);
-  const [showDiscount, setShowDiscount] = useState(false);
-
-  if (!ebId) return null;
-
-  const effectiveDiscount = discountCode || 'D216GUESTS50';
-  const regularUrl = buildRegularUrl(ebId);
-  const discountUrl = buildDiscountUrl(ebId, effectiveDiscount);
-
-  return (
-    <Card style={{ marginTop: SPACING.md, padding: SPACING.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: SPACING.sm }}>
-        <Icon name="qr" size={16} color={COLORS.primary} />
-        <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '800' }}>
-          Buy Tickets at the Door
-        </Text>
-      </View>
-      <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginBottom: SPACING.md }}>
-        Tap a QR to enlarge — hold up to a guest's phone so they can scan and buy.
-      </Text>
-
-      <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
-        <EventbriteQR
-          url={regularUrl}
-          label="Buy Ticket"
-          sublabel="Full price"
-          variant="regular"
-          onPress={() => setShowRegular(true)}
-        />
-        <EventbriteQR
-          url={discountUrl}
-          label="50% OFF"
-          sublabel={`Code: ${effectiveDiscount}`}
-          variant="discount"
-          onPress={() => setShowDiscount(true)}
-        />
-      </View>
-
-      <QRFullscreenModal
-        visible={showRegular}
-        onClose={() => setShowRegular(false)}
-        url={regularUrl}
-        title={event.title || 'Buy Ticket'}
-        subtitle="Scan to buy a ticket on Eventbrite"
-        variant="regular"
-      />
-      <QRFullscreenModal
-        visible={showDiscount}
-        onClose={() => setShowDiscount(false)}
-        url={discountUrl}
-        title="50% OFF Ticket"
-        subtitle={`Discount code "${effectiveDiscount}" applied automatically at checkout`}
-        variant="discount"
-      />
-    </Card>
-  );
-}
 
 /* ═════════════════════════════════════════════════════════════
    Attendee Section — unified searchable/filterable people list

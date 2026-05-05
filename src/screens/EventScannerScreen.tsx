@@ -584,7 +584,7 @@ function EventPickerModal({
                     onPress={() => onPick(item)}
                     activeOpacity={0.8}
                     style={{
-                      backgroundColor: isCurrent ? COLORS.primary + '22' : COLORS.cardBackground || '#1a1530',
+                      backgroundColor: isCurrent ? COLORS.primary + '22' : COLORS.cardBg,
                       borderColor: isCurrent ? COLORS.primary : 'transparent',
                       borderWidth: 1,
                       borderRadius: RADIUS.md,

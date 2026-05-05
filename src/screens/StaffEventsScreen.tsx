@@ -85,6 +85,11 @@ export default function StaffEventsScreen({ navigation, route }: any) {
       const payload = { ...formData };
       if (payload.capacity) payload.capacity = parseInt(payload.capacity, 10);
       if (payload.ticket_price) payload.ticket_price = parseFloat(payload.ticket_price);
+      // Mirror legacy + canonical column names so both old and new code paths see the link.
+      if (payload.eventbrite_event_id && !payload.eventbrite_id) payload.eventbrite_id = payload.eventbrite_event_id;
+      if (payload.eventbrite_id && !payload.eventbrite_event_id) payload.eventbrite_event_id = payload.eventbrite_id;
+      if (payload.humanitix_event_id && !payload.humanitix_id) payload.humanitix_id = payload.humanitix_event_id;
+      if (payload.humanitix_id && !payload.humanitix_event_id) payload.humanitix_event_id = payload.humanitix_id;
       // Nullify ALL empty strings — prevents UUID/NUMERIC/TIMESTAMPTZ column type errors in Postgres
       Object.keys(payload).forEach(k => { if (payload[k] === '') payload[k] = null; });
       if (editingEvent) {
@@ -133,8 +138,8 @@ export default function StaffEventsScreen({ navigation, route }: any) {
       location: event.location || '',
       event_type: event.event_type || 'regular',
       description: event.description || '',
-      eventbrite_event_id: event.eventbrite_event_id || '',
-      humanitix_event_id: event.humanitix_event_id || '',
+      eventbrite_event_id: event.eventbrite_event_id || event.eventbrite_id || '',
+      humanitix_event_id: event.humanitix_event_id || event.humanitix_id || '',
       category: event.category || '',
       venue_id: event.venue_id || '',
       capacity: event.capacity ? String(event.capacity) : '',
@@ -219,8 +224,8 @@ export default function StaffEventsScreen({ navigation, route }: any) {
               onEdit={() => openEdit(event)}
               onDelete={() => Alert.alert('Delete Event', `Delete "${event.title}"?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteEventMutation.mutate(event.id) }])}
               onSetTonight={!event.is_tonight_list ? () => setTonightListMutation.mutate(event.id) : undefined}
-              onSyncEB={event.eventbrite_event_id ? () => syncEventbriteMutation.mutate(event.id) : undefined}
-              onSyncHX={event.humanitix_event_id ? () => syncHumanitixMutation.mutate(event.id) : undefined}
+              onSyncEB={(event.eventbrite_id || event.eventbrite_event_id) ? () => syncEventbriteMutation.mutate(event.id) : undefined}
+              onSyncHX={(event.humanitix_id || event.humanitix_event_id) ? () => syncHumanitixMutation.mutate(event.id) : undefined}
               highlight
             />
           ))}
@@ -236,8 +241,8 @@ export default function StaffEventsScreen({ navigation, route }: any) {
             onEdit={() => openEdit(event)}
             onDelete={() => Alert.alert('Delete Event', `Delete "${event.title}"?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteEventMutation.mutate(event.id) }])}
             onSetTonight={() => setTonightListMutation.mutate(event.id)}
-            onSyncEB={event.eventbrite_event_id ? () => syncEventbriteMutation.mutate(event.id) : undefined}
-            onSyncHX={event.humanitix_event_id ? () => syncHumanitixMutation.mutate(event.id) : undefined}
+            onSyncEB={(event.eventbrite_id || event.eventbrite_event_id) ? () => syncEventbriteMutation.mutate(event.id) : undefined}
+            onSyncHX={(event.humanitix_id || event.humanitix_event_id) ? () => syncHumanitixMutation.mutate(event.id) : undefined}
           />
         ))}
         {upcomingEvents.length === 0 && (
@@ -548,8 +553,8 @@ function EventCard({ event, onPress, onEdit, onDelete, onSetTonight, onSyncEB, o
               {event.is_tonight_list && <Badge color={COLORS.warning}><View style={{ flexDirection: 'row', alignItems: 'center' }}><Icon name="star" size={12} color={COLORS.white} style={{ marginRight: 2 }} /><Text style={{ color: COLORS.white }}>Tonight</Text></View></Badge>}
               {event.is_featured && <Badge color={COLORS.orange}>Featured</Badge>}
               {event.is_members_only && <Badge color={COLORS.purple}>Members Only</Badge>}
-              {event.eventbrite_event_id && <Badge color={COLORS.orange}>Eventbrite</Badge>}
-              {event.humanitix_event_id && <Badge color={COLORS.cyan}>Humanitix</Badge>}
+              {(event.eventbrite_id || event.eventbrite_event_id) && <Badge color={COLORS.orange}>Eventbrite</Badge>}
+              {(event.humanitix_id || event.humanitix_event_id) && <Badge color={COLORS.cyan}>Humanitix</Badge>}
               {event.category && <Badge color={COLORS.blue}>{event.category}</Badge>}
             </View>
           </View>

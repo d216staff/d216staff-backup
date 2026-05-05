@@ -60,7 +60,7 @@ export default function StaffSyncScreen({ navigation }: any) {
     mutationFn: async () => {
       const startedAt = Date.now();
       try {
-        const { data, error } = await supabase.functions.invoke('syncWordPress', { body: {} });
+        const { data, error } = await supabase.functions.invoke('sync-wordpress', { body: {} });
         if (error) throw error;
         await logSync('wordpress', 'success', startedAt, {
           p_records_seen: data?.synced ?? null,
@@ -82,7 +82,7 @@ export default function StaffSyncScreen({ navigation }: any) {
     mutationFn: async () => {
       const startedAt = Date.now();
       try {
-        const { data, error } = await supabase.functions.invoke('syncCircleSo', { body: {} });
+        const { data, error } = await supabase.functions.invoke('sync-circle', { body: {} });
         if (error) throw error;
         await logSync('circle', 'success', startedAt, {
           p_records_seen: data?.synced ?? null,
@@ -135,7 +135,7 @@ export default function StaffSyncScreen({ navigation }: any) {
         const results: any[] = [];
         for (const ev of events) {
           try {
-            const { data, error } = await supabase.functions.invoke('syncHumanitix', { body: { event_id: ev.id } });
+            const { data, error } = await supabase.functions.invoke('sync-humanitix', { body: { event_id: ev.id } });
             if (error) throw error;
             results.push({ event: ev.title, ...(data || {}) });
           } catch (e: any) {

@@ -57,10 +57,18 @@ Deno.serve(async (req) => {
   }
 
   // Log the run for the IntegrationHealth widget.
+  const okCount = results.filter((r: any) => r.ok).length;
+  const failCount = results.length - okCount;
   await admin.from('sync_logs').insert({
-    integration: 'tickets',
-    status: results.every(r => r.ok) ? 'success' : 'failure',
-    metadata: { events_processed: events?.length || 0, results },
+    source: 'tickets',
+    trigger: 'cron',
+    status: failCount === 0 ? 'success' : 'failure',
+    started_at: new Date().toISOString(),
+    finished_at: new Date().toISOString(),
+    records_seen: events?.length || 0,
+    records_updated: okCount,
+    records_failed: failCount,
+    details: { results },
   });
 
   return Response.json({
