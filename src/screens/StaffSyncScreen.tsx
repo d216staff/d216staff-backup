@@ -121,10 +121,30 @@ export default function StaffSyncScreen({ navigation }: any) {
     mutationFn: async () => {
       const startedAt = Date.now();
       try {
-        const { data, error } = await supabase.functions.invoke('syncHumanitix', { body: {} });
-        if (error) throw error;
-        await logSync('humanitix', 'success', startedAt, { p_details: data || null });
-        return data;
+        // Per-event sync requires event_id, so loop over every event that has
+        // a humanitix_id set. Real ticket purchase data also flows in live via
+        // the humanitix-webhook edge fn — this is just a manual reconciliation.
+        const { data: events, error: evErr } = await supabase
+          .from('events')
+          .select('id, title, humanitix_id')
+          .not('humanitix_id', 'is', null);
+        if (evErr) throw evErr;
+        if (!events || events.length === 0) {
+          throw new Error('No events with a humanitix_id set. Add the Humanitix event ID in Event settings first.');
+        }
+        const results: any[] = [];
+        for (const ev of events) {
+          try {
+            const { data, error } = await supabase.functions.invoke('syncHumanitix', { body: { event_id: ev.id } });
+            if (error) throw error;
+            results.push({ event: ev.title, ...(data || {}) });
+          } catch (e: any) {
+            results.push({ event: ev.title, error: String(e?.message || e) });
+          }
+        }
+        const summary = { synced_events: results.length, results };
+        await logSync('humanitix', 'success', startedAt, { p_details: summary });
+        return summary;
       } catch (e: any) {
         await logSync('humanitix', 'failure', startedAt, { p_error: String(e?.message || e) });
         throw e;
@@ -144,10 +164,11 @@ export default function StaffSyncScreen({ navigation }: any) {
     },
     {
       title: 'Circle.so Community',
-      description: 'Sync community members and activity from Circle.so',
+      description: 'Not connected. Add a fresh CIRCLE_SO_API_KEY in Supabase secrets to enable.',
       icon: 'circle',
       color: COLORS.purple,
       mutation: syncCircleMutation,
+      disabled: true,
     },
     {
       title: 'Eventbrite',
@@ -158,7 +179,7 @@ export default function StaffSyncScreen({ navigation }: any) {
     },
     {
       title: 'Humanitix',
-      description: 'Sync marquee event ticket data from Humanitix',
+      description: 'Reconcile ticket data for every event with a Humanitix ID. (Live purchases also stream in via webhook.)',
       icon: 'sparkles',
       color: COLORS.cyan,
       mutation: syncHumanitixMutation,
@@ -183,9 +204,10 @@ export default function StaffSyncScreen({ navigation }: any) {
                 {item.description}
               </Text>
               <Button
-                title={item.mutation.isPending ? 'Syncing...' : 'Sync Now'}
+                title={item.disabled ? 'Not Connected' : item.mutation.isPending ? 'Syncing...' : 'Sync Now'}
                 onPress={() => item.mutation.mutate()}
                 loading={item.mutation.isPending}
+                disabled={item.disabled}
                 variant="outline"
               />
             </View>
