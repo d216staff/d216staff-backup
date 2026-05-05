@@ -6,6 +6,7 @@ const About = lazy(() => import('./pages/About'));
 const Admin = lazy(() => import('./pages/Admin'));
 const AdminPlans = lazy(() => import('./pages/AdminPlans'));
 const AdminSubscriptions = lazy(() => import('./pages/AdminSubscriptions'));
+const AdminTools = lazy(() => import('./pages/AdminTools'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const ArticleView = lazy(() => import('./pages/ArticleView'));
 const Community = lazy(() => import('./pages/Community'));
@@ -55,6 +56,7 @@ export const PAGES = {
     "Admin": Admin,
     "AdminPlans": AdminPlans,
     "AdminSubscriptions": AdminSubscriptions,
+    "AdminTools": AdminTools,
     "Analytics": Analytics,
     "ArticleView": ArticleView,
     "Community": Community,

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Settings, DollarSign, Database, Image as ImageIcon, Users, Calendar, Shield, ExternalLink } from "lucide-react";
+import { Settings, DollarSign, Database, Image as ImageIcon, Users, Calendar, Shield, ExternalLink, Wrench } from "lucide-react";
 import { createPageUrl } from "@/utils";
 import { hasRole } from "@/lib/roles";
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/AuthContext";
 import AdminPlans from "./AdminPlans";
 import AdminSubscriptions from "./AdminSubscriptions";
 import StaffSync from "./StaffSync";
+import AdminTools from "./AdminTools";
 
 export default function StaffAdmin() {
   const navigate = useNavigate();
@@ -97,7 +98,7 @@ export default function StaffAdmin() {
           </div>
 
           <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-            <TabsList className="grid grid-cols-3 w-full gap-2 bg-gray-900 border border-gray-800 p-1 h-auto">
+            <TabsList className="grid grid-cols-4 w-full gap-2 bg-gray-900 border border-gray-800 p-1 h-auto">
               <TabsTrigger value="plans" className="text-xs sm:text-sm flex items-center justify-center gap-1 py-2">
                 <DollarSign className="w-4 h-4" />
                 <span className="hidden sm:inline">Plans</span>
@@ -109,6 +110,10 @@ export default function StaffAdmin() {
               <TabsTrigger value="sync" className="text-xs sm:text-sm flex items-center justify-center gap-1 py-2">
                 <Database className="w-4 h-4" />
                 <span className="hidden sm:inline">Sync</span>
+              </TabsTrigger>
+              <TabsTrigger value="tools" className="text-xs sm:text-sm flex items-center justify-center gap-1 py-2">
+                <Wrench className="w-4 h-4" />
+                <span className="hidden sm:inline">Tools</span>
               </TabsTrigger>
             </TabsList>
 
@@ -122,6 +127,10 @@ export default function StaffAdmin() {
 
             <TabsContent value="sync" className="mt-6">
               <StaffSync />
+            </TabsContent>
+
+            <TabsContent value="tools" className="mt-6">
+              <AdminTools />
             </TabsContent>
           </Tabs>
         </div>
