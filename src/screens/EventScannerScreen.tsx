@@ -98,6 +98,24 @@ export default function EventScannerScreen({ navigation, route }: any) {
         if (data && data.length) rsvp = data[0];
       }
 
+      // 4) On-demand Eventbrite API lookup (no webhook needed)
+      if (!rsvp && (event as any).eventbrite_id) {
+        const { data: lookup, error: lookupErr } = await supabase.functions.invoke('sync-eventbrite', {
+          body: { event_id: event.id, mode: 'lookup_barcode', barcode: trimmed },
+        });
+        if (lookupErr) {
+          // Surface a clearer error if the function rejected
+          throw new Error(lookupErr.message || 'Eventbrite lookup failed');
+        }
+        if (lookup?.found && lookup.cancelled) {
+          throw new Error(`Ticket is ${lookup.attendee?.status || 'cancelled'}`);
+        }
+        if (lookup?.found && lookup.rsvp_id) {
+          const { data } = await supabase.from('rsvps').select('*').eq('id', lookup.rsvp_id).limit(1);
+          if (data && data.length) rsvp = data[0];
+        }
+      }
+
       if (!rsvp) throw new Error('Ticket not found for this event');
       if (rsvp.status === 'cancelled' || rsvp.status === 'refunded') {
         throw new Error(`Ticket is ${rsvp.status}`);
