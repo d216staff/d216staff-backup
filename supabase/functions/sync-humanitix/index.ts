@@ -59,15 +59,23 @@ serve(async (req) => {
         .not('humanitix_id', 'is', null);
       events = allEvents || [];
 
-      // If no linked events exist, try to import events from Humanitix
+      // If no linked events exist, try to import events from Humanitix.
+      // Humanitix /v1/events requires `page` query param; iterate pages.
       if (events.length === 0) {
-        const orgResp = await fetch(
-          'https://api.humanitix.com/v1/events',
-          { headers: { 'x-api-key': HX_KEY } },
-        );
-        if (orgResp.ok) {
+        const hxEvents: any[] = [];
+        for (let page = 1; page <= 10; page++) {
+          const orgResp = await fetch(
+            `https://api.humanitix.com/v1/events?page=${page}&pageSize=50`,
+            { headers: { 'x-api-key': HX_KEY } },
+          );
+          if (!orgResp.ok) break;
           const orgBody = await orgResp.json();
-          const hxEvents = orgBody.events || orgBody.data || [];
+          const batch = orgBody.events || orgBody.data || [];
+          if (batch.length === 0) break;
+          hxEvents.push(...batch);
+          if (batch.length < 50) break;
+        }
+        {
           for (const hxe of hxEvents) {
             const title = hxe.name || hxe.title || 'Untitled';
             const hxId = hxe.id || hxe._id;
@@ -77,17 +85,27 @@ serve(async (req) => {
               .select('id')
               .eq('humanitix_id', String(hxId))
               .maybeSingle();
+            const banner = hxe.bannerImage && typeof hxe.bannerImage === 'object'
+              ? hxe.bannerImage.url
+              : (hxe.bannerImage || hxe.image_url || null);
+            const loc = hxe.eventLocation || {};
+            const venue = loc.venueName || loc.venue || null;
+            const address = loc.address || null;
+            const hxUrl = hxe.url || (hxe.slug ? `https://events.humanitix.com/${hxe.slug}` : null);
             if (!existing) {
-              const { data: inserted } = await supabase.from('events').insert({
+              const { data: inserted, error: insErr } = await supabase.from('events').insert({
                 title,
                 description: hxe.description || '',
                 date: hxe.startDate || hxe.start_date || new Date().toISOString(),
                 end_date: hxe.endDate || hxe.end_date || null,
-                image_url: hxe.bannerImage || hxe.image_url || null,
+                image_url: banner,
                 humanitix_id: String(hxId),
-                status: 'published',
-                source: 'humanitix',
+                humanitix_url: hxUrl,
+                venue: venue,
+                location: address,
+                capacity: hxe.totalCapacity || null,
               }).select().single();
+              if (insErr) console.error('hx insert err', insErr.message, 'for', title);
               if (inserted) { events.push(inserted); eventsImported++; }
             } else {
               const { data: ev } = await supabase.from('events').select('*').eq('id', existing.id).single();
@@ -112,9 +130,9 @@ serve(async (req) => {
     for (const event of events) {
       if (!event.humanitix_id) continue;
 
-      // Fetch orders from Humanitix
+      // Fetch orders from Humanitix (page param required)
       const resp = await fetch(
-        `https://api.humanitix.com/v1/events/${event.humanitix_id}/orders`,
+        `https://api.humanitix.com/v1/events/${event.humanitix_id}/orders?page=1&pageSize=100`,
         { headers: { 'x-api-key': HX_KEY } },
       );
 

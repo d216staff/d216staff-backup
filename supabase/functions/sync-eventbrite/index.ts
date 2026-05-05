@@ -78,7 +78,7 @@ serve(async (req) => {
               .eq('eventbrite_id', ebe.id)
               .maybeSingle();
             if (!existing) {
-              const { data: inserted } = await supabase.from('events').insert({
+              const { data: inserted, error: insErr } = await supabase.from('events').insert({
                 title,
                 description: ebe.description?.text || '',
                 date: ebe.start?.local || new Date().toISOString(),
@@ -86,9 +86,8 @@ serve(async (req) => {
                 image_url: ebe.logo?.url || null,
                 eventbrite_id: ebe.id,
                 eventbrite_url: ebe.url || null,
-                status: 'published',
-                source: 'eventbrite',
               }).select().single();
+              if (insErr) console.error('eb insert err', insErr.message, 'for', title);
               if (inserted) { events.push(inserted); eventsImported++; }
             } else {
               const { data: ev } = await supabase.from('events').select('*').eq('id', existing.id).single();
