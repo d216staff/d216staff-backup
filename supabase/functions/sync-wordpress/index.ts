@@ -89,26 +89,38 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     });
 
-    // Auth check
-    const { data: { user: authUser }, error: authErr } = await userClient.auth.getUser();
-    if (authErr || !authUser) {
-      return new Response(JSON.stringify({ error: 'Not authenticated' }), {
-        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    // Bypass JWT check when called with service-role key (cron / admin tooling)
+    const reqToken = (req.headers.get('Authorization') || '').replace('Bearer ', '');
+    let isServiceRole = false;
+    try {
+      const payload = JSON.parse(atob(reqToken.split('.')[1] || ''));
+      isServiceRole = payload?.role === 'service_role';
+    } catch { /* */ }
+
+    let userProfile: any = null;
+    if (!isServiceRole) {
+      // Auth check
+      const { data: { user: authUser }, error: authErr } = await userClient.auth.getUser();
+      if (authErr || !authUser) {
+        return new Response(JSON.stringify({ error: 'Not authenticated' }), {
+          status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const { data: prof } = await admin.from('users').select('role').eq('id', authUser.id).maybeSingle();
+      userProfile = prof;
+      if (!userProfile) {
+        const { count } = await admin.from('users').select('id', { count: 'exact', head: true }).eq('role', 'admin');
+        const autoRole = (count === 0) ? 'admin' : 'member';
+        await admin.from('users').insert({
+          id: authUser.id, email: authUser.email,
+          full_name: authUser.user_metadata?.full_name || authUser.email,
+          role: autoRole,
+        });
+        userProfile = { role: autoRole };
+        console.log(`Auto-created user ${authUser.email} with role ${autoRole}`);
+      }
     }
-    let { data: userProfile } = await admin.from('users').select('role').eq('id', authUser.id).maybeSingle();
-    if (!userProfile) {
-      const { count } = await admin.from('users').select('id', { count: 'exact', head: true }).eq('role', 'admin');
-      const autoRole = (count === 0) ? 'admin' : 'member';
-      await admin.from('users').insert({
-        id: authUser.id, email: authUser.email,
-        full_name: authUser.user_metadata?.full_name || authUser.email,
-        role: autoRole,
-      });
-      userProfile = { role: autoRole };
-      console.log(`Auto-created user ${authUser.email} with role ${autoRole}`);
-    }
-    if (!['admin', 'manager'].includes(userProfile?.role || '')) {
+    if (!isServiceRole && !['admin', 'manager'].includes(userProfile?.role || '')) {
       return new Response(JSON.stringify({ error: 'Unauthorized — admin or manager role required', your_role: userProfile?.role }), {
         status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
