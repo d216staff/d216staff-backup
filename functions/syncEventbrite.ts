@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    const { event_id } = await req.json();
+    const { event_id, mode, barcode } = await req.json();
 
     if (!event_id) {
       return Response.json({ error: 'event_id is required' }, { status: 400 });
@@ -33,6 +33,94 @@ Deno.serve(async (req) => {
         error: 'Eventbrite credentials not configured',
         message: 'Please set EVENTBRITE_API_KEY in settings'
       }, { status: 400 });
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // MODE: lookup_barcode — single-attendee on-demand lookup.
+    // Used by the mobile scanner to resolve an Eventbrite ticket
+    // barcode at scan time (no webhook required). Creates an rsvps
+    // row if one doesn't already exist, returns rsvp_id to caller.
+    // ─────────────────────────────────────────────────────────────
+    if (mode === 'lookup_barcode') {
+      if (!barcode) {
+        return Response.json({ error: 'barcode is required for lookup_barcode mode' }, { status: 400 });
+      }
+
+      const events = await base44.asServiceRole.entities.Event.filter({ id: event_id });
+      if (!events?.length) {
+        return Response.json({ error: 'Event not found' }, { status: 404 });
+      }
+      const event = events[0];
+      const ebId = event.eventbrite_id || event.eventbrite_event_id;
+      if (!ebId) {
+        return Response.json({ error: 'Event has no eventbrite_id linked' }, { status: 400 });
+      }
+
+      const trimmed = String(barcode).trim();
+      let foundAttendee: any = null;
+      let page = 1;
+      const maxPages = 20;
+      while (page <= maxPages && !foundAttendee) {
+        const res = await fetchWithRetry(
+          `https://www.eventbriteapi.com/v3/events/${ebId}/attendees/?page=${page}`,
+          { headers: { 'Authorization': `Bearer ${apiKey}` } }
+        );
+        if (!res.ok) break;
+        const data = await res.json();
+        const attendees = data.attendees || [];
+        foundAttendee = attendees.find((a: any) =>
+          (a.barcodes || []).some((b: any) => String(b.barcode).trim() === trimmed)
+        );
+        if (foundAttendee) break;
+        if (!data.pagination?.has_more_items) break;
+        page++;
+      }
+
+      if (!foundAttendee) {
+        return Response.json({ found: false, message: 'Barcode not found on this event' }, { status: 404 });
+      }
+
+      const profile = foundAttendee.profile || {};
+      const name = profile.name || `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || 'Guest';
+      const email = profile.email || '';
+      const ticketClass = foundAttendee.ticket_class_name || '';
+      const status = (foundAttendee.status || '').toLowerCase();
+      const isCancelled = status === 'cancelled' || status === 'refunded' || foundAttendee.cancelled || foundAttendee.refunded;
+
+      if (isCancelled) {
+        return Response.json({
+          found: true, cancelled: true,
+          attendee: { name, email, ticket_class: ticketClass, status },
+        });
+      }
+
+      // Upsert rsvps row keyed by check_in_code so future scans are instant
+      const existing = await base44.asServiceRole.entities.RSVP.filter({
+        event_id: event.id, check_in_code: trimmed,
+      });
+
+      let rsvpId: string;
+      if (existing?.length) {
+        rsvpId = existing[0].id;
+      } else {
+        const created = await base44.asServiceRole.entities.RSVP.create({
+          event_id: event.id,
+          user_email: email,
+          user_name: name,
+          status: 'going',
+          guest_count: 0,
+          check_in_code: trimmed,
+          source: 'eventbrite',
+        });
+        rsvpId = created.id;
+      }
+
+      return Response.json({
+        found: true,
+        cancelled: false,
+        attendee: { name, email, ticket_class: ticketClass, status },
+        rsvp_id: rsvpId,
+      });
     }
 
     // Get the event to find eventbrite_id
