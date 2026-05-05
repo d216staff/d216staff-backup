@@ -71,12 +71,12 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
 
-    const CIRCLE_TOKEN = Deno.env.get('CIRCLE_API_KEY') || Deno.env.get('CIRCLE_API_TOKEN') || '';
-    const COMMUNITY_ID = Deno.env.get('CIRCLE_COMMUNITY_ID') || '';
+    const CIRCLE_TOKEN = Deno.env.get('CIRCLE_SO_API_KEY') || Deno.env.get('CIRCLE_API_TOKEN') || '';
+    const COMMUNITY_ID = Deno.env.get('CIRCLE_SO_COMMUNITY_ID') || '';
 
     if (!CIRCLE_TOKEN) {
       return new Response(
-        JSON.stringify({ error: 'CIRCLE_API_KEY not configured' }),
+        JSON.stringify({ error: 'CIRCLE_SO_API_KEY not configured' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }

@@ -134,12 +134,6 @@ export default function StaffSyncScreen({ navigation }: any) {
     onError: (error: any) => Alert.alert('Sync failed', error.message),
   });
 
-  const syncScheduledMutation = useMutation({
-    mutationFn: async () => { const { data, error } = await supabase.functions.invoke('scheduledSyncCircle', { body: {} }); if (error) throw error; return data; },
-    onSuccess: (result) => showSyncResult('Circle Scheduled Sync', result),
-    onError: (error: any) => Alert.alert('Sync failed', error.message),
-  });
-
   const SYNC_ITEMS = [
     {
       title: 'WordPress / WooCommerce',
@@ -168,13 +162,6 @@ export default function StaffSyncScreen({ navigation }: any) {
       icon: 'sparkles',
       color: COLORS.cyan,
       mutation: syncHumanitixMutation,
-    },
-    {
-      title: 'Scheduled Circle Sync',
-      description: 'Run the scheduled Circle.so community sync task manually',
-      icon: 'alarm',
-      color: COLORS.green,
-      mutation: syncScheduledMutation,
     },
   ];
 

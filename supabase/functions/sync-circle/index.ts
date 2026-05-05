@@ -97,13 +97,13 @@ Deno.serve(async (req) => {
     }
 
     // Accept both env var names
-    const apiKey = Deno.env.get('CIRCLE_API_KEY') || Deno.env.get('CIRCLE_API_TOKEN') || '';
-    const communityId = Deno.env.get('CIRCLE_COMMUNITY_ID') || '';
+    const apiKey = Deno.env.get('CIRCLE_SO_API_KEY') || Deno.env.get('CIRCLE_API_TOKEN') || '';
+    const communityId = Deno.env.get('CIRCLE_SO_COMMUNITY_ID') || '';
 
     if (!apiKey) {
       return new Response(JSON.stringify({
         error: 'Circle.so credentials not configured',
-        message: 'Set CIRCLE_API_KEY and CIRCLE_COMMUNITY_ID as Supabase secrets',
+        message: 'Set CIRCLE_SO_API_KEY and CIRCLE_SO_COMMUNITY_ID as Supabase secrets',
       }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
