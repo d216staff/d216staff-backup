@@ -23,6 +23,8 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
 
+  const startedAt = Date.now();
+
   // Fetch upcoming or recently-past events with a ticket integration linked
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const { data: events, error } = await admin
@@ -34,6 +36,13 @@ Deno.serve(async (req) => {
 
   if (error) {
     console.error('Failed to load events for scheduled sync:', error);
+    await admin.rpc('log_sync_run', {
+      p_source: 'cron-tickets',
+      p_status: 'failure',
+      p_trigger: 'cron',
+      p_duration_ms: Date.now() - startedAt,
+      p_error: error.message,
+    }).then(() => {}, () => {});
     return Response.json({ error: error.message }, { status: 500 });
   }
 
@@ -56,7 +65,7 @@ Deno.serve(async (req) => {
     }
     if (ev.humanitix_id) {
       try {
-        const r = await admin.functions.invoke('sync-humanitix', {
+        const r = await admin.functions.invoke('syncHumanitix', {
           body: { event_id: ev.id, _system: true },
           headers,
         });
@@ -66,6 +75,26 @@ Deno.serve(async (req) => {
       }
     }
   }
+
+  const failedCount = results.filter((r) => !r.ok).length;
+  const okCount = results.length - failedCount;
+  const status =
+    results.length === 0 ? 'success'
+      : failedCount === 0 ? 'success'
+      : okCount === 0 ? 'failure'
+      : 'partial';
+
+  await admin.rpc('log_sync_run', {
+    p_source: 'cron-tickets',
+    p_status: status,
+    p_trigger: 'cron',
+    p_duration_ms: Date.now() - startedAt,
+    p_records_seen: events?.length || 0,
+    p_records_updated: okCount,
+    p_records_failed: failedCount,
+    p_error: failedCount > 0 ? results.filter((r) => !r.ok).slice(0, 3).map((r) => `${r.platform}/${r.event_id}: ${r.error}`).join('; ') : null,
+    p_details: { results: results.slice(0, 50) },
+  }).then(() => {}, (err) => console.error('log_sync_run failed:', err));
 
   return Response.json({
     success: true,

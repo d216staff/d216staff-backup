@@ -1,4 +1,8 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
 import { createClientFromRequest } from '../_shared/base44-compat.ts';
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
 // Circle API v2 (cursor-based pagination, Bearer auth)
 async function fetchCircleV2(token: string, communityId: string): Promise<any[]> {
@@ -42,6 +46,16 @@ async function fetchCircleV1(token: string, communityId: string): Promise<any[]>
 
 // This function is designed to be called by a cron job or scheduler
 Deno.serve(async (req) => {
+  const startedAt = Date.now();
+  const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+  const logSyncRun = async (args: Record<string, unknown>) => {
+    try {
+      await adminClient.rpc('log_sync_run', args);
+    } catch (e) {
+      console.error('log_sync_run failed:', e);
+    }
+  };
+
   try {
     const base44 = createClientFromRequest(req);
     
@@ -121,7 +135,15 @@ Deno.serve(async (req) => {
             await base44.asServiceRole.entities.Member.update(existingMembers[0].id, memberData);
             updated++;
           } else {
-            await base44.asServiceRole.entities.Member.create(memberData);
+            // CRITICAL: include created_by + email so the next sync's lookup
+            // (Member.filter({ created_by })) finds this row instead of
+            // creating yet another duplicate.
+            await base44.asServiceRole.entities.Member.create({
+              ...memberData,
+              created_by: existingUser.email,
+              email: existingUser.email,
+              full_name: fullName,
+            });
             created++;
           }
         } else {
@@ -137,6 +159,18 @@ Deno.serve(async (req) => {
 
     console.log(`Circle.so scheduled sync (${apiVersion}) completed: ${synced} processed, ${created} created, ${updated} updated, ${skipped} skipped`);
 
+    await logSyncRun({
+      p_source: 'cron-circle',
+      p_status: 'success',
+      p_trigger: 'cron',
+      p_duration_ms: Date.now() - startedAt,
+      p_records_seen: allMembers.length,
+      p_records_created: created,
+      p_records_updated: updated,
+      p_records_failed: skipped,
+      p_details: { api_version: apiVersion, skipped },
+    });
+
     return Response.json({ 
       success: true,
       scheduled: true,
@@ -151,6 +185,13 @@ Deno.serve(async (req) => {
 
   } catch (error) {
     console.error('Scheduled Circle.so sync error:', error);
+    await logSyncRun({
+      p_source: 'cron-circle',
+      p_status: 'failure',
+      p_trigger: 'cron',
+      p_duration_ms: Date.now() - startedAt,
+      p_error: String(error?.message || error),
+    });
     return Response.json({ 
       error: error.message,
       details: 'Check server logs for more information'

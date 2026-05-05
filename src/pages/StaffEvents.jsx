@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { hasRole } from "@/lib/roles";
-import { Calendar, Star, ArrowLeft, RefreshCw, Download, CheckCircle2, Search, Edit, Trash2, ExternalLink } from "lucide-react";
+import { Calendar, Star, ArrowLeft, RefreshCw, Download, CheckCircle2, Search, Edit, Trash2, ExternalLink, QrCode, ScanLine } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
@@ -75,9 +75,27 @@ export default function StaffEventsPage() {
 
   const syncEventbriteMutation = useMutation({
     mutationFn: async (eventId) => {
-      const { data: response, error } = await supabase.functions.invoke('sync-eventbrite', { body: { event_id: eventId } });
-      if (error) throw error;
-      return response;
+      const startedAt = Date.now();
+      try {
+        const { data: response, error } = await supabase.functions.invoke('sync-eventbrite', { body: { event_id: eventId } });
+        if (error) throw error;
+        await supabase.rpc('log_sync_run', {
+          p_source: 'eventbrite', p_status: 'success', p_trigger: 'manual',
+          p_duration_ms: Date.now() - startedAt,
+          p_initiated_by: user?.email ?? null,
+          p_details: { event_id: eventId, ...(response || {}) },
+        });
+        return response;
+      } catch (err) {
+        await supabase.rpc('log_sync_run', {
+          p_source: 'eventbrite', p_status: 'failure', p_trigger: 'manual',
+          p_duration_ms: Date.now() - startedAt,
+          p_error: err?.message || String(err),
+          p_initiated_by: user?.email ?? null,
+          p_details: { event_id: eventId },
+        });
+        throw err;
+      }
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
@@ -92,9 +110,27 @@ export default function StaffEventsPage() {
 
   const syncHumanitixMutation = useMutation({
     mutationFn: async (eventId) => {
-      const { data: response, error } = await supabase.functions.invoke('sync-humanitix', { body: { event_id: eventId } });
-      if (error) throw error;
-      return response;
+      const startedAt = Date.now();
+      try {
+        const { data: response, error } = await supabase.functions.invoke('syncHumanitix', { body: { event_id: eventId } });
+        if (error) throw error;
+        await supabase.rpc('log_sync_run', {
+          p_source: 'humanitix', p_status: 'success', p_trigger: 'manual',
+          p_duration_ms: Date.now() - startedAt,
+          p_initiated_by: user?.email ?? null,
+          p_details: { event_id: eventId, ...(response || {}) },
+        });
+        return response;
+      } catch (err) {
+        await supabase.rpc('log_sync_run', {
+          p_source: 'humanitix', p_status: 'failure', p_trigger: 'manual',
+          p_duration_ms: Date.now() - startedAt,
+          p_error: err?.message || String(err),
+          p_initiated_by: user?.email ?? null,
+          p_details: { event_id: eventId },
+        });
+        throw err;
+      }
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
@@ -337,6 +373,26 @@ export default function StaffEventsPage() {
                                 Set Tonight
                               </>
                             )}
+                          </Button>
+
+                          <Button
+                            onClick={() => navigate(createPageUrl(`EventQRCodes?id=${event.id}`))}
+                            variant="outline"
+                            size="sm"
+                            className="border-purple-500/40 text-purple-300 hover:bg-purple-500/10"
+                          >
+                            <QrCode className="w-4 h-4 mr-1" />
+                            QR Codes
+                          </Button>
+
+                          <Button
+                            onClick={() => navigate(createPageUrl(`EventScanner?eventId=${event.id}`))}
+                            variant="outline"
+                            size="sm"
+                            className="border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
+                          >
+                            <ScanLine className="w-4 h-4 mr-1" />
+                            Scan Tickets
                           </Button>
 
                           <Button

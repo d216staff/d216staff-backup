@@ -12,7 +12,7 @@ import {
   ListChecks, UserCheck, ShoppingBag, Settings,
   ArrowRight, AlertCircle, Star,
   CalendarDays, CalendarCheck, MapPin, Clock,
-  CheckCircle2, UserPlus, LogIn, CheckCircle, ExternalLink
+  CheckCircle2, UserPlus, LogIn, CheckCircle, ExternalLink, Shield
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -353,6 +353,14 @@ export default function StaffDashboard() {
   };
 
   const staffSections = [
+    {
+      title: "Console",
+      description: "One-tap hub for tonight's tools",
+      icon: Shield,
+      url: createPageUrl("Console"),
+      color: "from-[#3210FC] to-[#727CFF]",
+      badge: tonightEvent ? "Tonight" : null
+    },
     {
       title: "Tonight's List",
       description: "Manage event check-ins and guest lists",

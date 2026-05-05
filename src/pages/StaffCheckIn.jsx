@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { hasRole } from "@/lib/roles";
+import { hasRole, isAdmin } from "@/lib/roles";
 import {
   ArrowLeft, Search, CheckCircle, Users, Gift,
   UserCheck, AlertCircle, QrCode, Hash,
@@ -170,7 +170,11 @@ export default function StaffCheckIn() {
       }
 
       // Atomic increment + limit check (race-safe). RPC throws if over limit.
-      const { error: rpcErr } = await supabase.rpc('increment_guests_used', { p_member_id: member.id });
+      // Admins bypass the tier cap via p_force.
+      const { error: rpcErr } = await supabase.rpc('increment_guests_used', {
+        p_member_id: member.id,
+        p_force: isAdmin(user),
+      });
       if (rpcErr) throw new Error(rpcErr.message);
 
       const { error: insertErr } = await supabase.from('guest_entries').insert({

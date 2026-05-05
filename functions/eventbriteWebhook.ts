@@ -126,6 +126,27 @@ Deno.serve(async (req) => {
             type: "event",
             action_url: `/events`
           });
+
+          // Send confirmation email (skip synthetic addresses).
+          if (email && !email.endsWith('@d216.local') && !email.startsWith('guest+') && !email.startsWith('comp+')) {
+            try {
+              await base44.functions.invoke('send-email', {
+                type: 'rsvp_confirmation',
+                data: {
+                  recipient_email: email,
+                  user_name: name || email,
+                  event_title: event.title,
+                  event_date: event.date,
+                  event_location: event.location,
+                  check_in_code: rsvpData.check_in_code,
+                  pin: rsvpData.pin,
+                  source: 'eventbrite',
+                },
+              });
+            } catch (e) {
+              console.warn('Eventbrite confirmation email failed', e);
+            }
+          }
         }
 
         // Update event's last sync time

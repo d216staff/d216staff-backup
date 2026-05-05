@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin, Clock, Users, ArrowLeft, Ticket, ExternalLink, Check, Crown } from "lucide-react";
+import { Calendar, MapPin, Clock, Users, ArrowLeft, Ticket, ExternalLink, Check, Crown, QrCode } from "lucide-react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import Breadcrumb from "@/components/shared/Breadcrumb";
 import { EventDetailSkeleton } from "@/components/shared/Skeletons";
 import EventStaffPanel from "@/components/events/EventStaffPanel";
+import EventTicketQRSection from "@/components/events/EventTicketQRSection";
+import { hasRole } from "@/lib/roles";
 
 export default function EventDetail() {
   const [searchParams] = useSearchParams();
@@ -210,6 +212,10 @@ export default function EventDetail() {
 
         {/* Staff console — only renders for volunteer+ users */}
         <EventStaffPanel event={event} />
+
+        {/* Ticket QR codes — visible to everyone, one card per ticket URL.
+            Tapping a card opens the full-screen swipeable slider. */}
+        <EventTicketQRSection event={event} />
 
         {/* Integration badges */}
         {(event.eventbrite_id || event.humanitix_id) && (

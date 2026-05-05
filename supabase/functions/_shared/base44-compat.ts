@@ -147,7 +147,9 @@ async function sendEmailViaResend({ from_name, to, subject, body }: {
 }) {
   const resendKey = Deno.env.get('RESEND_API_KEY');
   if (!resendKey) throw new Error('RESEND_API_KEY not configured');
-  const fromEmail = Deno.env.get('FROM_EMAIL') || 'noreply@district216.com';
+  // Default sender is hello@district216.com (verified Resend domain).
+  // Override with FROM_EMAIL env var if a different address ever needs to be used.
+  const fromEmail = Deno.env.get('FROM_EMAIL') || 'hello@district216.com';
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {

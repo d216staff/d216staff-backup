@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Calendar, User, Menu, X, Grid3x3, Sparkles, ChevronRight, Bell, LayoutDashboard, Users, Settings, ListChecks, ClipboardList, Store, Map, Image as ImageIcon, QrCode, DollarSign, Crown, Ticket, UserCheck, MapPin, MessageCircle, CheckSquare, Plug } from "lucide-react";
+import { Calendar, User, Menu, X, Grid3x3, Sparkles, ChevronRight, Bell, LayoutDashboard, Users, Settings, ListChecks, ClipboardList, Store, Map, Image as ImageIcon, QrCode, DollarSign, Crown, Ticket, UserCheck, MapPin, MessageCircle, CheckSquare, Plug, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/lib/AuthContext";
@@ -26,7 +26,9 @@ const sidebarMainItems = [
   { title: "Tonight's List", url: createPageUrl("StaffTonightList"), icon: ListChecks },
   { title: "Check-In", url: createPageUrl("StaffCheckIn"), icon: QrCode },
   { title: "Door Sales", url: createPageUrl("StaffDoorSales"), icon: Ticket },
+  { title: "Tasks", url: createPageUrl("StaffTasks"), icon: ClipboardList },
   { title: "Checklist", url: createPageUrl("StaffChecklist"), icon: CheckSquare },
+  { title: "Analytics", url: createPageUrl("Analytics"), icon: BarChart3 },
   { title: "Community", url: createPageUrl("Community"), icon: MessageCircle },
 ];
 
@@ -41,7 +43,9 @@ const menuItems = [
   { title: "Tonight's List", url: createPageUrl("StaffTonightList") },
   { title: "Check-In", url: createPageUrl("StaffCheckIn") },
   { title: "Door Sales", url: createPageUrl("StaffDoorSales") },
+  { title: "Tasks", url: createPageUrl("StaffTasks") },
   { title: "Checklist", url: createPageUrl("StaffChecklist") },
+  { title: "Analytics", url: createPageUrl("Analytics") },
   { title: "Community", url: createPageUrl("Community") },
   { title: "Manage", url: createPageUrl("StaffManage") },
   { title: "Memberships", url: createPageUrl("Memberships") },

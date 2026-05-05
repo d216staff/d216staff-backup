@@ -21,6 +21,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import ImageUpload from "@/components/shared/ImageUpload";
 import { useTonightEvent } from "@/hooks/useTonightEvent";
+import VolunteerHubTabs from "@/components/volunteer/VolunteerHubTabs";
 
 export default function StaffVolunteers() {
   const navigate = useNavigate();
@@ -275,6 +276,7 @@ export default function StaffVolunteers() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
+          <VolunteerHubTabs active="tonight" />
           <div className="flex items-center gap-4 mb-2">
             <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">
               <UserCheck className="w-7 h-7 text-[#727CFF]" />

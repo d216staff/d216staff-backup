@@ -11,6 +11,16 @@ export const GUEST_LIMITS = {
   business: 12,
 };
 
+// Annual complimentary-ticket allowances per tier. Resets each year via the
+// same mechanism as guest passes (members.comps_used_this_year). Keep in sync
+// with the _comp_limit_for_tier SQL function.
+export const COMP_LIMITS = {
+  online: 0,
+  tdh: 6,
+  marquee: 8,
+  business: 12,
+};
+
 export const TIER_LABELS = {
   online: 'Online',
   tdh: 'TDH',
@@ -34,5 +44,16 @@ export function getRemainingGuests(member) {
   if (!member) return 0;
   const limit = getGuestLimit(member.membership_tier);
   const used = member.guests_used_this_year || 0;
+  return Math.max(0, limit - used);
+}
+
+export function getCompLimit(tier) {
+  return COMP_LIMITS[tier] || 0;
+}
+
+export function getRemainingComps(member) {
+  if (!member) return 0;
+  const limit = getCompLimit(member.membership_tier);
+  const used = member.comps_used_this_year || 0;
   return Math.max(0, limit - used);
 }

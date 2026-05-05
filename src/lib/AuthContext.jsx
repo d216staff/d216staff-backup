@@ -80,31 +80,45 @@ export const AuthProvider = ({ children }) => {
 
   const loadUserProfile = async (authUser) => {
     try {
-      // Fetch profile from users table
+      // Fetch profile from users table — this is the source of truth for RLS,
+      // since `is_admin()` / `is_staff()` read `public.users.role`.
       const { data: profile } = await supabase
         .from('users')
         .select('*')
         .eq('id', authUser.id)
         .maybeSingle();
 
-      // Also check members table for role (members table is the source of truth)
+      // Also pull membership tier + display name from members.
       const { data: memberProfile } = await supabase
         .from('members')
         .select('role, membership_tier, name')
         .eq('created_by', authUser.email)
         .maybeSingle();
 
+      // Effective role = whichever of users.role / members.role grants the
+      // higher privilege. This prevents an admin who was promoted in one
+      // table but not the other from being silently demoted in the UI.
+      const ROLE_RANK = { admin: 3, manager: 2, volunteer: 1, member: 0 };
+      const usersRole = profile?.role || 'member';
+      const membersRole = memberProfile?.role || 'member';
+      const effectiveRole =
+        (ROLE_RANK[usersRole] ?? 0) >= (ROLE_RANK[membersRole] ?? 0)
+          ? usersRole
+          : membersRole;
+
       const mergedUser = {
         id: authUser.id,
         email: authUser.email,
         full_name: authUser.user_metadata?.full_name || authUser.email,
-        role: 'member',
         ...(profile || {}),
-        // Members table role takes priority
-        ...(memberProfile?.role ? { role: memberProfile.role } : {}),
+        ...(memberProfile?.membership_tier ? { membership_tier: memberProfile.membership_tier } : {}),
+        role: effectiveRole,
+        // Surface the underlying values for debugging / self-heal flows.
+        _users_role: usersRole,
+        _members_role: membersRole,
       };
 
-      // Ensure super-admin promotion
+      // Ensure super-admin promotion (writes to users.role if missing).
       await ensureSuperAdmin(supabase, mergedUser);
 
       setUser(mergedUser);

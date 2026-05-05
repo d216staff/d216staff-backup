@@ -98,7 +98,7 @@ All of these must be set in **Supabase Dashboard → Edge Functions → Secrets*
 | `www.district216.com`       | ext-sq.squarespace.com | ✅ Working                   |
 | `community.district216.com` | district216.circle.so  | ✅ Working                   |
 | `app.district216.com`       | 50.6.2.171 (WordPress) | ✅ Working                   |
-| `staff.district216.com`     | Vercel                 | ❌ BROKEN — CNAME fix needed |
+| `staff.district216.com`     | Vercel                 | ✅ Working (CNAME → vercel-dns-017.com) |
 
 ### DNS Fix (in Squarespace DNS):
 
@@ -133,7 +133,7 @@ Auto-sync triggers on every admin/manager login (Eventbrite, Humanitix, WordPres
 ### 🟡 Important (Features not working without these)
 
 - [ ] **Set up Resend for email** — Sign up at resend.com, verify `district216.com` domain, get API key, set `RESEND_API_KEY` in Supabase secrets. Until this is done: no confirmation emails, no check-in PINs, no event reminders
-- [ ] **Fix staff.district216.com DNS** — Squarespace CNAME fix (see DNS section above). Until fixed: webhooks won't work, staff app not accessible at custom domain
+- [x] **Fix staff.district216.com DNS** — Resolved. CNAME points to Vercel, HTTPS returns 200.
 - [ ] **Configure Eventbrite webhook** — On Eventbrite: set webhook for `order.placed` → `https://staff.district216.com/api/functions/eventbriteWebhook`
 - [ ] **Configure Humanitix webhook** — On Humanitix: set webhook for order events → `https://staff.district216.com/api/functions/humanitixWebhook`
 

@@ -1,6 +1,16 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
 import { createClientFromRequest } from '../_shared/base44-compat.ts';
 
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
 Deno.serve(async (req) => {
+    const startedAt = Date.now();
+    const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+    const logSyncRun = async (args: Record<string, unknown>) => {
+      try { await adminClient.rpc('log_sync_run', args); } catch (e) { console.error('log_sync_run failed:', e); }
+    };
+    let eventType: string | undefined;
     try {
         // Create Base44 client with service role for webhook operations
         const base44 = createClientFromRequest(req);
@@ -30,7 +40,7 @@ Deno.serve(async (req) => {
         }
 
         // Handle different Humanitix event types
-        const eventType = payload.type || payload.event_type;
+        eventType = payload.type || payload.event_type;
 
         if (eventType === 'ticket.purchased' || eventType === 'order.completed' || eventType === 'order.refunded') {
             // Extract order/ticket information — supports Humanitix native, Zapier nested, and Zapier flat payloads
@@ -164,6 +174,14 @@ Deno.serve(async (req) => {
                 humanitix_last_sync: new Date().toISOString()
             });
 
+            await logSyncRun({
+                p_source: 'humanitix',
+                p_status: 'success',
+                p_trigger: 'webhook',
+                p_duration_ms: Date.now() - startedAt,
+                p_records_updated: 1,
+                p_details: { event_type: eventType, event: event.title, status: rsvpStatus },
+            });
             return Response.json({ 
                 success: true,
                 message: `Humanitix ${eventType} processed`,
@@ -195,11 +213,26 @@ Deno.serve(async (req) => {
                 }
             }
 
+            await logSyncRun({
+                p_source: 'humanitix',
+                p_status: 'success',
+                p_trigger: 'webhook',
+                p_duration_ms: Date.now() - startedAt,
+                p_records_updated: 1,
+                p_details: { event_type: eventType },
+            });
             return Response.json({ success: true, message: 'Event metadata synced' });
         }
 
         // Unknown event type
         console.log(`Unhandled Humanitix event type: ${eventType}`);
+        await logSyncRun({
+            p_source: 'humanitix',
+            p_status: 'success',
+            p_trigger: 'webhook',
+            p_duration_ms: Date.now() - startedAt,
+            p_details: { event_type: eventType, handled: false },
+        });
         return Response.json({ 
             success: true,
             message: 'Event type not processed'
@@ -207,6 +240,14 @@ Deno.serve(async (req) => {
 
     } catch (error) {
         console.error('Humanitix webhook error:', error);
+        await logSyncRun({
+            p_source: 'humanitix',
+            p_status: 'failure',
+            p_trigger: 'webhook',
+            p_duration_ms: Date.now() - startedAt,
+            p_error: String(error?.message || error),
+            p_details: { event_type: eventType },
+        });
         return Response.json({ 
             error: error.message,
             stack: error.stack

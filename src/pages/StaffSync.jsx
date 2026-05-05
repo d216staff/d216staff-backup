@@ -48,9 +48,33 @@ export default function StaffSync() {
 
   const syncWordPressMutation = useMutation({
     mutationFn: async () => {
-      const { data: response, error } = await supabase.functions.invoke('sync-wordpress');
-      if (error) throw error;
-      return response;
+      const startedAt = Date.now();
+      try {
+        const { data: response, error } = await supabase.functions.invoke('syncWordPress');
+        if (error) throw error;
+        await supabase.rpc('log_sync_run', {
+          p_source: 'wordpress',
+          p_status: 'success',
+          p_trigger: 'manual',
+          p_duration_ms: Date.now() - startedAt,
+          p_records_seen: response?.synced ?? null,
+          p_records_created: response?.created ?? null,
+          p_records_updated: response?.updated ?? null,
+          p_initiated_by: user?.email ?? null,
+          p_details: response ?? null,
+        });
+        return response;
+      } catch (err) {
+        await supabase.rpc('log_sync_run', {
+          p_source: 'wordpress',
+          p_status: 'failure',
+          p_trigger: 'manual',
+          p_duration_ms: Date.now() - startedAt,
+          p_error: err?.message || String(err),
+          p_initiated_by: user?.email ?? null,
+        });
+        throw err;
+      }
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });
@@ -66,9 +90,33 @@ export default function StaffSync() {
 
   const syncCircleMutation = useMutation({
     mutationFn: async () => {
-      const { data: response, error } = await supabase.functions.invoke('sync-circle');
-      if (error) throw error;
-      return response;
+      const startedAt = Date.now();
+      try {
+        const { data: response, error } = await supabase.functions.invoke('syncCircleSo');
+        if (error) throw error;
+        await supabase.rpc('log_sync_run', {
+          p_source: 'circle',
+          p_status: 'success',
+          p_trigger: 'manual',
+          p_duration_ms: Date.now() - startedAt,
+          p_records_seen: response?.synced ?? null,
+          p_records_created: response?.created ?? null,
+          p_records_updated: response?.updated ?? null,
+          p_initiated_by: user?.email ?? null,
+          p_details: response ?? null,
+        });
+        return response;
+      } catch (err) {
+        await supabase.rpc('log_sync_run', {
+          p_source: 'circle',
+          p_status: 'failure',
+          p_trigger: 'manual',
+          p_duration_ms: Date.now() - startedAt,
+          p_error: err?.message || String(err),
+          p_initiated_by: user?.email ?? null,
+        });
+        throw err;
+      }
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['all-members'] });

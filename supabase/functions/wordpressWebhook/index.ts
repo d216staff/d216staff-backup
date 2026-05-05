@@ -1,6 +1,17 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
 import { createClientFromRequest } from '../_shared/base44-compat.ts';
 
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
 Deno.serve(async (req) => {
+  const startedAt = Date.now();
+  const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+  const logSyncRun = async (args: Record<string, unknown>) => {
+    try { await adminClient.rpc('log_sync_run', args); } catch (e) { console.error('log_sync_run failed:', e); }
+  };
+  let action: string | undefined;
+  let userEmail: string | undefined;
   try {
     // Validate webhook signature if configured
     const webhookSecret = Deno.env.get('WORDPRESS_WEBHOOK_SECRET');
@@ -26,7 +37,9 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
 
     // WordPress webhook payload structure
-    const { action, user } = payload; // action: 'created', 'updated', 'deleted'
+    const { action: act, user } = payload; // action: 'created', 'updated', 'deleted'
+    action = act;
+    userEmail = user?.email;
 
     if (!user || !user.email) {
       return Response.json({ error: 'Invalid payload' }, { status: 400 });
@@ -97,7 +110,15 @@ Deno.serve(async (req) => {
           delete updateData.guests_remaining;
           result = await base44.asServiceRole.entities.Member.update(existingMembers[0].id, updateData);
         } else {
-          result = await base44.asServiceRole.entities.Member.create(memberData);
+          // CRITICAL: include created_by + email so subsequent webhooks/syncs
+          // find this row via Member.filter({ created_by }) instead of
+          // creating duplicates.
+          result = await base44.asServiceRole.entities.Member.create({
+            ...memberData,
+            created_by: existingUser.email,
+            email: existingUser.email,
+            full_name: user.display_name || `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email,
+          });
         }
       } else {
         // User doesn't exist - note that user creation should happen through Base44 auth
@@ -116,6 +137,14 @@ Deno.serve(async (req) => {
       }
     }
 
+    await logSyncRun({
+      p_source: 'wordpress',
+      p_status: 'success',
+      p_trigger: 'webhook',
+      p_duration_ms: Date.now() - startedAt,
+      p_records_updated: 1,
+      p_details: { action, user_email: userEmail },
+    });
     return Response.json({ 
       success: true,
       action,
@@ -125,6 +154,14 @@ Deno.serve(async (req) => {
 
   } catch (error) {
     console.error('WordPress webhook error:', error);
+    await logSyncRun({
+      p_source: 'wordpress',
+      p_status: 'failure',
+      p_trigger: 'webhook',
+      p_duration_ms: Date.now() - startedAt,
+      p_error: String(error?.message || error),
+      p_details: { action, user_email: userEmail },
+    });
     return Response.json({ 
       error: error.message 
     }, { status: 500 });

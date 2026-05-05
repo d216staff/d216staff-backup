@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { hasRole, ASSIGNABLE_ROLES, getRoleLabel, getRoleBadgeColor } from "@/lib/roles";
+import { hasRole, isAdmin, ASSIGNABLE_ROLES, getRoleLabel, getRoleBadgeColor } from "@/lib/roles";
 import {
   Select,
   SelectContent,
@@ -22,7 +22,7 @@ import {
   ArrowLeft, Search, Users, RefreshCw,
   Mail, Calendar, Gift, ShoppingCart,
   CheckCircle, Loader2, User, Shield, Plus, Edit, Trash2,
-  UserPlus, QrCode, Ticket
+  UserPlus, QrCode, Ticket, Undo2, Send, X, ArrowDownAZ
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -35,6 +35,8 @@ export default function StaffMembers() {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTier, setFilterTier] = useState("all");
+  const [filterRole, setFilterRole] = useState("all"); // all | member | volunteer | manager | admin
+  const [filterActivity, setFilterActivity] = useState("all"); // all | recent | dormant | never
   const [syncingWP, setSyncingWP] = useState(false);
   const [syncingCircle, setSyncingCircle] = useState(false);
   const [showMemberDialog, setShowMemberDialog] = useState(false);
@@ -44,6 +46,11 @@ export default function StaffMembers() {
   const [selectedMember, setSelectedMember] = useState(null);
   const [guestForm, setGuestForm] = useState({ guest_name: "", notes: "" });
   const [compForm, setCompForm] = useState({ name: "", role: "VIP", notes: "" });
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkMessageOpen, setBulkMessageOpen] = useState(false);
+  const [bulkSubject, setBulkSubject] = useState("");
+  const [bulkBody, setBulkBody] = useState("");
+  const [sortBy, setSortBy] = useState("last_check_in"); // 'last_check_in' | 'name' | 'joined'
   const [memberForm, setMemberForm] = useState({
     membership_tier: "online",
     bio: "",
@@ -73,6 +80,24 @@ export default function StaffMembers() {
 
   const { data: tonightEvent } = useTonightEvent();
 
+  // Per-member last_check_in (from analytics view; gracefully empty if not deployed yet).
+  const { data: engagementRows = [] } = useQuery({
+    queryKey: ['member-engagement-all'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('member_engagement')
+        .select('member_id, last_check_in, lifetime_check_ins');
+      if (error) return [];
+      return data || [];
+    },
+    enabled: !!user,
+  });
+  const engagementMap = React.useMemo(() => {
+    const m = {};
+    engagementRows.forEach((r) => { m[r.member_id] = r; });
+    return m;
+  }, [engagementRows]);
+
   const { data: eventCheckIns = [] } = useQuery({
     queryKey: ['event-check-ins', tonightEvent?.id],
     queryFn: async () => {
@@ -82,10 +107,33 @@ export default function StaffMembers() {
     enabled: !!tonightEvent,
   });
 
+  // Active subscriptions — used to render SUB/YEARLY pill next to tier badge
+  // (parity with mobile StaffMembersScreen).
+  const { data: activeSubs = [] } = useQuery({
+    queryKey: ['member-subscriptions'],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('subscriptions')
+        .select('user_email, billing_cycle, status')
+        .eq('status', 'active');
+      return data || [];
+    },
+    staleTime: 60_000,
+  });
+  const subByEmail = React.useMemo(() => {
+    const m = new Map();
+    activeSubs.forEach((s) => { if (s.user_email) m.set(s.user_email.toLowerCase(), s); });
+    return m;
+  }, [activeSubs]);
+
   const addGuestMutation = useMutation({
     mutationFn: async ({ member, guestData }) => {
       // Atomic increment + limit check (race-safe). RPC throws if over limit.
-      const { error: rpcErr } = await supabase.rpc('increment_guests_used', { p_member_id: member.id });
+      // Admins bypass the tier cap via p_force.
+      const { error: rpcErr } = await supabase.rpc('increment_guests_used', {
+        p_member_id: member.id,
+        p_force: isAdmin(user),
+      });
       if (rpcErr) throw new Error(rpcErr.message);
 
       const { error: insertErr } = await supabase.from('guest_entries').insert({
@@ -110,6 +158,61 @@ export default function StaffMembers() {
     onError: (error) => toast.error(error.message),
   });
 
+  const bulkMessageMutation = useMutation({
+    mutationFn: async ({ recipients, subject, message }) => {
+      const real = recipients.filter((e) => e && !e.endsWith('@d216.local') && !e.startsWith('guest+') && !e.startsWith('comp+'));
+      if (real.length === 0) throw new Error('No valid recipients (synthetic guest+/comp+ emails skipped).');
+      await supabase.from('notifications').insert(real.map((email) => ({
+        user_email: email,
+        title: subject,
+        message,
+        type: 'message',
+        channel: 'email',
+      })));
+      for (const email of real) {
+        try {
+          await supabase.functions.invoke('send-email', {
+            body: {
+              type: 'direct_message',
+              data: {
+                recipient_email: email,
+                user_name: email,
+                subject,
+                message,
+                from_name: user?.full_name || 'District 216',
+              },
+            },
+          });
+        } catch (e) {
+          console.warn('bulk email failed for', email, e);
+        }
+      }
+      return real.length;
+    },
+    onSuccess: (count) => {
+      toast.success(`Sent to ${count} member${count === 1 ? '' : 's'}`);
+      setBulkMessageOpen(false);
+      setBulkSubject("");
+      setBulkBody("");
+      setSelectedIds(new Set());
+    },
+    onError: (e) => toast.error(`Bulk send failed: ${e.message}`),
+  });
+
+  const bulkSetTierMutation = useMutation({
+    mutationFn: async ({ ids, tier }) => {
+      const { error } = await supabase.from('members').update({ membership_tier: tier }).in('id', ids);
+      if (error) throw error;
+      return ids.length;
+    },
+    onSuccess: (count) => {
+      queryClient.invalidateQueries({ queryKey: ['all-members'] });
+      toast.success(`Updated ${count} member${count === 1 ? '' : 's'}`);
+      setSelectedIds(new Set());
+    },
+    onError: (e) => toast.error(`Bulk tier update failed: ${e.message}`),
+  });
+
   const addCompMutation = useMutation({
     mutationFn: async (data) => {
       const { data: result, error } = await supabase.from('comps').insert({
@@ -131,26 +234,77 @@ export default function StaffMembers() {
 
   const checkInMemberMutation = useMutation({
     mutationFn: async (member) => {
+      // Members table can have null `email` (only `created_by`) and/or null `full_name` (only `name`).
+      // Always pull a canonical address + display name so the row is queryable later.
+      const email = (member.email || member.created_by || '').toLowerCase();
+      const name = member.full_name || member.name || email;
+      if (!email) throw new Error('Member has no email on file');
+      if (!tonightEvent?.id) throw new Error("No event flagged for tonight");
+      // Idempotent: don't double-insert if a check-in already exists for this email + event.
+      const { data: existing } = await supabase.from('event_check_ins')
+        .select('id').eq('event_id', tonightEvent.id).eq('user_email', email)
+        .is('checked_out_at', null).limit(1);
+      if (existing && existing.length > 0) return existing[0];
       const { data, error } = await supabase.from('event_check_ins').insert({
         event_id: tonightEvent.id,
-        user_email: member.email,
-        user_name: member.full_name,
+        user_email: email,
+        user_name: name,
         check_in_time: new Date().toISOString(),
         check_in_method: 'manual',
       }).select().single();
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (_data, member) => {
       queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['tonight-check-ins'] });
       toast.success('Member checked in');
+      // Send check-in confirmation email (non-blocking, fire-and-forget).
+      const email = (member.email || member.created_by || '').toLowerCase();
+      const name = member.full_name || member.name || email;
+      if (email && tonightEvent?.id) {
+        supabase.functions.invoke('send-email', {
+          body: {
+            type: 'check_in_confirmation',
+            data: {
+              recipient_email: email,
+              user_name: name,
+              event_title: tonightEvent.title,
+              check_in_time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+              app_url: typeof window !== 'undefined' ? window.location.origin : '',
+            },
+          },
+        }).catch((err) => console.error('Check-in email failed:', err));
+      }
     },
     onError: (error) => toast.error(`Check-in failed: ${error.message}`),
   });
 
+  // Undo a member check-in for tonight's event.
+  const undoCheckInMutation = useMutation({
+    mutationFn: async (member) => {
+      const email = (member.email || member.created_by || '').toLowerCase();
+      if (!email || !tonightEvent?.id) throw new Error('Cannot undo — missing event or email');
+      const { error } = await supabase.from('event_check_ins')
+        .delete()
+        .eq('event_id', tonightEvent.id)
+        .eq('user_email', email);
+      if (error) throw error;
+      return member.full_name || member.name || email;
+    },
+    onSuccess: (name) => {
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins'] });
+      queryClient.invalidateQueries({ queryKey: ['event-check-ins-detail'] });
+      queryClient.invalidateQueries({ queryKey: ['tonight-check-ins'] });
+      toast.success(`${name} marked not in`);
+    },
+    onError: (error) => toast.error(`Undo failed: ${error.message}`),
+  });
+
   const syncWooCommerceMutation = useMutation({
     mutationFn: async () => {
-      const { data: response, error } = await supabase.functions.invoke('sync-wordpress', { body: {} });
+      const { data: response, error } = await supabase.functions.invoke('syncWordPress', { body: {} });
       if (error) throw error;
       if (response?.error) throw new Error(response.error);
       return response;
@@ -169,7 +323,7 @@ export default function StaffMembers() {
 
   const syncCircleMutation = useMutation({
     mutationFn: async () => {
-      const { data: response, error } = await supabase.functions.invoke('sync-circle', { body: {} });
+      const { data: response, error } = await supabase.functions.invoke('syncCircleSo', { body: {} });
       if (error) throw error;
       if (response?.error) throw new Error(response.error);
       return response;
@@ -196,8 +350,16 @@ export default function StaffMembers() {
   };
 
   const updateRoleMutation = useMutation({
-    mutationFn: async ({ memberId, role }) => {
-      const { error } = await supabase.from('members').update({ role }).eq('id', memberId);
+    mutationFn: async ({ email, role }) => {
+      if (!email) throw new Error('Member has no email');
+      // Use SECURITY DEFINER RPC so both public.users and public.members are
+      // updated in the same call. Direct UPDATE on public.users is blocked by
+      // RLS for any caller that isn't already an admin per `is_admin()` —
+      // which is exactly the user we're trying to promote.
+      const { error } = await supabase.rpc('admin_set_user_role', {
+        p_email: email,
+        p_role: role,
+      });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -211,7 +373,10 @@ export default function StaffMembers() {
   });
 
   const handleRoleChange = (member, newRole) => {
-    updateRoleMutation.mutate({ memberId: member.id, role: newRole });
+    updateRoleMutation.mutate({
+      email: member.email || member.created_by,
+      role: newRole,
+    });
   };
 
   const createMemberMutation = useMutation({
@@ -300,22 +465,46 @@ export default function StaffMembers() {
 
   const enrichedMembers = members.map(member => {
     const user = getMemberUser(member.created_by);
+    const eng = engagementMap[member.id];
     return {
       ...member,
       full_name: member.name || user?.full_name || member.created_by,
       email: member.created_by,
       user_role: member.role || user?.role || 'member',
+      last_check_in: eng?.last_check_in || null,
+      lifetime_check_ins: eng?.lifetime_check_ins || 0,
     };
   });
 
   const filteredMembers = enrichedMembers.filter(member => {
-    const matchesSearch = !searchQuery || 
+    const matchesSearch = !searchQuery ||
       member.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       member.email?.toLowerCase().includes(searchQuery.toLowerCase());
-    
+
     const matchesTier = filterTier === "all" || member.membership_tier === filterTier;
-    
-    return matchesSearch && matchesTier;
+
+    const matchesRole =
+      filterRole === "all" || (member.role || "member") === filterRole;
+
+    let matchesActivity = true;
+    if (filterActivity !== "all") {
+      const lastTs = member.last_check_in ? new Date(member.last_check_in).getTime() : 0;
+      const now = Date.now();
+      const days30 = 30 * 24 * 60 * 60 * 1000;
+      const days90 = 90 * 24 * 60 * 60 * 1000;
+      if (filterActivity === "recent") matchesActivity = lastTs > 0 && now - lastTs <= days30;
+      else if (filterActivity === "dormant") matchesActivity = lastTs > 0 && now - lastTs > days90;
+      else if (filterActivity === "never") matchesActivity = lastTs === 0;
+    }
+
+    return matchesSearch && matchesTier && matchesRole && matchesActivity;
+  }).sort((a, b) => {
+    if (sortBy === "name") return (a.full_name || "").localeCompare(b.full_name || "");
+    if (sortBy === "joined") return new Date(b.joined_date || 0) - new Date(a.joined_date || 0);
+    // default: last_check_in desc, never-checked-in last
+    const ad = a.last_check_in ? new Date(a.last_check_in).getTime() : 0;
+    const bd = b.last_check_in ? new Date(b.last_check_in).getTime() : 0;
+    return bd - ad;
   });
 
   const tierColors = {
@@ -395,6 +584,61 @@ export default function StaffMembers() {
               </button>
             )}
           </div>
+
+          {/* Role + activity filters */}
+          <div className="flex gap-2 flex-wrap mb-4 items-center">
+            <span className="text-[10px] uppercase tracking-wider text-white/30 mr-1">Role</span>
+            {[
+              { key: "all", label: "All" },
+              { key: "admin", label: "Admin" },
+              { key: "manager", label: "Manager" },
+              { key: "volunteer", label: "Volunteer" },
+              { key: "member", label: "Member" },
+            ].map((r) => (
+              <button
+                key={r.key}
+                onClick={() => setFilterRole(r.key)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
+                  filterRole === r.key
+                    ? "bg-[#3210FC] text-white"
+                    : "bg-white/[0.04] text-white/50 hover:text-white hover:bg-white/[0.08]"
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+            <span className="text-[10px] uppercase tracking-wider text-white/30 ml-3 mr-1">Activity</span>
+            {[
+              { key: "all", label: "Anytime" },
+              { key: "recent", label: "Active (30d)" },
+              { key: "dormant", label: "Dormant (>90d)" },
+              { key: "never", label: "Never checked in" },
+            ].map((a) => (
+              <button
+                key={a.key}
+                onClick={() => setFilterActivity(a.key)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
+                  filterActivity === a.key
+                    ? "bg-emerald-600 text-white"
+                    : "bg-white/[0.04] text-white/50 hover:text-white hover:bg-white/[0.08]"
+                }`}
+              >
+                {a.label}
+              </button>
+            ))}
+            {(filterRole !== "all" || filterActivity !== "all" || filterTier !== "all") && (
+              <button
+                onClick={() => {
+                  setFilterRole("all");
+                  setFilterActivity("all");
+                  setFilterTier("all");
+                }}
+                className="ml-auto px-2.5 py-1 rounded-lg text-[11px] font-medium text-[#727CFF] hover:text-white transition-all"
+              >
+                Reset all filters
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Search */}
@@ -408,6 +652,61 @@ export default function StaffMembers() {
           />
         </div>
 
+        {/* Sort + bulk-select toolbar */}
+        <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-white/[0.08] text-white/70 hover:text-white h-8"
+              onClick={() => {
+                if (selectedIds.size === filteredMembers.length) setSelectedIds(new Set());
+                else setSelectedIds(new Set(filteredMembers.map((m) => m.id)));
+              }}
+            >
+              {selectedIds.size === filteredMembers.length && filteredMembers.length > 0
+                ? "Clear selection"
+                : `Select all (${filteredMembers.length})`}
+            </Button>
+            {selectedIds.size > 0 && hasRole(user, "manager") && (
+              <>
+                <Badge className="bg-[#3210FC]/20 text-[#727CFF] border-0">{selectedIds.size} selected</Badge>
+                <Button
+                  size="sm"
+                  className="bg-[#3210FC] hover:bg-[#3210FC]/90 h-8"
+                  onClick={() => setBulkMessageOpen(true)}
+                >
+                  <Send className="w-3 h-3 mr-1" /> Message
+                </Button>
+                <Select onValueChange={(tier) => bulkSetTierMutation.mutate({ ids: Array.from(selectedIds), tier })}>
+                  <SelectTrigger className="bg-white/[0.04] border-white/10 text-white h-8 w-[140px]">
+                    <SelectValue placeholder="Bulk tier..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="online">Online</SelectItem>
+                    <SelectItem value="tdh">The District House</SelectItem>
+                    <SelectItem value="marquee">Marquee</SelectItem>
+                    <SelectItem value="business">Business</SelectItem>
+                  </SelectContent>
+                </Select>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-white/40 text-xs flex items-center gap-1"><ArrowDownAZ className="w-3 h-3" /> Sort</span>
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger className="bg-white/[0.04] border-white/10 text-white h-8 w-[170px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="last_check_in">Last check-in</SelectItem>
+                <SelectItem value="name">Name (A-Z)</SelectItem>
+                <SelectItem value="joined">Recently joined</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
         {/* Member Cards Grid */}
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filteredMembers.length === 0 ? (
@@ -417,7 +716,8 @@ export default function StaffMembers() {
             </Card>
           ) : (
             filteredMembers.map((member, index) => {
-              const isCheckedIn = tonightEvent && eventCheckIns.some(c => c.user_email === member.email);
+              const memberEmail = (member.email || member.created_by || '').toLowerCase();
+              const isCheckedIn = !!tonightEvent && !!memberEmail && eventCheckIns.some(c => (c.user_email || '').toLowerCase() === memberEmail);
               const guestLimit = GUEST_LIMITS[member.membership_tier] || 0;
               const guestsUsed = member.guests_used_this_year || 0;
               const initials = (member.full_name || '?').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
@@ -430,9 +730,34 @@ export default function StaffMembers() {
                   transition={{ delay: index * 0.015 }}
                 >
                   <Card
-                    className="bg-gradient-to-br from-white/[0.04] to-transparent border-white/[0.08] hover:border-[#3210FC]/50 transition-all p-4 cursor-pointer"
+                    className={`relative bg-gradient-to-br from-white/[0.04] to-transparent border transition-all p-4 cursor-pointer ${
+                      isCheckedIn
+                        ? 'border-green-500/60 ring-1 ring-green-500/30 shadow-[0_0_20px_-8px_rgba(34,197,94,0.5)]'
+                        : 'border-white/[0.08] hover:border-[#3210FC]/50'
+                    }`}
                     onClick={() => navigate(createPageUrl('MemberProfile') + '?id=' + member.id)}
                   >
+                    {/* Bulk-select checkbox */}
+                    {hasRole(user, "manager") && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(member.id)) next.delete(member.id);
+                            else next.add(member.id);
+                            return next;
+                          });
+                        }}
+                        className={`absolute top-2 right-2 w-5 h-5 rounded border flex items-center justify-center transition-all ${
+                          selectedIds.has(member.id)
+                            ? 'bg-[#3210FC] border-[#3210FC]'
+                            : 'bg-white/[0.04] border-white/20 hover:border-white/40'
+                        }`}
+                      >
+                        {selectedIds.has(member.id) && <CheckCircle className="w-3 h-3 text-white" />}
+                      </button>
+                    )}
                     {/* Header: Avatar + Name + Tier */}
                     <div className="flex items-start gap-3 mb-3">
                       <div className={`w-11 h-11 rounded-xl ${tierColors[member.membership_tier] || 'bg-gray-600'} flex items-center justify-center text-white font-bold text-sm shrink-0`}>
@@ -441,10 +766,12 @@ export default function StaffMembers() {
                         ) : initials}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="text-white font-semibold text-sm truncate">{member.full_name}</h3>
                           {isCheckedIn && (
-                            <CheckCircle className="w-4 h-4 text-green-400 shrink-0" />
+                            <Badge className="bg-green-500/20 text-green-300 border-0 text-[10px] gap-1">
+                              <CheckCircle className="w-3 h-3" /> Signed in
+                            </Badge>
                           )}
                         </div>
                         <p className="text-[#727CFF] text-xs truncate">{member.email}</p>
@@ -452,6 +779,16 @@ export default function StaffMembers() {
                           <Badge className={`${tierColors[member.membership_tier]} text-white text-[10px] px-1.5 py-0`}>
                             {tierLabels[member.membership_tier] || 'Unknown'}
                           </Badge>
+                          {(() => {
+                            const sub = member.email ? subByEmail.get(String(member.email).toLowerCase()) : null;
+                            if (!sub) return null;
+                            const yearly = String(sub.billing_cycle || '').toLowerCase() === 'yearly';
+                            return (
+                              <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] px-1.5 py-0">
+                                {yearly ? 'YEARLY' : 'SUB'}
+                              </Badge>
+                            );
+                          })()}
                           <Select
                               value={member.user_role || 'member'}
                               onValueChange={(value) => handleRoleChange(member, value)}
@@ -468,6 +805,11 @@ export default function StaffMembers() {
                               </SelectContent>
                             </Select>
                         </div>
+                        {member.last_check_in && (
+                          <p className="text-white/40 text-[10px] mt-1 flex items-center gap-1">
+                            <CheckCircle className="w-2.5 h-2.5" /> Last check-in {format(new Date(member.last_check_in), "MMM d, yyyy")}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -510,6 +852,24 @@ export default function StaffMembers() {
                         >
                           <QrCode className="w-3 h-3 mr-1" />
                           Check In
+                        </Button>
+                      )}
+
+                      {tonightEvent && isCheckedIn && (
+                        <Button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (window.confirm(`Undo check-in for ${member.full_name || member.name}?`)) {
+                              undoCheckInMutation.mutate(member);
+                            }
+                          }}
+                          size="sm"
+                          variant="outline"
+                          className="border-amber-500/30 text-amber-400 hover:text-amber-300 text-xs h-7 px-2"
+                          disabled={undoCheckInMutation.isPending}
+                        >
+                          <Undo2 className="w-3 h-3 mr-1" />
+                          Undo
                         </Button>
                       )}
 
@@ -716,6 +1076,53 @@ export default function StaffMembers() {
                 className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
               >
                 {addCompMutation.isPending ? 'Adding...' : 'Add Comp'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk-message Dialog */}
+      <Dialog open={bulkMessageOpen} onOpenChange={setBulkMessageOpen}>
+        <DialogContent className="bg-[#1a1145] border-white/10 text-white max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-white">
+              Message {selectedIds.size} member{selectedIds.size === 1 ? "" : "s"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 mt-2">
+            <Input
+              placeholder="Subject"
+              value={bulkSubject}
+              onChange={(e) => setBulkSubject(e.target.value)}
+              className="bg-white/[0.04] border-white/10 text-white"
+            />
+            <Textarea
+              placeholder="Message"
+              value={bulkBody}
+              onChange={(e) => setBulkBody(e.target.value)}
+              rows={6}
+              className="bg-white/[0.04] border-white/10 text-white"
+            />
+            <p className="text-white/40 text-[11px]">
+              Sends an in-app notification + email via hello@district216.com. Synthetic guest+/comp+ addresses are skipped automatically.
+            </p>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setBulkMessageOpen(false)} className="flex-1 border-white/[0.08] text-[#727CFF]">
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  const recipients = enrichedMembers
+                    .filter((m) => selectedIds.has(m.id))
+                    .map((m) => (m.email || "").toLowerCase())
+                    .filter(Boolean);
+                  bulkMessageMutation.mutate({ recipients, subject: bulkSubject.trim(), message: bulkBody.trim() });
+                }}
+                disabled={!bulkSubject.trim() || !bulkBody.trim() || bulkMessageMutation.isPending}
+                className="flex-1 bg-[#3210FC] hover:bg-[#3210FC]/90 text-white"
+              >
+                {bulkMessageMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <><Send className="w-3 h-3 mr-1" />Send</>}
               </Button>
             </div>
           </div>

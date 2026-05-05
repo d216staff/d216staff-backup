@@ -1,6 +1,16 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
 import { createClientFromRequest } from '../_shared/base44-compat.ts';
 
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
 Deno.serve(async (req) => {
+  const startedAt = Date.now();
+  const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+  const logSyncRun = async (args: Record<string, unknown>) => {
+    try { await adminClient.rpc('log_sync_run', args); } catch (e) { console.error('log_sync_run failed:', e); }
+  };
+  let action: string | undefined;
   try {
     const payload = await req.json();
     const base44 = createClientFromRequest(req);
@@ -29,7 +39,7 @@ Deno.serve(async (req) => {
     const data = await response.json();
     
     // Handle different webhook actions
-    const action = config.action; // order.placed, attendee.updated, event.updated, etc.
+    action = config.action; // order.placed, attendee.updated, event.updated, etc.
 
     if (action === 'order.placed' || action === 'attendee.updated') {
       const attendees = data.attendees || [data];
@@ -91,6 +101,27 @@ Deno.serve(async (req) => {
             type: "event",
             action_url: `/events`
           });
+
+          // Send confirmation email (skip synthetic addresses).
+          if (email && !email.endsWith('@d216.local') && !email.startsWith('guest+') && !email.startsWith('comp+')) {
+            try {
+              await base44.functions.invoke('send-email', {
+                type: 'rsvp_confirmation',
+                data: {
+                  recipient_email: email,
+                  user_name: name || email,
+                  event_title: event.title,
+                  event_date: event.date,
+                  event_location: event.location,
+                  check_in_code: rsvpData.check_in_code,
+                  pin: rsvpData.pin,
+                  source: 'eventbrite',
+                },
+              });
+            } catch (e) {
+              console.warn('Eventbrite confirmation email failed', e);
+            }
+          }
         }
 
         // Update event's last sync time
@@ -147,6 +178,13 @@ Deno.serve(async (req) => {
       }
     }
 
+    await logSyncRun({
+      p_source: 'eventbrite',
+      p_status: 'success',
+      p_trigger: 'webhook',
+      p_duration_ms: Date.now() - startedAt,
+      p_details: { action },
+    });
     return Response.json({ 
       success: true,
       action,
@@ -155,6 +193,14 @@ Deno.serve(async (req) => {
 
   } catch (error) {
     console.error('Eventbrite webhook error:', error);
+    await logSyncRun({
+      p_source: 'eventbrite',
+      p_status: 'failure',
+      p_trigger: 'webhook',
+      p_duration_ms: Date.now() - startedAt,
+      p_error: String(error?.message || error),
+      p_details: { action },
+    });
     return Response.json({ 
       error: error.message 
     }, { status: 500 });

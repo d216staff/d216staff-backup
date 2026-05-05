@@ -111,7 +111,15 @@ Deno.serve(async (req) => {
             await base44.asServiceRole.entities.Member.update(existingMembers[0].id, memberData);
             updated++;
           } else {
-            await base44.asServiceRole.entities.Member.create(memberData);
+            // CRITICAL: include created_by + email so the next sync's lookup
+            // (Member.filter({ created_by })) finds this row instead of
+            // creating yet another duplicate.
+            await base44.asServiceRole.entities.Member.create({
+              ...memberData,
+              created_by: existingUser.email,
+              email: existingUser.email,
+              full_name: fullName,
+            });
             created++;
           }
         } else {

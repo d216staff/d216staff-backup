@@ -6,12 +6,15 @@ const About = lazy(() => import('./pages/About'));
 const Admin = lazy(() => import('./pages/Admin'));
 const AdminPlans = lazy(() => import('./pages/AdminPlans'));
 const AdminSubscriptions = lazy(() => import('./pages/AdminSubscriptions'));
+const Analytics = lazy(() => import('./pages/Analytics'));
 const ArticleView = lazy(() => import('./pages/ArticleView'));
 const Community = lazy(() => import('./pages/Community'));
 const Concierge = lazy(() => import('./pages/Concierge'));
+const Console = lazy(() => import('./pages/Console'));
 const EventCheckInAdmin = lazy(() => import('./pages/EventCheckInAdmin'));
 const EventCheckInKiosk = lazy(() => import('./pages/EventCheckInKiosk'));
 const EventDetail = lazy(() => import('./pages/EventDetail'));
+const EventQRCodes = lazy(() => import('./pages/EventQRCodes'));
 const Events = lazy(() => import('./pages/Events'));
 const EventScanner = lazy(() => import('./pages/EventScanner'));
 const Home = lazy(() => import('./pages/Home'));
@@ -31,6 +34,7 @@ const StaffEvents = lazy(() => import('./pages/StaffEvents'));
 const StaffManage = lazy(() => import('./pages/StaffManage'));
 const StaffTonightList = lazy(() => import('./pages/StaffTonightList'));
 const StaffSync = lazy(() => import('./pages/StaffSync'));
+const StaffTasks = lazy(() => import('./pages/StaffTasks'));
 const StaffMembers = lazy(() => import('./pages/StaffMembers'));
 const StaffVendors = lazy(() => import('./pages/StaffVendors'));
 const StaffVenues = lazy(() => import('./pages/StaffVenues'));
@@ -38,10 +42,8 @@ const StaffVolunteers = lazy(() => import('./pages/StaffVolunteers'));
 const StaffVolunteerManagement = lazy(() => import('./pages/StaffVolunteerManagement'));
 const VendorManagement = lazy(() => import('./pages/VendorManagement'));
 const Checkout = lazy(() => import('./pages/Checkout'));
-const GoogleCalendar = lazy(() => import('./pages/GoogleCalendar'));
-const Marketplace = lazy(() => import('./pages/Marketplace'));
-const MarqueeEvents = lazy(() => import('./pages/MarqueeEvents'));
 const IntegrationDashboard = lazy(() => import('./pages/IntegrationDashboard'));
+const Marketplace = lazy(() => import('./pages/Marketplace'));
 const MemberLookup = lazy(() => import('./pages/MemberLookup'));
 const MemberProfile = lazy(() => import('./pages/MemberProfile'));
 const Videos = lazy(() => import('./pages/Videos'));
@@ -53,12 +55,15 @@ export const PAGES = {
     "Admin": Admin,
     "AdminPlans": AdminPlans,
     "AdminSubscriptions": AdminSubscriptions,
+    "Analytics": Analytics,
     "ArticleView": ArticleView,
     "Community": Community,
     "Concierge": Concierge,
+    "Console": Console,
     "EventCheckInAdmin": EventCheckInAdmin,
     "EventCheckInKiosk": EventCheckInKiosk,
     "EventDetail": EventDetail,
+    "EventQRCodes": EventQRCodes,
     "Events": Events,
     "EventScanner": EventScanner,
     "Home": Home,
@@ -78,6 +83,7 @@ export const PAGES = {
     "StaffEvents": StaffEvents,
     "StaffManage": StaffManage,
     "StaffSync": StaffSync,
+    "StaffTasks": StaffTasks,
     "StaffTonightList": StaffTonightList,
     "StaffMembers": StaffMembers,
     "StaffVendors": StaffVendors,
@@ -86,10 +92,8 @@ export const PAGES = {
     "StaffVolunteerManagement": StaffVolunteerManagement,
     "VendorManagement": VendorManagement,
     "Checkout": Checkout,
-    "GoogleCalendar": GoogleCalendar,
     "IntegrationDashboard": IntegrationDashboard,
     "Marketplace": Marketplace,
-    "MarqueeEvents": MarqueeEvents,
     "MemberLookup": MemberLookup,
     "MemberProfile": MemberProfile,
     "Videos": Videos,

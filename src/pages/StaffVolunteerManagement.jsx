@@ -19,6 +19,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import BulkMessageDialog from "../components/volunteer/BulkMessageDialog";
+import VolunteerHubTabs from "@/components/volunteer/VolunteerHubTabs";
 
 export default function StaffVolunteerManagement() {
   const navigate = useNavigate();
@@ -409,7 +410,8 @@ export default function StaffVolunteerManagement() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Dashboard
           </Button>
-          
+          <VolunteerHubTabs active="manage" />
+
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className="w-14 h-14 rounded-2xl bg-[#3210FC]/15 flex items-center justify-center">

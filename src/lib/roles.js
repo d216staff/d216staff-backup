@@ -55,10 +55,12 @@ export const PAGE_ACCESS = {
   EventCheckInAdmin: 'manager',
 
   // Volunteer+ (volunteers, managers, admins)
+  Console: 'volunteer',
   StaffCheckIn: 'volunteer',
   StaffChecklist: 'volunteer',
   StaffTonightList: 'volunteer',
   StaffVolunteers: 'volunteer',
+  EventQRCodes: 'volunteer',
 };
 
 /** Check if a user can access a given page */
@@ -96,15 +98,38 @@ export const ASSIGNABLE_ROLES = ['admin', 'manager', 'volunteer', 'member'];
 /** Hardcoded super-admin emails that should always have admin role */
 export const SUPER_ADMINS = ['chapsworth@gmail.com'];
 
-/** Ensure super-admins have their role set. Call after auth. */
+/** Ensure super-admins have their role set. Call after auth.
+ *  Compares against `users.role` specifically (the value RLS reads), not
+ *  the merged display role — otherwise a super-admin whose `users.role`
+ *  is still 'member' but `members.role` is 'admin' would never get healed,
+ *  and every privileged write would 'permission denied'.
+ */
 export async function ensureSuperAdmin(supabaseClient, user) {
   if (!user?.email) return;
-  if (SUPER_ADMINS.includes(user.email.toLowerCase()) && user.role !== 'admin') {
-    try {
-      await supabaseClient.from('users').update({ role: 'admin' }).eq('id', user.id);
-      user.role = 'admin';
-    } catch (e) {
-      console.error('Failed to set super-admin role:', e);
+  if (!SUPER_ADMINS.includes(user.email.toLowerCase())) return;
+
+  const usersRole = user._users_role ?? user.role;
+  if (usersRole === 'admin') return;
+
+  try {
+    // Direct UPDATE on public.users is allowed for the user's own row by the
+    // `users_update_own` policy when `is_admin()` is true; otherwise the RLS
+    // check on the WITH CHECK clause blocks it. Try direct first, fall back
+    // to the SECURITY DEFINER RPC if available (added 2026-05-04 migration).
+    const direct = await supabaseClient
+      .from('users')
+      .update({ role: 'admin' })
+      .eq('id', user.id);
+    if (direct.error) {
+      const rpc = await supabaseClient.rpc('admin_set_user_role', {
+        p_email: user.email,
+        p_role: 'admin',
+      });
+      if (rpc.error) throw rpc.error;
     }
+    user.role = 'admin';
+    user._users_role = 'admin';
+  } catch (e) {
+    console.error('Failed to set super-admin role:', e);
   }
 }

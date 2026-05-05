@@ -278,6 +278,15 @@ export default function EventCheckInAdmin() {
                   <Download className="w-4 h-4 mr-2" />
                   Export Report
                 </Button>
+                <Button
+                  onClick={() => window.open(createPageUrl(`EventCheckInKiosk?eventId=${selectedEvent.id}`), '_blank')}
+                  variant="outline"
+                  className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10"
+                  title="Opens PIN-locked kiosk in new tab — hand a tablet to a guest"
+                >
+                  <Shield className="w-4 h-4 mr-2" />
+                  Kiosk Mode
+                </Button>
               </div>
 
               {/* Tabs */}
