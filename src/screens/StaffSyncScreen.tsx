@@ -164,11 +164,10 @@ export default function StaffSyncScreen({ navigation }: any) {
     },
     {
       title: 'Circle.so Community',
-      description: 'Not connected. Add a fresh CIRCLE_SO_API_KEY in Supabase secrets to enable.',
+      description: 'Sync members, spaces, and posts from Circle.so',
       icon: 'circle',
       color: COLORS.purple,
       mutation: syncCircleMutation,
-      disabled: true,
     },
     {
       title: 'Eventbrite',
