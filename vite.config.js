@@ -52,6 +52,27 @@ export default defineConfig(({ mode }) => {
           '.js': 'jsx',
         },
       },
+    },
+    build: {
+      chunkSizeWarningLimit: 800,
+      sourcemap: false,
+      cssCodeSplit: true,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('recharts') || id.includes('d3-')) return 'charts';
+            if (id.includes('framer-motion')) return 'motion';
+            if (id.includes('@supabase')) return 'supabase';
+            if (id.includes('@tanstack')) return 'query';
+            if (id.includes('lucide-react')) return 'icons';
+            if (id.includes('date-fns')) return 'date-fns';
+            if (id.includes('react-router')) return 'router';
+            if (id.includes('@radix-ui')) return 'radix';
+            if (id.includes('react-dom') || /\/react\//.test(id)) return 'react';
+          },
+        },
+      },
     }
   }
 });
