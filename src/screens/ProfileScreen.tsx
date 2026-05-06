@@ -139,6 +139,83 @@ export default function ProfileScreen({ navigation }: any) {
               </Text>
             </Card>
           )}
+
+          {/* Circle.so profile card */}
+          {member?.circle_so_id && (() => {
+            const cp = member.circle_profile || {};
+            const gs = cp.gamification_stats || {};
+            const socials = [
+              cp.website && { label: 'Website', url: cp.website },
+              cp.twitter && { label: 'Twitter', url: cp.twitter },
+              cp.instagram && { label: 'Instagram', url: cp.instagram },
+              cp.linkedin && { label: 'LinkedIn', url: cp.linkedin },
+              cp.facebook && { label: 'Facebook', url: cp.facebook },
+            ].filter(Boolean) as { label: string; url: string }[];
+            return (
+              <Card style={{ marginBottom: SPACING.md, borderColor: COLORS.cyan + '40', borderWidth: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.sm }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.cyan, marginRight: 6 }} />
+                  <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 14 }}>Circle.so</Text>
+                  <TouchableOpacity
+                    onPress={() => Linking.openURL(cp.profile_url || 'https://community.district216.com')}
+                    style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                  >
+                    <Text style={{ color: COLORS.cyan, fontSize: 11, fontWeight: '600' }}>Open profile</Text>
+                    <Icon name="open-outline" size={12} color={COLORS.cyan} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Stats grid */}
+                <View style={{ flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.sm }}>
+                  <View style={{ flex: 1, backgroundColor: COLORS.background, borderRadius: RADIUS.sm, padding: 8, alignItems: 'center' }}>
+                    <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: '700' }}>{cp.posts_count ?? 0}</Text>
+                    <Text style={{ color: COLORS.textMuted, fontSize: 9, textTransform: 'uppercase' }}>Posts</Text>
+                  </View>
+                  <View style={{ flex: 1, backgroundColor: COLORS.background, borderRadius: RADIUS.sm, padding: 8, alignItems: 'center' }}>
+                    <Text style={{ color: COLORS.white, fontSize: 18, fontWeight: '700' }}>{cp.comments_count ?? 0}</Text>
+                    <Text style={{ color: COLORS.textMuted, fontSize: 9, textTransform: 'uppercase' }}>Comments</Text>
+                  </View>
+                  <View style={{ flex: 1, backgroundColor: COLORS.background, borderRadius: RADIUS.sm, padding: 8, alignItems: 'center' }}>
+                    <Text style={{ color: COLORS.cyan, fontSize: 18, fontWeight: '700' }}>L{gs.current_level || 1}</Text>
+                    <Text style={{ color: COLORS.textMuted, fontSize: 9, textTransform: 'uppercase' }}>Level</Text>
+                  </View>
+                  <View style={{ flex: 1, backgroundColor: COLORS.background, borderRadius: RADIUS.sm, padding: 8, alignItems: 'center' }}>
+                    <Text style={{ color: COLORS.warning, fontSize: 18, fontWeight: '700' }}>{gs.total_points ?? 0}</Text>
+                    <Text style={{ color: COLORS.textMuted, fontSize: 9, textTransform: 'uppercase' }}>Points</Text>
+                  </View>
+                </View>
+
+                {/* Profile fields */}
+                {cp.headline ? <Text style={{ color: COLORS.cyan, fontSize: 13, marginBottom: 2 }}>{cp.headline}</Text> : null}
+                {cp.location ? <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>📍 {cp.location}</Text> : null}
+                {(cp.profession || cp.company) ? (
+                  <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>
+                    {[cp.profession, cp.company].filter(Boolean).join(' · ')}
+                  </Text>
+                ) : null}
+
+                {socials.length > 0 ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SPACING.sm }}>
+                    {socials.map(s => (
+                      <TouchableOpacity
+                        key={s.label}
+                        onPress={() => Linking.openURL(s.url)}
+                        style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: COLORS.cyan + '15', borderWidth: 1, borderColor: COLORS.cyan + '30' }}
+                      >
+                        <Text style={{ color: COLORS.cyan, fontSize: 10, fontWeight: '600' }}>{s.label} ↗</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ) : null}
+
+                {member.last_sync_date ? (
+                  <Text style={{ color: COLORS.textMuted, fontSize: 9, marginTop: SPACING.sm }}>
+                    Last synced {format(new Date(member.last_sync_date), 'MMM d, h:mm a')}
+                  </Text>
+                ) : null}
+              </Card>
+            );
+          })()}
         </View>
       )}
 

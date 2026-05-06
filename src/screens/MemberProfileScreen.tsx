@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity, TextInput, Modal, Alert, Share } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity, TextInput, Modal, Alert, Share, Linking } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../api/supabase';
@@ -30,13 +30,16 @@ const ACTIVITY_ICONS: Record<string, { icon: string; color: string }> = {
   volunteer: { icon: 'star', color: COLORS.warning },
 };
 
-const TABS = ['Activity', 'Events', 'Orders', 'Billing', 'Audit'] as const;
+const TABS_BASE = ['Activity', 'Events', 'Orders', 'Billing', 'Audit'] as const;
 
 export default function MemberProfileScreen({ navigation, route }: any) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const member = route?.params?.member;
-  const [activeTab, setActiveTab] = useState<typeof TABS[number]>('Activity');
+  const TABS = (member?.circle_so_id
+    ? (['Activity', 'Events', 'Orders', 'Circle', 'Billing', 'Audit'] as const)
+    : TABS_BASE);
+  const [activeTab, setActiveTab] = useState<string>('Activity');
   const [messageOpen, setMessageOpen] = useState(false);
   const [messageSubject, setMessageSubject] = useState('');
   const [messageBody, setMessageBody] = useState('');
@@ -712,6 +715,101 @@ export default function MemberProfileScreen({ navigation, route }: any) {
             ))
           )
         )}
+
+        {activeTab === 'Circle' && member?.circle_so_id && (() => {
+          const cp = member.circle_profile || {};
+          const gs = cp.gamification_stats || {};
+          const socials = [
+            cp.website && { label: 'Website', url: cp.website },
+            cp.twitter && { label: 'Twitter', url: cp.twitter },
+            cp.instagram && { label: 'Instagram', url: cp.instagram },
+            cp.linkedin && { label: 'LinkedIn', url: cp.linkedin },
+            cp.facebook && { label: 'Facebook', url: cp.facebook },
+          ].filter(Boolean) as { label: string; url: string }[];
+          return (
+            <>
+              <Card style={{ padding: SPACING.md, marginBottom: SPACING.sm, borderColor: COLORS.cyan + '40', borderWidth: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.sm }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.cyan, marginRight: 6 }} />
+                  <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 14 }}>Circle.so</Text>
+                  {cp.active ? (
+                    <View style={{ marginLeft: 8, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: COLORS.success + '20', borderRadius: 4 }}>
+                      <Text style={{ color: COLORS.success, fontSize: 9, fontWeight: '700' }}>ACTIVE</Text>
+                    </View>
+                  ) : null}
+                  {cp.profile_url ? (
+                    <TouchableOpacity onPress={() => Linking.openURL(cp.profile_url)} style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Text style={{ color: COLORS.cyan, fontSize: 11, fontWeight: '600' }}>View</Text>
+                      <Icon name="open-outline" size={12} color={COLORS.cyan} />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+                {cp.headline ? <Text style={{ color: COLORS.cyan, fontSize: 13, marginBottom: 4 }}>{cp.headline}</Text> : null}
+                {cp.location ? <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>📍 {cp.location}</Text> : null}
+                {(cp.profession || cp.company) ? (
+                  <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>
+                    {[cp.profession, cp.company].filter(Boolean).join(' · ')}
+                  </Text>
+                ) : null}
+                {cp.birthday ? <Text style={{ color: COLORS.textMuted, fontSize: 11, marginTop: 2 }}>🎂 {cp.birthday}</Text> : null}
+                {cp.bio ? (
+                  <Text style={{ color: COLORS.textSecondary, fontSize: 12, marginTop: SPACING.sm, lineHeight: 18 }}>
+                    {cp.bio}
+                  </Text>
+                ) : null}
+                {socials.length > 0 ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SPACING.sm }}>
+                    {socials.map(s => (
+                      <TouchableOpacity
+                        key={s.label}
+                        onPress={() => Linking.openURL(s.url)}
+                        style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: COLORS.cyan + '15', borderWidth: 1, borderColor: COLORS.cyan + '30' }}
+                      >
+                        <Text style={{ color: COLORS.cyan, fontSize: 10, fontWeight: '600' }}>{s.label} ↗</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ) : null}
+              </Card>
+
+              {/* Stat tiles */}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.sm }}>
+                {[
+                  { label: 'Posts', value: cp.posts_count ?? 0, color: COLORS.cyan },
+                  { label: 'Comments', value: cp.comments_count ?? 0, color: COLORS.purple || COLORS.cyan },
+                  { label: `Level ${gs.current_level || 1}`, value: gs.total_points ?? 0, color: COLORS.warning, sub: 'pts' },
+                  { label: 'Last seen', value: cp.last_seen_at ? formatDistanceToNow(new Date(cp.last_seen_at), { addSuffix: true }) : '—', color: COLORS.success, isText: true },
+                ].map((tile: any) => (
+                  <Card key={tile.label} style={{ flex: 1, minWidth: '45%', padding: SPACING.sm }}>
+                    <Text style={{ color: COLORS.textMuted, fontSize: 10, textTransform: 'uppercase', letterSpacing: 1 }}>{tile.label}</Text>
+                    <Text style={{ color: tile.color, fontSize: tile.isText ? 13 : 22, fontWeight: '700', marginTop: 2 }} numberOfLines={1}>
+                      {tile.value}{tile.sub ? <Text style={{ fontSize: 10, color: COLORS.textMuted }}> {tile.sub}</Text> : null}
+                    </Text>
+                  </Card>
+                ))}
+              </View>
+
+              {Array.isArray(cp.tags) && cp.tags.length > 0 ? (
+                <Card style={{ padding: SPACING.md, marginBottom: SPACING.sm }}>
+                  <Text style={{ color: COLORS.textMuted, fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 }}>Tags & interests</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {cp.tags.map((t: string, i: number) => (
+                      <View key={i} style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: COLORS.cyan + '15', borderWidth: 1, borderColor: COLORS.cyan + '30' }}>
+                        <Text style={{ color: COLORS.cyan, fontSize: 11 }}>{t}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </Card>
+              ) : null}
+
+              {cp.created_at ? (
+                <Text style={{ color: COLORS.textMuted, fontSize: 10, textAlign: 'center', marginTop: 4 }}>
+                  Joined Circle {format(new Date(cp.created_at), 'MMM d, yyyy')}
+                </Text>
+              ) : null}
+            </>
+          );
+        })()}
 
         {activeTab === 'Audit' && (
           !isManagerUp ? (
