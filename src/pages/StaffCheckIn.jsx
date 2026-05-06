@@ -29,6 +29,9 @@ export default function StaffCheckIn() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("all"); // all | checked_in | not_yet
+  const [filterTier, setFilterTier] = useState("all");
+  const [filterRole, setFilterRole] = useState("all");
   const [pinInput, setPinInput] = useState("");
   const [checkInMethod, setCheckInMethod] = useState("search");
   const [showAddVolunteer, setShowAddVolunteer] = useState(false);
@@ -438,11 +441,61 @@ export default function StaffCheckIn() {
     );
   };
 
-  const filteredVolunteers = filterBySearch(volunteers, 'name');
-  const filteredComps = filterBySearch(comps, 'name');
-  const filteredMembers = filterBySearch(memberRsvps, 'user_name', 'user_email');
-  const filteredEventbriteRSVPs = filterBySearch(eventbriteRsvps, 'user_name', 'user_email');
-  const filteredVendors = filterBySearch(vendorCheckIns, 'vendor_name', 'contact_person');
+  // Common predicate: applies status/tier/role filters with reasonable
+  // defaults for non-member rows (volunteers/comps/vendors).
+  const checkedInEmails = React.useMemo(
+    () => new Set(eventCheckIns.filter(c => !c.checked_out_at).map(c => (c.user_email || '').toLowerCase())),
+    [eventCheckIns]
+  );
+  const applyChips = (item, { email, isCheckedIn, tier, role }) => {
+    if (filterStatus === 'checked_in' && !isCheckedIn) return false;
+    if (filterStatus === 'not_yet' && isCheckedIn) return false;
+    if (filterTier !== 'all' && (tier || '').toLowerCase() !== filterTier) return false;
+    if (filterRole !== 'all' && (role || 'member').toLowerCase() !== filterRole) return false;
+    return true;
+  };
+
+  const filteredVolunteers = filterBySearch(volunteers, 'name').filter(v =>
+    applyChips(v, {
+      email: v.email,
+      isCheckedIn: v.status === 'checked_in' || v.status === 'clocked_in',
+      tier: null,
+      role: 'volunteer',
+    })
+  );
+  const filteredComps = filterBySearch(comps, 'name').filter(c =>
+    applyChips(c, {
+      email: c.email,
+      isCheckedIn: c.status === 'checked_in',
+      tier: null,
+      role: 'member',
+    })
+  );
+  const filteredMembers = filterBySearch(memberRsvps, 'user_name', 'user_email').filter(r => {
+    const member = getMemberForEmail(r.user_email);
+    return applyChips(r, {
+      email: r.user_email,
+      isCheckedIn: checkedInEmails.has((r.user_email || '').toLowerCase()),
+      tier: member?.membership_tier,
+      role: member?.role || 'member',
+    });
+  });
+  const filteredEventbriteRSVPs = filterBySearch(eventbriteRsvps, 'user_name', 'user_email').filter(r =>
+    applyChips(r, {
+      email: r.user_email,
+      isCheckedIn: checkedInEmails.has((r.user_email || '').toLowerCase()),
+      tier: null,
+      role: 'member',
+    })
+  );
+  const filteredVendors = filterBySearch(vendorCheckIns, 'vendor_name', 'contact_person').filter(v =>
+    applyChips(v, {
+      email: v.contact_email,
+      isCheckedIn: !!v.check_in_time,
+      tier: null,
+      role: 'member',
+    })
+  );
 
   return (
     <div className="min-h-screen pt-20 p-4 md:p-6">
@@ -516,6 +569,76 @@ export default function StaffCheckIn() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10 bg-white/[0.05] border-white/[0.08] text-white placeholder:text-white/25 text-lg py-6"
               />
+            </div>
+
+            {/* Filter chips — same set as Members management */}
+            <div className="flex gap-1.5 flex-wrap items-center">
+              <span className="text-[10px] uppercase tracking-wider text-white/30 mr-1">Status</span>
+              {[
+                { key: "all", label: "All" },
+                { key: "checked_in", label: `Checked In (${checkedInEmails.size})` },
+                { key: "not_yet", label: "Not Yet" },
+              ].map((s) => (
+                <button
+                  key={s.key}
+                  onClick={() => setFilterStatus(s.key)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
+                    filterStatus === s.key
+                      ? "bg-emerald-600 text-white"
+                      : "bg-white/[0.04] text-white/50 hover:text-white hover:bg-white/[0.08]"
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+              <span className="text-[10px] uppercase tracking-wider text-white/30 ml-2 mr-1">Tier</span>
+              {[
+                { key: "all", label: "All" },
+                { key: "online", label: "Online" },
+                { key: "tdh", label: "TDH" },
+                { key: "marquee", label: "Marquee" },
+                { key: "business", label: "Business" },
+              ].map((t) => (
+                <button
+                  key={t.key}
+                  onClick={() => setFilterTier(t.key)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
+                    filterTier === t.key
+                      ? "bg-[#3210FC] text-white"
+                      : "bg-white/[0.04] text-white/50 hover:text-white hover:bg-white/[0.08]"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+              <span className="text-[10px] uppercase tracking-wider text-white/30 ml-2 mr-1">Role</span>
+              {[
+                { key: "all", label: "All" },
+                { key: "admin", label: "Admin" },
+                { key: "manager", label: "Manager" },
+                { key: "volunteer", label: "Volunteer" },
+                { key: "member", label: "Member" },
+              ].map((r) => (
+                <button
+                  key={r.key}
+                  onClick={() => setFilterRole(r.key)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
+                    filterRole === r.key
+                      ? "bg-amber-600 text-white"
+                      : "bg-white/[0.04] text-white/50 hover:text-white hover:bg-white/[0.08]"
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+              {(filterStatus !== "all" || filterTier !== "all" || filterRole !== "all") && (
+                <button
+                  onClick={() => { setFilterStatus("all"); setFilterTier("all"); setFilterRole("all"); }}
+                  className="ml-auto px-2.5 py-1 rounded-lg text-[11px] font-medium text-[#727CFF] hover:text-white"
+                >
+                  Reset
+                </button>
+              )}
             </div>
 
             {filteredVolunteers.length > 0 && (

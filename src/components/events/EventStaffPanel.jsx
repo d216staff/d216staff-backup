@@ -54,6 +54,9 @@ export default function EventStaffPanel({ event }) {
   const queryClient = useQueryClient();
   const { showCheckInSuccess } = useCheckInSuccess();
   const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("all"); // all | checked_in | not_yet
+  const [filterTier, setFilterTier] = useState("all");
+  const [filterRole, setFilterRole] = useState("all");
   const [expandedEmail, setExpandedEmail] = useState(null);
   const [guestPromptOpen, setGuestPromptOpen] = useState(false);
   const [guestPromptMember, setGuestPromptMember] = useState(null);
@@ -310,14 +313,31 @@ export default function EventStaffPanel({ event }) {
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return subjects.filter((s) =>
-      s.name?.toLowerCase().includes(q) ||
-      s.email?.toLowerCase().includes(q) ||
-      s.sponsor_name?.toLowerCase().includes(q) ||
-      s.sponsor_email?.toLowerCase().includes(q)
-    ).slice(0, 30);
-  }, [subjects, searchQuery]);
+    const filtersActive = filterStatus !== "all" || filterTier !== "all" || filterRole !== "all";
+    if (!q && !filtersActive) return [];
+    let list = subjects;
+    if (q) {
+      list = list.filter((s) =>
+        s.name?.toLowerCase().includes(q) ||
+        s.email?.toLowerCase().includes(q) ||
+        s.sponsor_name?.toLowerCase().includes(q) ||
+        s.sponsor_email?.toLowerCase().includes(q)
+      );
+    }
+    if (filterTier !== "all") {
+      list = list.filter((s) => String(s.membership_tier || "").toLowerCase() === filterTier);
+    }
+    if (filterRole !== "all") {
+      list = list.filter((s) => String(s.role || "member").toLowerCase() === filterRole);
+    }
+    if (filterStatus !== "all") {
+      list = list.filter((s) => {
+        const checked = isCheckedIn(s.email);
+        return filterStatus === "checked_in" ? checked : !checked;
+      });
+    }
+    return list.slice(0, 200);
+  }, [subjects, searchQuery, filterStatus, filterTier, filterRole, checkIns]);
 
   const isCheckedIn = (email) =>
     checkIns.some((c) => (c.user_email || "").toLowerCase() === email && !c.checked_out_at);
@@ -703,13 +723,83 @@ export default function EventStaffPanel({ event }) {
             />
           </div>
 
-          {!searchQuery && (
+          {/* Filter chips — same set as Members management */}
+          <div className="flex gap-1.5 flex-wrap items-center">
+            <span className="text-[10px] uppercase tracking-wider text-white/30 mr-1">Status</span>
+            {[
+              { key: "all", label: "All" },
+              { key: "checked_in", label: `Checked In (${checkedInCount})` },
+              { key: "not_yet", label: "Not Yet" },
+            ].map((s) => (
+              <button
+                key={s.key}
+                onClick={() => setFilterStatus(s.key)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
+                  filterStatus === s.key
+                    ? "bg-emerald-600 text-white"
+                    : "bg-white/[0.04] text-white/50 hover:text-white hover:bg-white/[0.08]"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+            <span className="text-[10px] uppercase tracking-wider text-white/30 ml-2 mr-1">Tier</span>
+            {[
+              { key: "all", label: "All" },
+              { key: "online", label: "Online" },
+              { key: "tdh", label: "TDH" },
+              { key: "marquee", label: "Marquee" },
+              { key: "business", label: "Business" },
+            ].map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setFilterTier(t.key)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
+                  filterTier === t.key
+                    ? "bg-[#3210FC] text-white"
+                    : "bg-white/[0.04] text-white/50 hover:text-white hover:bg-white/[0.08]"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+            <span className="text-[10px] uppercase tracking-wider text-white/30 ml-2 mr-1">Role</span>
+            {[
+              { key: "all", label: "All" },
+              { key: "admin", label: "Admin" },
+              { key: "manager", label: "Manager" },
+              { key: "volunteer", label: "Volunteer" },
+              { key: "member", label: "Member" },
+            ].map((r) => (
+              <button
+                key={r.key}
+                onClick={() => setFilterRole(r.key)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
+                  filterRole === r.key
+                    ? "bg-amber-600 text-white"
+                    : "bg-white/[0.04] text-white/50 hover:text-white hover:bg-white/[0.08]"
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+            {(filterStatus !== "all" || filterTier !== "all" || filterRole !== "all") && (
+              <button
+                onClick={() => { setFilterStatus("all"); setFilterTier("all"); setFilterRole("all"); }}
+                className="ml-auto px-2.5 py-1 rounded-lg text-[11px] font-medium text-[#727CFF] hover:text-white"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+
+          {!searchQuery && filterStatus === "all" && filterTier === "all" && filterRole === "all" && (
             <p className="text-white/40 text-xs px-1">
-              Type a name or email — searches members, RSVPs, and ticket orders for this event.
+              Type a name or email — or pick a filter above to browse all attendees.
             </p>
           )}
 
-          {searchQuery && filtered.length === 0 && (
+          {(searchQuery || filterStatus !== "all" || filterTier !== "all" || filterRole !== "all") && filtered.length === 0 && (
             <p className="text-white/50 text-sm px-1">No matches found.</p>
           )}
 
