@@ -57,6 +57,17 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 800,
       sourcemap: false,
       cssCodeSplit: true,
+      minify: 'terser',
+      terserOptions: {
+        compress: {
+          drop_console: mode === 'production',
+          drop_debugger: true,
+          passes: 2,
+        },
+        format: {
+          comments: false,
+        },
+      },
       rollupOptions: {
         output: {
           manualChunks(id) {
