@@ -514,6 +514,15 @@ export default function MemberProfile() {
                     {getRoleLabel(member.role)}
                   </Badge>
                 )}
+                {member.circle_so_id && (
+                  <Badge
+                    className="bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-xs"
+                    title={member.last_sync_date ? `Last sync ${formatDistanceToNow(new Date(member.last_sync_date), { addSuffix: true })}` : "Synced from Circle.so"}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 mr-1.5" />
+                    Circle.so
+                  </Badge>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/50">

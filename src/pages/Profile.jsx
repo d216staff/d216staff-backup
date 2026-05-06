@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   User, Calendar, Video, MessageCircle, LogOut, Sparkles, Crown, 
-  Edit, Mail, Shield, ShoppingBag, CreditCard, MapPin, FileText, Download, Settings, Plus, Trash2, Camera, Image as ImageIcon, Heart, Wand2
+  Edit, Mail, Shield, ShoppingBag, CreditCard, MapPin, FileText, Download, Settings, Plus, Trash2, Camera, Image as ImageIcon, Heart, Wand2, ExternalLink
 } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
@@ -789,6 +789,34 @@ export default function Profile() {
                     </span>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* Circle.so sync card */}
+            {memberData?.circle_so_id && (
+              <div className="d216-glass rounded-2xl p-5">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-cyan-500/20">
+                      <span className="w-2 h-2 rounded-full bg-cyan-400" />
+                    </span>
+                    <h2 className="d216-heading text-lg font-bold text-white">Circle.so</h2>
+                  </div>
+                  <a
+                    href="https://community.district216.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 text-[#727CFF] hover:text-[#727CFF]/80 text-xs"
+                  >
+                    <ExternalLink className="w-3 h-3" /> Open community
+                  </a>
+                </div>
+                <p className="text-xs text-white/40 mb-1">
+                  Last synced: {memberData.last_sync_date ? format(new Date(memberData.last_sync_date), "MMM d, yyyy h:mm a") : "Never"}
+                </p>
+                <p className="text-xs text-white/60">
+                  Your bio, avatar, and interests stay in sync with Circle automatically.
+                </p>
               </div>
             )}
           </div>

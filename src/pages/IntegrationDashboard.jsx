@@ -14,7 +14,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { isAdmin } from "@/lib/roles";
 import { createPageUrl } from "@/utils";
 import { useNavigate } from "react-router-dom";
-import { format } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import { toast } from "sonner";
 
 const PLATFORMS = [
@@ -60,6 +60,22 @@ export default function IntegrationDashboard() {
   const { data: circleSpaces = [] } = useQuery({
     queryKey: ["circle-spaces"],
     queryFn: async () => { const { data } = await supabase.from("circle_spaces").select("*"); return data || []; },
+  });
+  const { data: circleMemberStats = { synced: 0, total: 0, lastSync: null, withInterests: 0, totalInterests: 0 } } = useQuery({
+    queryKey: ["circle-member-stats"],
+    queryFn: async () => {
+      const { data } = await supabase.from("members").select("circle_so_id, last_sync_date, interests");
+      const rows = data || [];
+      const synced = rows.filter(m => m.circle_so_id);
+      const lastSync = synced
+        .map(m => m.last_sync_date)
+        .filter(Boolean)
+        .sort()
+        .pop();
+      const withInterests = synced.filter(m => Array.isArray(m.interests) && m.interests.length > 0).length;
+      const totalInterests = synced.reduce((acc, m) => acc + (Array.isArray(m.interests) ? m.interests.length : 0), 0);
+      return { synced: synced.length, total: rows.length, lastSync, withInterests, totalInterests };
+    },
   });
   const { data: circlePosts = [] } = useQuery({
     queryKey: ["circle-posts"],
@@ -380,6 +396,46 @@ export default function IntegrationDashboard() {
             ))}
           </div>
         )}
+      </Section>
+
+      {/* ── Circle.so Members ── */}
+      <Section title="Circle.so Members" icon={Users} badge={circleMemberStats.synced}
+        expanded={expandedSection === "circle-members"} onToggle={() => toggle("circle-members")}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+          <div className="bg-[#0d0d24] rounded-lg p-3 border border-slate-800">
+            <p className="text-[10px] text-slate-500 mb-1 uppercase tracking-wide">Synced</p>
+            <p className="text-2xl font-bold text-cyan-400">{circleMemberStats.synced}</p>
+            <p className="text-[10px] text-slate-600 mt-0.5">of {circleMemberStats.total} members</p>
+          </div>
+          <div className="bg-[#0d0d24] rounded-lg p-3 border border-slate-800">
+            <p className="text-[10px] text-slate-500 mb-1 uppercase tracking-wide">Coverage</p>
+            <p className="text-2xl font-bold text-emerald-400">
+              {circleMemberStats.total ? Math.round((circleMemberStats.synced / circleMemberStats.total) * 100) : 0}%
+            </p>
+            <p className="text-[10px] text-slate-600 mt-0.5">linked to Circle</p>
+          </div>
+          <div className="bg-[#0d0d24] rounded-lg p-3 border border-slate-800">
+            <p className="text-[10px] text-slate-500 mb-1 uppercase tracking-wide">Interests</p>
+            <p className="text-2xl font-bold text-[#727CFF]">{circleMemberStats.totalInterests}</p>
+            <p className="text-[10px] text-slate-600 mt-0.5">{circleMemberStats.withInterests} members tagged</p>
+          </div>
+          <div className="bg-[#0d0d24] rounded-lg p-3 border border-slate-800">
+            <p className="text-[10px] text-slate-500 mb-1 uppercase tracking-wide">Last Sync</p>
+            <p className="text-sm text-white font-semibold">
+              {circleMemberStats.lastSync ? formatDistanceToNow(new Date(circleMemberStats.lastSync), { addSuffix: true }) : "Never"}
+            </p>
+            <p className="text-[10px] text-slate-600 mt-0.5">cron runs hourly</p>
+          </div>
+        </div>
+        <Button
+          size="sm"
+          onClick={() => syncMutation.mutate("sync-circle")}
+          disabled={syncMutation.isPending}
+          className="w-full bg-cyan-600 hover:bg-cyan-700 text-white"
+        >
+          {syncMutation.isPending ? <Loader2 className="w-3 h-3 mr-2 animate-spin" /> : <RefreshCw className="w-3 h-3 mr-2" />}
+          Sync members, spaces & posts now
+        </Button>
       </Section>
 
       {/* ── Circle.so Spaces ── */}

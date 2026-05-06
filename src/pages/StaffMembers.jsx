@@ -779,6 +779,15 @@ export default function StaffMembers() {
                           <Badge className={`${tierColors[member.membership_tier]} text-white text-[10px] px-1.5 py-0`}>
                             {tierLabels[member.membership_tier] || 'Unknown'}
                           </Badge>
+                          {member.circle_so_id && (
+                            <Badge
+                              className="bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[10px] px-1.5 py-0 gap-1"
+                              title={member.last_sync_date ? `Circle synced ${new Date(member.last_sync_date).toLocaleString()}` : 'Synced from Circle.so'}
+                            >
+                              <span className="w-1 h-1 rounded-full bg-cyan-400" />
+                              Circle
+                            </Badge>
+                          )}
                           {(() => {
                             const sub = member.email ? subByEmail.get(String(member.email).toLowerCase()) : null;
                             if (!sub) return null;

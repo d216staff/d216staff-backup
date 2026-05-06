@@ -19,7 +19,7 @@ import {
   TrendingUp, Users, Calendar, CheckCircle2, Crown, Gift,
   Ticket, BarChart3, ArrowUpRight, ArrowDownRight, Sparkles, Download,
   Activity, AlertTriangle, Plug, HeartHandshake, RefreshCw, ExternalLink,
-  DollarSign,
+  DollarSign, MessageCircle,
 } from "lucide-react";
 
 // CSV helper.
@@ -280,6 +280,31 @@ export default function Analytics() {
     refetchInterval: REFETCH,
   });
 
+  const { data: circleMembersRaw = [] } = useQuery({
+    queryKey: ["analytics-circle-members"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("members")
+        .select("circle_so_id, last_sync_date, interests");
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!isStaff,
+    refetchInterval: REFETCH,
+  });
+  const { data: circleSpacesRows = [] } = useQuery({
+    queryKey: ["analytics-circle-spaces"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("circle_spaces")
+        .select("name, member_count, post_count, is_private");
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!isStaff,
+    refetchInterval: REFETCH,
+  });
+
   // ── Derivations ─────────────────────────────────────────────────
   const totals = useMemo(() => {
     const checkIns = history.length;
@@ -503,6 +528,49 @@ export default function Analytics() {
     () => membershipRows.reduce((s, r) => s + (Number(r.active_subscribers) || 0), 0),
     [membershipRows]
   );
+
+  // Circle derivations
+  const circleStats = useMemo(() => {
+    const synced = circleMembersRaw.filter(m => m.circle_so_id);
+    const lastSync = synced
+      .map(m => m.last_sync_date)
+      .filter(Boolean)
+      .sort()
+      .pop() || null;
+    const interestCounts = new Map();
+    let withInterests = 0;
+    synced.forEach(m => {
+      const tags = Array.isArray(m.interests) ? m.interests : [];
+      if (tags.length > 0) withInterests += 1;
+      tags.forEach(tag => {
+        const key = String(tag).trim();
+        if (!key) return;
+        interestCounts.set(key, (interestCounts.get(key) || 0) + 1);
+      });
+    });
+    const topInterests = [...interestCounts.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
+    return {
+      total: circleMembersRaw.length,
+      synced: synced.length,
+      lastSync,
+      withInterests,
+      topInterests,
+    };
+  }, [circleMembersRaw]);
+
+  const circleSpaceTotals = useMemo(() => {
+    const totalMembers = circleSpacesRows.reduce((s, r) => s + (Number(r.member_count) || 0), 0);
+    const totalPosts = circleSpacesRows.reduce((s, r) => s + (Number(r.post_count) || 0), 0);
+    return {
+      spaces: circleSpacesRows.length,
+      privateSpaces: circleSpacesRows.filter(r => r.is_private).length,
+      totalMembers,
+      totalPosts,
+    };
+  }, [circleSpacesRows]);
   const monthlyRecurring = useMemo(
     () => revenueRows.reduce((s, r) => s + (Number(r.monthly_revenue) || 0), 0),
     [revenueRows]
@@ -1207,6 +1275,97 @@ export default function Analytics() {
                       <Bar dataKey="mrr" fill={CHART_COLORS.amber} radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
+                )}
+              </ChartCard>
+            </div>
+
+            {/* ─────────────────────────────────────────────────────────────────── */}
+            {/* CIRCLE.SO COMMUNITY                                                  */}
+            {/* ─────────────────────────────────────────────────────────────────── */}
+            <div id="section-circle" className="mt-12 mb-3 pt-6 border-t border-white/[0.06] flex items-center gap-2">
+              <MessageCircle className="w-4 h-4 text-cyan-400" />
+              <h2 className="text-white font-semibold text-sm uppercase tracking-wider">Circle.so Community</h2>
+              <Link to={createPageUrl("IntegrationDashboard")} className="ml-auto text-xs text-[#727CFF] hover:underline">
+                Open Integrations →
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
+              <StatCard
+                icon={Users}
+                label="Synced members"
+                value={circleStats.synced}
+                sublabel={circleStats.total ? `${Math.round((circleStats.synced / circleStats.total) * 100)}% of D216 members` : undefined}
+                accent="bg-cyan-500/15 text-cyan-400"
+                to={createPageUrl("StaffMembers")}
+              />
+              <StatCard
+                icon={Sparkles}
+                label="Members tagged"
+                value={circleStats.withInterests}
+                sublabel={`${circleStats.topInterests.reduce((s, t) => s + t.count, 0)} interest tags`}
+                accent="bg-[#3210FC]/15 text-[#727CFF]"
+                to={createPageUrl("StaffMembers")}
+              />
+              <StatCard
+                icon={MessageCircle}
+                label="Spaces"
+                value={circleSpaceTotals.spaces}
+                sublabel={`${circleSpaceTotals.privateSpaces} private`}
+                accent="bg-emerald-500/15 text-emerald-400"
+                to={createPageUrl("IntegrationDashboard")}
+              />
+              <StatCard
+                icon={Activity}
+                label="Posts (all spaces)"
+                value={circleSpaceTotals.totalPosts}
+                sublabel={`${circleSpaceTotals.totalMembers} space-memberships`}
+                accent="bg-amber-500/15 text-amber-400"
+                to={createPageUrl("IntegrationDashboard")}
+              />
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-4 mb-5">
+              <ChartCard title="Top member interests" subtitle="Most common Circle tags across the community">
+                {circleStats.topInterests.length === 0 ? (
+                  <p className="text-white/40 text-sm">No interests synced yet.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {circleStats.topInterests.map((tag, i) => {
+                      const max = circleStats.topInterests[0]?.count || 1;
+                      const pct = Math.max(4, Math.round((tag.count / max) * 100));
+                      return (
+                        <div key={tag.name} className="flex items-center gap-3 px-2 py-1.5 rounded hover:bg-white/[0.03]">
+                          <div className="w-7 h-7 rounded-full bg-cyan-500/15 text-cyan-300 flex items-center justify-center text-[11px] font-bold">{i + 1}</div>
+                          <span className="text-white text-sm truncate flex-1">{tag.name}</span>
+                          <div className="w-24 h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                            <div className="h-full bg-cyan-400/70" style={{ width: `${pct}%` }} />
+                          </div>
+                          <span className="text-white/60 text-sm font-bold w-8 text-right">{tag.count}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </ChartCard>
+
+              <ChartCard title="Active spaces" subtitle="Sorted by post count">
+                {circleSpacesRows.length === 0 ? (
+                  <p className="text-white/40 text-sm">No spaces synced yet.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {[...circleSpacesRows]
+                      .sort((a, b) => (Number(b.post_count) || 0) - (Number(a.post_count) || 0))
+                      .slice(0, 8)
+                      .map((s) => (
+                        <div key={s.name} className="flex items-center gap-3 px-2 py-1.5 rounded hover:bg-white/[0.03]">
+                          <span className="text-white text-sm truncate flex-1">{s.name}</span>
+                          {s.is_private && <span className="text-[9px] uppercase tracking-wide bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">private</span>}
+                          <span className="text-white/40 text-xs">{Number(s.member_count) || 0} members</span>
+                          <span className="text-cyan-300 text-sm font-bold w-8 text-right">{Number(s.post_count) || 0}</span>
+                        </div>
+                      ))}
+                  </div>
                 )}
               </ChartCard>
             </div>
