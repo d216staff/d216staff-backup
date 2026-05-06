@@ -8,6 +8,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
+import { KeyboardModalOverlay } from '../components/ui/KeyboardSheet';
 import { HeaderBack, StatsCard, LoadingScreen, TabBar } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 
@@ -386,7 +387,7 @@ export default function StaffVolunteerManagementScreen({ navigation }: any) {
 
       {/* ================ ROLE MODAL ================ */}
       <Modal visible={showRoleForm} animationType="slide" transparent>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
+        <KeyboardModalOverlay style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
           <Card style={{ padding: SPACING.xl }}>
             <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.lg }}>
               {editingRole ? 'Edit Role' : 'Add Role'}
@@ -402,13 +403,13 @@ export default function StaffVolunteerManagementScreen({ navigation }: any) {
               }} loading={saveRoleMutation.isPending} style={{ flex: 1 }} />
             </View>
           </Card>
-        </View>
+        </KeyboardModalOverlay>
       </Modal>
 
       {/* ================ SHIFT MODAL ================ */}
       <Modal visible={showShiftForm} animationType="slide" transparent>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
-          <ScrollView bounces={false}>
+        <KeyboardModalOverlay style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
             <Card style={{ padding: SPACING.xl }}>
               <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.lg }}>
                 {editingShift ? 'Edit Shift' : 'Create Shift'}
@@ -443,13 +444,13 @@ export default function StaffVolunteerManagementScreen({ navigation }: any) {
               </View>
             </Card>
           </ScrollView>
-        </View>
+        </KeyboardModalOverlay>
       </Modal>
 
       {/* ================ ASSIGNMENT MODAL ================ */}
       <Modal visible={showAssignForm} animationType="slide" transparent>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
-          <ScrollView bounces={false}>
+        <KeyboardModalOverlay style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
             <Card style={{ padding: SPACING.xl }}>
               <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.lg }}>
                 {editingAssign ? 'Edit Assignment' : 'Assign Volunteer'}
@@ -496,12 +497,12 @@ export default function StaffVolunteerManagementScreen({ navigation }: any) {
               </View>
             </Card>
           </ScrollView>
-        </View>
+        </KeyboardModalOverlay>
       </Modal>
 
       {/* ================ BULK MESSAGE MODAL ================ */}
       <Modal visible={showBulkMessage} animationType="slide" transparent>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
+        <KeyboardModalOverlay style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
           <Card style={{ padding: SPACING.xl }}>
             <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.lg }}>Send Bulk Message</Text>
             <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginBottom: SPACING.md }}>
@@ -521,7 +522,7 @@ export default function StaffVolunteerManagementScreen({ navigation }: any) {
               }} loading={sendBulkMessageMutation.isPending} style={{ flex: 1 }} />
             </View>
           </Card>
-        </View>
+        </KeyboardModalOverlay>
       </Modal>
     </ScrollView>
   );

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, ImageBackground, Switch, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, ImageBackground, Switch, Platform, KeyboardAvoidingView } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -391,7 +391,10 @@ function EventFormModal({ editingEvent, eventForm, updateField, venues, saving, 
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={{ flex: 1, backgroundColor: COLORS.background }}
+    >
       {/* ── Sticky header bar ── */}
       <View style={{
         paddingTop: insets.top + 8,
@@ -507,7 +510,7 @@ function EventFormModal({ editingEvent, eventForm, updateField, venues, saving, 
         <Input label="Eventbrite Event ID" value={eventForm.eventbrite_event_id} onChangeText={(v: string) => updateField('eventbrite_event_id', v)} placeholder="123456789" />
         <Input label="Humanitix Event ID" value={eventForm.humanitix_event_id} onChangeText={(v: string) => updateField('humanitix_event_id', v)} containerStyle={{ marginTop: SPACING.md }} placeholder="evt_abc123" />
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

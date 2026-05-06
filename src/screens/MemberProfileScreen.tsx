@@ -9,6 +9,7 @@ import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Icon } from '../components/ui/Icon';
 import { HeaderBack, LoadingScreen } from '../components/ui/Common';
+import { KeyboardSheet } from '../components/ui/KeyboardSheet';
 import { GUEST_LIMITS } from '../lib/membership';
 import { format, formatDistanceToNow } from 'date-fns';
 import Toast from 'react-native-toast-message';
@@ -880,7 +881,7 @@ export default function MemberProfileScreen({ navigation, route }: any) {
 
       {/* Send Message Modal */}
       <Modal visible={messageOpen} transparent animationType="slide" onRequestClose={() => setMessageOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' }}>
+        <KeyboardSheet onClose={() => setMessageOpen(false)}>
           <View style={{
             backgroundColor: COLORS.card, padding: SPACING.lg, borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl,
           }}>
@@ -888,7 +889,7 @@ export default function MemberProfileScreen({ navigation, route }: any) {
               <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: '700' }}>
                 Message {member?.full_name || email}
               </Text>
-              <TouchableOpacity onPress={() => setMessageOpen(false)}>
+              <TouchableOpacity onPress={() => setMessageOpen(false)} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Icon name="close" size={22} color={COLORS.textMuted} />
               </TouchableOpacity>
             </View>
@@ -897,6 +898,7 @@ export default function MemberProfileScreen({ navigation, route }: any) {
               onChangeText={setMessageSubject}
               placeholder="Subject"
               placeholderTextColor={COLORS.textMuted}
+              returnKeyType="next"
               style={{
                 backgroundColor: COLORS.background, color: COLORS.white,
                 padding: SPACING.sm, borderRadius: RADIUS.md, marginBottom: SPACING.sm,
@@ -932,7 +934,7 @@ export default function MemberProfileScreen({ navigation, route }: any) {
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardSheet>
       </Modal>
     </View>
   );

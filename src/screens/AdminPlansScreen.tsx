@@ -8,6 +8,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
+import { KeyboardModalOverlay } from '../components/ui/KeyboardSheet';
 import { HeaderBack, StatsCard, LoadingScreen } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 
@@ -165,8 +166,8 @@ export default function AdminPlansScreen({ navigation }: any) {
 
       {/* Create / Edit Modal */}
       <Modal visible={showForm} animationType="slide" transparent>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
-          <ScrollView bounces={false}>
+        <KeyboardModalOverlay style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: SPACING.lg }}>
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
             <Card style={{ padding: SPACING.xl }}>
               <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: SPACING.lg }}>
                 {editingPlan ? 'Edit Plan' : 'Create Plan'}
@@ -216,7 +217,7 @@ export default function AdminPlansScreen({ navigation }: any) {
               </View>
             </Card>
           </ScrollView>
-        </View>
+        </KeyboardModalOverlay>
       </Modal>
     </ScrollView>
   );

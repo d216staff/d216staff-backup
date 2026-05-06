@@ -10,6 +10,7 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { LoadingScreen, HeaderBack, SearchBar, TabBar } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
+import { KeyboardModalOverlay } from '../components/ui/KeyboardSheet';
 import { format } from 'date-fns';
 import { useTonightEvent } from '../hooks/useTonightEvent';
 import { GUEST_LIMITS } from '../lib/membership';
@@ -831,7 +832,7 @@ export default function StaffCheckInScreen({ navigation }: any) {
       animationType="fade"
       onRequestClose={() => setGuestPrompt(null)}
     >
-      <View style={{
+      <KeyboardModalOverlay style={{
         flex: 1, backgroundColor: 'rgba(0,0,0,0.6)',
         justifyContent: 'center', alignItems: 'center', padding: SPACING.lg,
       }}>
@@ -884,7 +885,7 @@ export default function StaffCheckInScreen({ navigation }: any) {
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardModalOverlay>
     </Modal>
     </View>
   );
