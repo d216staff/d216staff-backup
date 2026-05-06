@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Linking, Alert } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, TouchableOpacity, Linking, Alert, Image } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../api/supabase';
 import { useAuth } from '../lib/AuthContext';
@@ -85,7 +85,7 @@ export default function CircleHubScreen({ navigation }: any) {
   const queryClient = useQueryClient();
   const isStaff = isAdmin(user);
 
-  const [tab, setTab] = useState<'feed' | 'spaces' | 'tags'>('feed');
+  const [tab, setTab] = useState<'feed' | 'members' | 'leaders' | 'spaces' | 'tags'>('feed');
   const [search, setSearch] = useState('');
 
   const { data: posts = [], isLoading: postsLoading, refetch: refetchPosts, isRefetching } = useQuery({
@@ -118,7 +118,7 @@ export default function CircleHubScreen({ navigation }: any) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('members')
-        .select('id, full_name, interests, last_sync_date, circle_so_id')
+        .select('id, full_name, profile_photo_url, interests, last_sync_date, circle_so_id, circle_profile')
         .not('circle_so_id', 'is', null);
       if (error) throw error;
       return data || [];
@@ -167,6 +167,18 @@ export default function CircleHubScreen({ navigation }: any) {
       });
     });
     return [...counts.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 30);
+  }, [members]);
+
+  const leaders = useMemo(() => {
+    return members
+      .map((m: any) => ({
+        m,
+        points: Number(m.circle_profile?.gamification_stats?.total_points) || 0,
+        level: Number(m.circle_profile?.gamification_stats?.current_level) || 1,
+      }))
+      .filter((x: any) => x.points > 0 || x.level > 1)
+      .sort((a: any, b: any) => b.points - a.points || b.level - a.level)
+      .slice(0, 20);
   }, [members]);
 
   const refresh = () => {
@@ -222,7 +234,7 @@ export default function CircleHubScreen({ navigation }: any) {
 
         {/* Tabs */}
         <View style={{ flexDirection: 'row', backgroundColor: COLORS.surface, borderRadius: RADIUS.md, padding: 4, marginBottom: SPACING.md }}>
-          {(['feed', 'spaces', 'tags'] as const).map(t => (
+          {(['feed', 'members', 'leaders', 'spaces', 'tags'] as const).map(t => (
             <TouchableOpacity
               key={t}
               onPress={() => setTab(t)}
@@ -250,6 +262,90 @@ export default function CircleHubScreen({ navigation }: any) {
               </Card>
             ) : (
               filteredPosts.map((p: any) => <PostRow key={p.id || p.circle_post_id} post={p} />)
+            )}
+          </>
+        )}
+
+        {tab === 'members' && (
+          <>
+            {members.length === 0 ? (
+              <Card style={{ padding: SPACING.lg, alignItems: 'center' }}>
+                <Text style={{ color: COLORS.textSecondary }}>No Circle members synced yet.</Text>
+              </Card>
+            ) : members.map((m: any) => {
+              const cp = m.circle_profile || {};
+              const gs = cp.gamification_stats || {};
+              return (
+                <Card key={m.id} style={{ padding: SPACING.md, marginBottom: SPACING.sm }}>
+                  <View style={{ flexDirection: 'row' }}>
+                    {(cp.avatar_url || m.profile_photo_url) ? (
+                      <Image source={{ uri: cp.avatar_url || m.profile_photo_url }} style={{ width: 40, height: 40, borderRadius: 20, marginRight: SPACING.sm }} />
+                    ) : (
+                      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.cyan + '30', alignItems: 'center', justifyContent: 'center', marginRight: SPACING.sm }}>
+                        <Text style={{ color: COLORS.cyan, fontWeight: '700' }}>{(m.full_name || '?').charAt(0).toUpperCase()}</Text>
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 14 }} numberOfLines={1}>{m.full_name}</Text>
+                        {gs.current_level ? (
+                          <View style={{ backgroundColor: COLORS.cyan + '20', paddingHorizontal: 6, borderRadius: 4 }}>
+                            <Text style={{ color: COLORS.cyan, fontSize: 9, fontWeight: '700' }}>L{gs.current_level}</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      {cp.headline ? <Text style={{ color: COLORS.cyan, fontSize: 11 }} numberOfLines={1}>{cp.headline}</Text> : null}
+                      {cp.location ? <Text style={{ color: COLORS.textMuted, fontSize: 11 }} numberOfLines={1}>📍 {cp.location}</Text> : null}
+                      {(cp.profession || cp.company) ? (
+                        <Text style={{ color: COLORS.textMuted, fontSize: 11 }} numberOfLines={1}>
+                          {[cp.profession, cp.company].filter(Boolean).join(' · ')}
+                        </Text>
+                      ) : null}
+                      <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                        <Text style={{ color: COLORS.textSecondary, fontSize: 11 }}>📝 {cp.posts_count ?? 0}</Text>
+                        <Text style={{ color: COLORS.textSecondary, fontSize: 11 }}>💬 {cp.comments_count ?? 0}</Text>
+                        {gs.total_points > 0 && <Text style={{ color: COLORS.warning, fontSize: 11 }}>⭐ {gs.total_points}</Text>}
+                      </View>
+                    </View>
+                    {cp.profile_url ? (
+                      <TouchableOpacity onPress={() => Linking.openURL(cp.profile_url)} style={{ padding: 4 }}>
+                        <Icon name="open-outline" size={18} color={COLORS.cyan} />
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </Card>
+              );
+            })}
+          </>
+        )}
+
+        {tab === 'leaders' && (
+          <>
+            {leaders.length === 0 ? (
+              <Card style={{ padding: SPACING.lg, alignItems: 'center' }}>
+                <Text style={{ color: COLORS.textSecondary }}>No gamification data yet.</Text>
+              </Card>
+            ) : (
+              <Card style={{ padding: SPACING.md }}>
+                <Text style={{ color: COLORS.textSecondary, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, marginBottom: SPACING.sm }}>
+                  Gamification leaderboard ({leaders.length})
+                </Text>
+                {leaders.map((l: any, i: number) => {
+                  const cp = l.m.circle_profile || {};
+                  return (
+                    <View key={l.m.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderBottomWidth: i === leaders.length - 1 ? 0 : 1, borderBottomColor: COLORS.border }}>
+                      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: i < 3 ? COLORS.warning + '25' : COLORS.surface, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                        <Text style={{ color: i < 3 ? COLORS.warning : COLORS.textSecondary, fontSize: 11, fontWeight: '700' }}>{i + 1}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: COLORS.white, fontSize: 13 }} numberOfLines={1}>{l.m.full_name}</Text>
+                        <Text style={{ color: COLORS.textMuted, fontSize: 10 }}>L{l.level} · {cp.gamification_stats?.current_level_name || ''}</Text>
+                      </View>
+                      <Text style={{ color: COLORS.warning, fontWeight: '700' }}>{l.points} pts</Text>
+                    </View>
+                  );
+                })}
+              </Card>
             )}
           </>
         )}
