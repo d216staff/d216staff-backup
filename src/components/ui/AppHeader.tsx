@@ -56,6 +56,7 @@ const getStaffMenu = (user: any) => {
   if (isManager(user)) items.push({ title: 'Volunteers', screen: 'StaffVolunteerManagement', icon: 'people-outline' });
   if (isAdmin(user)) items.push({ title: 'Admin Dashboard', screen: 'Admin', icon: 'shield-checkmark-outline' });
   if (isAdmin(user)) items.push({ title: 'Sync Settings', screen: 'StaffSync', icon: 'sync-outline' });
+  if (isAdmin(user)) items.push({ title: 'Circle Hub', screen: 'CircleHub', icon: 'chatbubbles-outline' });
   if (isAdmin(user)) items.push({ title: 'Google Calendar', screen: 'GoogleCalendar', icon: 'calendar-outline' });
   return items;
 };
