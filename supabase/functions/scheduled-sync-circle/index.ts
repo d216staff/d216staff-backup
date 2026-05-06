@@ -4,25 +4,26 @@ import { createClientFromRequest } from '../_shared/base44-compat.ts';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
-// Circle API v2 (cursor-based pagination, Bearer auth)
+// Circle Admin API v2 (page-based pagination, Bearer auth)
+// Endpoint: https://app.circle.so/api/admin/v2/community_members
+// Response shape: { page, per_page, has_next_page, count, page_count, records: [...] }
 async function fetchCircleV2(token: string, communityId: string): Promise<any[]> {
   let allMembers: any[] = [];
-  let cursor: string | null = null;
+  let page = 1;
   while (true) {
-    const params = new URLSearchParams({ limit: '100' });
+    const params = new URLSearchParams({ per_page: '100', page: String(page) });
     if (communityId) params.set('community_id', communityId);
-    if (cursor) params.set('after', cursor);
-    const resp = await fetch(`https://api.circle.so/api/v2/community_members?${params}`, {
+    const resp = await fetch(`https://app.circle.so/api/admin/v2/community_members?${params}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!resp.ok) throw new Error(`Circle v2 ${resp.status}: ${resp.statusText}`);
+    if (!resp.ok) throw new Error(`Circle admin v2 ${resp.status}: ${resp.statusText}`);
     const body = await resp.json();
     const records = body.records || body.data || body.members || body.community_members || [];
     if (!Array.isArray(records) || records.length === 0) break;
     allMembers = allMembers.concat(records);
-    if (body.has_next_page && body.next_cursor) { cursor = body.next_cursor; }
-    else if (body.meta?.next_cursor) { cursor = body.meta.next_cursor; }
-    else break;
+    if (body.has_next_page === true) { page++; continue; }
+    if (body.page_count && page < body.page_count) { page++; continue; }
+    break;
   }
   return allMembers;
 }
@@ -58,17 +59,44 @@ Deno.serve(async (req) => {
 
   try {
     const base44 = createClientFromRequest(req);
-    
-    // Validate this is a scheduled call (check for cron secret or service role)
-    const cronSecret = Deno.env.get('CRON_SECRET');
-    const authHeader = req.headers.get('Authorization');
-    
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+
+    // Validate caller: cron header / cron-secret-as-bearer / service-role bearer (legacy or sb_secret_) / authenticated admin
+    const cronSecret = Deno.env.get('CRON_SECRET') || '';
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    const providedCronHdr = req.headers.get('x-cron-secret') || '';
+    const authHeader = req.headers.get('Authorization') || '';
+
+    let isAuthorized =
+      (cronSecret && providedCronHdr === cronSecret) ||
+      (cronSecret && authHeader === `Bearer ${cronSecret}`) ||
+      (serviceRoleKey && authHeader === `Bearer ${serviceRoleKey}`);
+
+    // Fallback: decode JWT and accept any service_role token (legacy SRK)
+    if (!isAuthorized && authHeader.startsWith('Bearer ')) {
+      try {
+        const token = authHeader.slice(7);
+        const parts = token.split('.');
+        if (parts.length === 3) {
+          const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+          if (payload.role === 'service_role') isAuthorized = true;
+        }
+      } catch (_) { /* not a JWT — ignore */ }
+    }
+
+    // Fallback: authenticated admin user
+    if (!isAuthorized && authHeader.startsWith('Bearer ')) {
+      try {
+        const user = await base44.auth.me();
+        if (user && user.role === 'admin') isAuthorized = true;
+      } catch (_) { /* ignore */ }
+    }
+
+    if (!isAuthorized) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const apiKey = Deno.env.get('CIRCLE_SO_API_KEY') || Deno.env.get('CIRCLE_SO_API_KEY') || '';
-    const communityId = Deno.env.get('CIRCLE_SO_COMMUNITY_ID') || Deno.env.get('CIRCLE_SO_COMMUNITY_ID') || '';
+    const apiKey = Deno.env.get('CIRCLE_SO_API_KEY') || '';
+    const communityId = Deno.env.get('CIRCLE_SO_COMMUNITY_ID') || '';
 
     if (!apiKey) {
       return Response.json({ 
