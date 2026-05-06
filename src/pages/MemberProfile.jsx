@@ -218,6 +218,21 @@ export default function MemberProfile() {
     enabled: !!email && isManagerUp,
   });
 
+  // Circle.so posts authored by this member.
+  const { data: circlePosts = [] } = useQuery({
+    queryKey: ["member-circle-posts", email],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("circle_posts")
+        .select("*")
+        .eq("author_email", email)
+        .order("published_at", { ascending: false })
+        .limit(100);
+      return data || [];
+    },
+    enabled: !!email,
+  });
+
   // Engagement metrics from the analytics view (lifetime / 30d / 90d / 365d).
   const { data: engagement } = useQuery({
     queryKey: ["member-engagement-row", memberId],
@@ -792,6 +807,11 @@ export default function MemberProfile() {
             <TabsTrigger value="subscriptions" className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/50">
               Subscriptions ({subscriptions.length})
             </TabsTrigger>
+            {member.circle_so_id && (
+              <TabsTrigger value="circle" className="data-[state=active]:bg-cyan-500 data-[state=active]:text-white text-white/50">
+                Circle ({circlePosts.length})
+              </TabsTrigger>
+            )}
             {isManagerUp && (
               <>
                 <TabsTrigger value="integrations" className="data-[state=active]:bg-[#3210FC] data-[state=active]:text-white text-white/50">
@@ -996,6 +1016,73 @@ export default function MemberProfile() {
               </div>
             )}
           </TabsContent>
+
+          {/* Circle.so Tab */}
+          {member.circle_so_id && (
+            <TabsContent value="circle">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-4">
+                <Card className="bg-white/[0.03] border-cyan-500/20 p-4">
+                  <div className="flex items-center gap-2 mb-1">
+                    <MessageCircle className="w-4 h-4 text-cyan-400" />
+                    <span className="text-white/60 text-xs uppercase tracking-wider">Posts authored</span>
+                  </div>
+                  <div className="text-white text-3xl font-bold">{circlePosts.length}</div>
+                </Card>
+                <Card className="bg-white/[0.03] border-rose-500/20 p-4">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Activity className="w-4 h-4 text-rose-400" />
+                    <span className="text-white/60 text-xs uppercase tracking-wider">Total likes received</span>
+                  </div>
+                  <div className="text-white text-3xl font-bold">
+                    {circlePosts.reduce((s, p) => s + (Number(p.likes_count) || 0), 0)}
+                  </div>
+                </Card>
+                <Card className="bg-white/[0.03] border-amber-500/20 p-4">
+                  <div className="flex items-center gap-2 mb-1">
+                    <MessageCircle className="w-4 h-4 text-amber-400" />
+                    <span className="text-white/60 text-xs uppercase tracking-wider">Comments received</span>
+                  </div>
+                  <div className="text-white text-3xl font-bold">
+                    {circlePosts.reduce((s, p) => s + (Number(p.comments_count) || 0), 0)}
+                  </div>
+                </Card>
+              </div>
+              {circlePosts.length === 0 ? (
+                <Card className="bg-white/[0.03] border-white/[0.08] p-8 text-center">
+                  <MessageCircle className="w-10 h-10 text-white/20 mx-auto mb-2" />
+                  <p className="text-white/60 text-sm">No posts authored on Circle yet.</p>
+                  <a href="https://community.district216.com" target="_blank" rel="noreferrer" className="text-cyan-400 hover:underline text-xs mt-2 inline-flex items-center gap-1">
+                    Open community <ExternalLink className="w-3 h-3" />
+                  </a>
+                </Card>
+              ) : (
+                <div className="space-y-2">
+                  {circlePosts.map(p => (
+                    <Card key={p.id || p.circle_post_id} className="bg-white/[0.03] border-white/[0.08] p-4">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <Badge variant="outline" className="bg-white/[0.04] border-white/[0.1] text-white/70 text-[10px]">
+                          # {p.space_name}
+                        </Badge>
+                        {p.is_pinned && <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30 text-[10px]">Pinned</Badge>}
+                        {p.published_at && (
+                          <span className="text-white/40 text-xs ml-auto">
+                            {formatDistanceToNow(new Date(p.published_at), { addSuffix: true })}
+                          </span>
+                        )}
+                      </div>
+                      {p.title && <h4 className="text-white text-sm font-semibold">{p.title}</h4>}
+                      {p.body_preview && <p className="text-white/60 text-xs mt-1 line-clamp-2">{p.body_preview}</p>}
+                      <div className="flex items-center gap-3 mt-2 text-white/40 text-xs">
+                        <span>♥ {p.likes_count || 0}</span>
+                        <span>💬 {p.comments_count || 0}</span>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          )}
+
           {/* Integrations Tab (admin/manager) */}
           {isManagerUp && (
             <TabsContent value="integrations">

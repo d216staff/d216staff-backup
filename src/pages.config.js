@@ -9,6 +9,7 @@ const AdminSubscriptions = lazy(() => import('./pages/AdminSubscriptions'));
 const AdminTools = lazy(() => import('./pages/AdminTools'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const ArticleView = lazy(() => import('./pages/ArticleView'));
+const CircleHub = lazy(() => import('./pages/CircleHub'));
 const Community = lazy(() => import('./pages/Community'));
 const Concierge = lazy(() => import('./pages/Concierge'));
 const Console = lazy(() => import('./pages/Console'));
@@ -59,6 +60,7 @@ export const PAGES = {
     "AdminTools": AdminTools,
     "Analytics": Analytics,
     "ArticleView": ArticleView,
+    "CircleHub": CircleHub,
     "Community": Community,
     "Concierge": Concierge,
     "Console": Console,

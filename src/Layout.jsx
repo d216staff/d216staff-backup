@@ -34,6 +34,7 @@ const sidebarMainItems = [
 
 const sidebarManageItems = [
   { title: "Manage", url: createPageUrl("StaffManage"), icon: Users },
+  { title: "Circle Hub", url: createPageUrl("CircleHub"), icon: MessageCircle },
   { title: "Integrations", url: createPageUrl("IntegrationDashboard"), icon: Plug },
 ];
 
