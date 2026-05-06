@@ -147,22 +147,32 @@ export default function AdminScreen({ navigation }: any) {
             </View>
             <Icon name="forward" size={18} color={COLORS.textMuted} />
           </View>
-          {/* Live widget: tonight's event or next upcoming */}
+          {/* Live widget: tonight's event or next upcoming — tap to open detail */}
           {upcomingEvents.length > 0 && (
-            <View style={{
-              backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: RADIUS.md,
-              padding: SPACING.md, marginBottom: SPACING.md,
-            }}>
-              <Text style={{ color: COLORS.textMuted, fontSize: 10, fontWeight: '600', marginBottom: 4 }}>
-                NEXT EVENT
-              </Text>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={(e) => {
+                e.stopPropagation?.();
+                navigation.navigate('EventDetail', { event: upcomingEvents[0] });
+              }}
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: RADIUS.md,
+                padding: SPACING.md, marginBottom: SPACING.md,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <Text style={{ color: COLORS.textMuted, fontSize: 10, fontWeight: '600' }}>
+                  NEXT EVENT
+                </Text>
+                <Icon name="forward" size={14} color={COLORS.textMuted} />
+              </View>
               <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '600' }}>
                 {upcomingEvents[0].title}
               </Text>
               <Text style={{ color: COLORS.textSecondary, fontSize: 12 }}>
                 {format(new Date(upcomingEvents[0].date), "MMM d 'at' h:mm a")}
               </Text>
-            </View>
+            </TouchableOpacity>
           )}
           <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
             <QuickAction icon="calendar" color={COLORS.blue} label="Events" onPress={() => navigation.navigate('MainTabs', { screen: 'Events' })} />

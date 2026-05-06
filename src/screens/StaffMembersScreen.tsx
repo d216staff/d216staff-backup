@@ -528,9 +528,9 @@ export default function StaffMembersScreen({ navigation, route }: any) {
               </Text>
             </View>
 
-            {/* Name + email */}
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 15 }} numberOfLines={1}>
+            {/* Name + email — full available width, name allowed to wrap to 2 lines */}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 15 }} numberOfLines={2}>
                 {member.name || member.full_name || 'Unnamed'}
               </Text>
               <Text style={{ color: COLORS.textMuted, fontSize: 12, marginTop: 1 }} numberOfLines={1}>
@@ -538,8 +538,15 @@ export default function StaffMembersScreen({ navigation, route }: any) {
               </Text>
             </View>
 
-            {/* Tier badge + expand arrow */}
-            <View style={{ alignItems: 'flex-end', flexDirection: 'row', gap: SPACING.sm }}>
+            {/* Expand chevron only — actions move to row below */}
+            <Icon name={isExpanded ? 'up' : 'down'} size={14} color={COLORS.textMuted} style={{ marginLeft: SPACING.sm }} />
+          </View>
+
+          {/* Action row: tier/sub/role badges + Check In + Plus + Undo */}
+          <View style={{
+            flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
+            gap: SPACING.sm, marginTop: SPACING.sm,
+          }}>
               {tierInfo && (
                 <Badge color={tierInfo.color}>{tierInfo.label}</Badge>
               )}
@@ -559,6 +566,7 @@ export default function StaffMembersScreen({ navigation, route }: any) {
               {memberRole && memberRole !== 'member' && (
                 <Badge color={roleColor}>{memberRole}</Badge>
               )}
+              <View style={{ flex: 1 }} />
               {!isCheckedIn && (
                 <TouchableOpacity
                   onPress={() => handleCheckIn(member)}
@@ -610,9 +618,7 @@ export default function StaffMembersScreen({ navigation, route }: any) {
                   <Text style={{ color: COLORS.warning, fontSize: 11, fontWeight: '700' }}>Undo</Text>
                 </TouchableOpacity>
               )}
-              <Icon name={isExpanded ? 'up' : 'down'} size={14} color={COLORS.textMuted} />
             </View>
-          </View>
         </TouchableOpacity>
 
         {/* Expanded quick actions */}
