@@ -46,7 +46,6 @@
           "color": "#3210FC"
         }
       ],
-      "expo-sharing",
       "expo-web-browser",
       [
         "expo-quick-actions",
