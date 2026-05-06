@@ -182,7 +182,7 @@ export default function CircleHub() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("members")
-        .select("id, full_name, email, profile_photo_url, bio, interests, circle_so_id, last_sync_date")
+        .select("id, full_name, email, profile_photo_url, bio, interests, circle_so_id, last_sync_date, circle_profile")
         .not("circle_so_id", "is", null);
       if (error) throw error;
       return data || [];
@@ -271,6 +271,27 @@ export default function CircleHub() {
   const lastSync = useMemo(() => {
     const max = members.map(m => m.last_sync_date).filter(Boolean).sort().pop();
     return max ? new Date(max) : null;
+  }, [members]);
+
+  const gamificationLeaders = useMemo(() => {
+    return members
+      .map(m => ({
+        m,
+        points: Number(m.circle_profile?.gamification_stats?.total_points) || 0,
+        level: Number(m.circle_profile?.gamification_stats?.current_level) || 1,
+        levelName: m.circle_profile?.gamification_stats?.current_level_name || "",
+      }))
+      .filter(x => x.points > 0 || x.level > 1)
+      .sort((a, b) => b.points - a.points || b.level - a.level)
+      .slice(0, 12);
+  }, [members]);
+
+  const activeNow = useMemo(() => {
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return members.filter(m => {
+      const ls = m.circle_profile?.last_seen_at;
+      return ls && new Date(ls).getTime() > cutoff;
+    }).length;
   }, [members]);
 
   if (!isStaff) {
@@ -423,7 +444,11 @@ export default function CircleHub() {
                 <Card className="bg-white/[0.03] border-white/[0.08] p-8 text-center col-span-full">
                   <p className="text-white/50 text-sm">No Circle members synced yet.</p>
                 </Card>
-              ) : members.slice(0, 60).map(m => (
+              ) : members.slice(0, 60).map(m => {
+                const cp = m.circle_profile || {};
+                const gs = cp.gamification_stats || {};
+                const lastSeen = cp.last_seen_at ? formatDistanceToNow(new Date(cp.last_seen_at), { addSuffix: true }) : null;
+                return (
                 <Link
                   key={m.id}
                   to={createPageUrl(`MemberProfile?id=${m.id}`)}
@@ -431,17 +456,30 @@ export default function CircleHub() {
                 >
                   <Card className="bg-white/[0.03] border-white/[0.08] hover:border-cyan-500/30 transition-all p-4">
                     <div className="flex items-start gap-3">
-                      {m.profile_photo_url ? (
-                        <img src={m.profile_photo_url} alt={m.full_name} className="w-11 h-11 rounded-full object-cover shrink-0" />
+                      {(cp.avatar_url || m.profile_photo_url) ? (
+                        <img src={cp.avatar_url || m.profile_photo_url} alt={m.full_name} className="w-11 h-11 rounded-full object-cover shrink-0" />
                       ) : (
                         <div className="w-11 h-11 rounded-full bg-gradient-to-br from-cyan-500/30 to-[#3210FC]/30 flex items-center justify-center text-white font-bold shrink-0">
                           {(m.full_name || "?").charAt(0).toUpperCase()}
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
-                        <div className="text-white text-sm font-semibold truncate">{m.full_name}</div>
+                        <div className="flex items-center gap-2">
+                          <div className="text-white text-sm font-semibold truncate">{m.full_name}</div>
+                          {gs.current_level && <Badge className="bg-cyan-500/15 text-cyan-300 border-cyan-500/30 text-[9px] px-1.5">L{gs.current_level}</Badge>}
+                        </div>
+                        {cp.headline && <div className="text-cyan-300/80 text-xs truncate">{cp.headline}</div>}
                         <div className="text-white/40 text-xs truncate">{m.email}</div>
-                        {m.bio && <p className="text-white/60 text-xs mt-1 line-clamp-2">{m.bio}</p>}
+                        {cp.location && <div className="text-white/50 text-[11px] truncate flex items-center gap-1 mt-0.5">📍 {cp.location}</div>}
+                        {(cp.profession || cp.company) && (
+                          <div className="text-white/50 text-[11px] truncate">{[cp.profession, cp.company].filter(Boolean).join(" · ")}</div>
+                        )}
+                        <div className="flex items-center gap-3 mt-1.5 text-[11px]">
+                          <span className="text-white/60">📝 {cp.posts_count ?? 0}</span>
+                          <span className="text-white/60">💬 {cp.comments_count ?? 0}</span>
+                          {gs.total_points > 0 && <span className="text-amber-300">⭐ {gs.total_points}</span>}
+                          {lastSeen && <span className="text-white/40 ml-auto">{lastSeen}</span>}
+                        </div>
                         {Array.isArray(m.interests) && m.interests.length > 0 && (
                           <div className="flex flex-wrap gap-1 mt-2">
                             {m.interests.slice(0, 3).map((t, i) => (
@@ -458,7 +496,8 @@ export default function CircleHub() {
                     </div>
                   </Card>
                 </Link>
-              ))}
+                );
+              })}
             </div>
             {members.length > 60 && (
               <div className="text-center text-white/40 text-xs mt-4">
@@ -505,6 +544,43 @@ export default function CircleHub() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                )}
+              </Card>
+
+              <Card className="bg-white/[0.03] border-white/[0.08] p-5">
+                <div className="flex items-center gap-2 mb-3">
+                  <Sparkles className="w-4 h-4 text-amber-400" />
+                  <h3 className="text-white text-sm font-semibold uppercase tracking-wide">Gamification leaderboard</h3>
+                  <span className="ml-auto text-[10px] text-white/40">Active 7d: {activeNow}</span>
+                </div>
+                {gamificationLeaders.length === 0 ? (
+                  <p className="text-white/40 text-sm">No gamification data yet.</p>
+                ) : (
+                  <div className="space-y-1">
+                    {gamificationLeaders.map((g, i) => {
+                      const cp = g.m.circle_profile || {};
+                      return (
+                        <Link key={g.m.id} to={createPageUrl(`MemberProfile?id=${g.m.id}`)} className="flex items-center gap-3 px-2 py-2 rounded hover:bg-white/[0.04]">
+                          <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${i < 3 ? "bg-amber-500/20 text-amber-300" : "bg-white/[0.06] text-white/60"}`}>
+                            {i + 1}
+                          </div>
+                          {(cp.avatar_url || g.m.profile_photo_url) ? (
+                            <img src={cp.avatar_url || g.m.profile_photo_url} alt="" className="w-7 h-7 rounded-full object-cover" />
+                          ) : (
+                            <div className="w-7 h-7 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-[10px] font-bold">{(g.m.full_name || "?").charAt(0).toUpperCase()}</div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <div className="text-white text-sm truncate">{g.m.full_name}</div>
+                            <div className="text-white/40 text-[11px] truncate">L{g.level} · {g.levelName}</div>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-amber-300 text-sm font-bold">{g.points}</div>
+                            <div className="text-white/40 text-[10px] uppercase">pts</div>
+                          </div>
+                        </Link>
+                      );
+                    })}
                   </div>
                 )}
               </Card>

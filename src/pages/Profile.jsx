@@ -793,32 +793,80 @@ export default function Profile() {
             )}
 
             {/* Circle.so sync card */}
-            {memberData?.circle_so_id && (
-              <div className="d216-glass rounded-2xl p-5">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-cyan-500/20">
-                      <span className="w-2 h-2 rounded-full bg-cyan-400" />
-                    </span>
-                    <h2 className="d216-heading text-lg font-bold text-white">Circle.so</h2>
+            {memberData?.circle_so_id && (() => {
+              const cp = memberData.circle_profile || {};
+              const gs = cp.gamification_stats || {};
+              const socials = [
+                cp.website && { label: "Website", url: cp.website },
+                cp.twitter && { label: "Twitter", url: cp.twitter },
+                cp.instagram && { label: "Instagram", url: cp.instagram },
+                cp.linkedin && { label: "LinkedIn", url: cp.linkedin },
+                cp.facebook && { label: "Facebook", url: cp.facebook },
+              ].filter(Boolean);
+              return (
+                <div className="d216-glass rounded-2xl p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-cyan-500/20">
+                        <span className="w-2 h-2 rounded-full bg-cyan-400" />
+                      </span>
+                      <h2 className="d216-heading text-lg font-bold text-white">Circle.so</h2>
+                    </div>
+                    <a
+                      href={cp.profile_url || "https://community.district216.com"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1 text-[#727CFF] hover:text-[#727CFF]/80 text-xs"
+                    >
+                      <ExternalLink className="w-3 h-3" /> Open profile
+                    </a>
                   </div>
-                  <a
-                    href="https://community.district216.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-[#727CFF] hover:text-[#727CFF]/80 text-xs"
-                  >
-                    <ExternalLink className="w-3 h-3" /> Open community
-                  </a>
+
+                  {/* Stats grid */}
+                  <div className="grid grid-cols-4 gap-2 mb-3">
+                    <div className="bg-white/[0.04] rounded-lg p-2 text-center">
+                      <div className="text-white text-lg font-bold">{cp.posts_count ?? 0}</div>
+                      <div className="text-white/40 text-[10px] uppercase">Posts</div>
+                    </div>
+                    <div className="bg-white/[0.04] rounded-lg p-2 text-center">
+                      <div className="text-white text-lg font-bold">{cp.comments_count ?? 0}</div>
+                      <div className="text-white/40 text-[10px] uppercase">Comments</div>
+                    </div>
+                    <div className="bg-white/[0.04] rounded-lg p-2 text-center">
+                      <div className="text-cyan-300 text-lg font-bold">L{gs.current_level || 1}</div>
+                      <div className="text-white/40 text-[10px] uppercase">Level</div>
+                    </div>
+                    <div className="bg-white/[0.04] rounded-lg p-2 text-center">
+                      <div className="text-amber-300 text-lg font-bold">{gs.total_points ?? 0}</div>
+                      <div className="text-white/40 text-[10px] uppercase">Points</div>
+                    </div>
+                  </div>
+
+                  {/* Profile field rows */}
+                  <div className="space-y-1 mb-3 text-xs">
+                    {cp.headline && <div className="text-white/70"><span className="text-white/40">Headline:</span> {cp.headline}</div>}
+                    {cp.location && <div className="text-white/70"><span className="text-white/40">Location:</span> {cp.location}</div>}
+                    {cp.profession && <div className="text-white/70"><span className="text-white/40">Profession:</span> {cp.profession}</div>}
+                    {cp.company && <div className="text-white/70"><span className="text-white/40">Company:</span> {cp.company}</div>}
+                    {cp.last_seen_at && <div className="text-white/50"><span className="text-white/40">Last active:</span> {format(new Date(cp.last_seen_at), "MMM d, yyyy")}</div>}
+                  </div>
+
+                  {socials.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mb-3">
+                      {socials.map(s => (
+                        <a key={s.label} href={s.url} target="_blank" rel="noreferrer" className="text-[10px] bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 px-2 py-0.5 rounded">
+                          {s.label} ↗
+                        </a>
+                      ))}
+                    </div>
+                  )}
+
+                  <p className="text-[10px] text-white/40">
+                    Last synced: {memberData.last_sync_date ? format(new Date(memberData.last_sync_date), "MMM d, yyyy h:mm a") : "Never"}
+                  </p>
                 </div>
-                <p className="text-xs text-white/40 mb-1">
-                  Last synced: {memberData.last_sync_date ? format(new Date(memberData.last_sync_date), "MMM d, yyyy h:mm a") : "Never"}
-                </p>
-                <p className="text-xs text-white/60">
-                  Your bio, avatar, and interests stay in sync with Circle automatically.
-                </p>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
 

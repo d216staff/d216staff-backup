@@ -285,7 +285,7 @@ export default function Analytics() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("members")
-        .select("circle_so_id, last_sync_date, interests");
+        .select("id, full_name, email, profile_photo_url, circle_so_id, last_sync_date, interests, circle_profile");
       if (error) throw error;
       return data || [];
     },
@@ -552,12 +552,56 @@ export default function Analytics() {
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 8);
+
+    // Gamification + activity metrics from circle_profile JSONB
+    const cutoff7 = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const cutoff30 = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    let totalPoints = 0, totalPosts = 0, totalComments = 0, active7 = 0, active30 = 0;
+    const locationCounts = new Map();
+    const topByPoints = [];
+    const topByPosts = [];
+    synced.forEach(m => {
+      const cp = m.circle_profile || {};
+      const gs = cp.gamification_stats || {};
+      const points = Number(gs.total_points) || 0;
+      const posts = Number(cp.posts_count) || 0;
+      const comments = Number(cp.comments_count) || 0;
+      totalPoints += points;
+      totalPosts += posts;
+      totalComments += comments;
+      if (cp.last_seen_at) {
+        const t = new Date(cp.last_seen_at).getTime();
+        if (t > cutoff7) active7 += 1;
+        if (t > cutoff30) active30 += 1;
+      }
+      if (cp.location) {
+        const loc = String(cp.location).split(",")[0].trim();
+        if (loc) locationCounts.set(loc, (locationCounts.get(loc) || 0) + 1);
+      }
+      if (points > 0) topByPoints.push({ id: m.id, name: m.full_name || cp.name, avatar: cp.avatar_url || m.profile_photo_url, points, level: gs.current_level || 1 });
+      if (posts > 0) topByPosts.push({ id: m.id, name: m.full_name || cp.name, avatar: cp.avatar_url || m.profile_photo_url, posts, comments });
+    });
+    topByPoints.sort((a, b) => b.points - a.points);
+    topByPosts.sort((a, b) => b.posts - a.posts);
+    const topLocations = [...locationCounts.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6);
+
     return {
       total: circleMembersRaw.length,
       synced: synced.length,
       lastSync,
       withInterests,
       topInterests,
+      totalPoints,
+      totalPosts,
+      totalComments,
+      active7,
+      active30,
+      topByPoints: topByPoints.slice(0, 8),
+      topByPosts: topByPosts.slice(0, 8),
+      topLocations,
     };
   }, [circleMembersRaw]);
 
@@ -1323,6 +1367,51 @@ export default function Analytics() {
                 accent="bg-amber-500/15 text-amber-400"
                 to={createPageUrl("IntegrationDashboard")}
               />
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
+              <StatCard icon={Activity} label="Active 7d" value={circleStats.active7} sublabel={`${circleStats.active30} in 30d`} accent="bg-emerald-500/15 text-emerald-400" to={createPageUrl("CircleHub")} />
+              <StatCard icon={Sparkles} label="Total points" value={circleStats.totalPoints} sublabel="Gamification" accent="bg-amber-500/15 text-amber-400" to={createPageUrl("CircleHub")} />
+              <StatCard icon={MessageCircle} label="Member posts" value={circleStats.totalPosts} sublabel={`${circleStats.totalComments} comments`} accent="bg-cyan-500/15 text-cyan-400" to={createPageUrl("CircleHub")} />
+              <StatCard icon={Users} label="Locations" value={circleStats.topLocations.length} sublabel={circleStats.topLocations[0]?.name || "—"} accent="bg-[#3210FC]/15 text-[#727CFF]" to={createPageUrl("CircleHub")} />
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-4 mb-5">
+              <ChartCard title="Top by gamification points" subtitle="Highest-earning Circle members">
+                {circleStats.topByPoints.length === 0 ? (
+                  <p className="text-white/40 text-sm">No gamification data yet.</p>
+                ) : (
+                  <div className="space-y-1">
+                    {circleStats.topByPoints.map((p, i) => (
+                      <Link key={p.id} to={createPageUrl(`MemberProfile?id=${p.id}`)} className="flex items-center gap-3 px-2 py-1.5 rounded hover:bg-white/[0.04]">
+                        <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${i < 3 ? "bg-amber-500/20 text-amber-300" : "bg-white/[0.06] text-white/60"}`}>{i + 1}</div>
+                        {p.avatar ? <img src={p.avatar} alt="" className="w-6 h-6 rounded-full object-cover" /> : <div className="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-[10px] font-bold">{(p.name || "?").charAt(0).toUpperCase()}</div>}
+                        <span className="text-white text-sm truncate flex-1">{p.name}</span>
+                        <span className="text-white/40 text-[11px]">L{p.level}</span>
+                        <span className="text-amber-300 text-sm font-bold w-12 text-right">{p.points}</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </ChartCard>
+
+              <ChartCard title="Top contributors (Circle posts)" subtitle="Members posting most in the community">
+                {circleStats.topByPosts.length === 0 ? (
+                  <p className="text-white/40 text-sm">No posts yet.</p>
+                ) : (
+                  <div className="space-y-1">
+                    {circleStats.topByPosts.map((p, i) => (
+                      <Link key={p.id} to={createPageUrl(`MemberProfile?id=${p.id}`)} className="flex items-center gap-3 px-2 py-1.5 rounded hover:bg-white/[0.04]">
+                        <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${i < 3 ? "bg-cyan-500/20 text-cyan-300" : "bg-white/[0.06] text-white/60"}`}>{i + 1}</div>
+                        {p.avatar ? <img src={p.avatar} alt="" className="w-6 h-6 rounded-full object-cover" /> : <div className="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-[10px] font-bold">{(p.name || "?").charAt(0).toUpperCase()}</div>}
+                        <span className="text-white text-sm truncate flex-1">{p.name}</span>
+                        <span className="text-white/50 text-[11px]">💬 {p.comments}</span>
+                        <span className="text-cyan-300 text-sm font-bold w-10 text-right">{p.posts}</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </ChartCard>
             </div>
 
             <div className="grid lg:grid-cols-2 gap-4 mb-5">

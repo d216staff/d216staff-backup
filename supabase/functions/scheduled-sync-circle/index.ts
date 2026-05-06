@@ -137,13 +137,67 @@ Deno.serve(async (req) => {
         const fullName = cm.name || cm.display_name ||
           `${cm.first_name || ''} ${cm.last_name || ''}`.trim() || memberEmail;
 
+        // Flatten profile fields (Headline, Bio, Location, socials, etc.)
+        const fpf = cm.flattened_profile_fields || {};
+        const profileField = (k: string) => {
+          if (typeof fpf[k] === 'string' && fpf[k]) return fpf[k];
+          const f = (cm.profile_fields || []).find((pf: any) => pf?.key === k);
+          const v = f?.community_member_profile_field;
+          return v?.text || v?.textarea || v?.display_value || null;
+        };
+
+        const bio = profileField('bio') || cm.bio || cm.headline || cm.about || null;
+        const memberTags: string[] = Array.isArray(cm.member_tags)
+          ? cm.member_tags.map((t: any) => t?.name || t?.label || t).filter(Boolean)
+          : [];
+        const interests: string[] = Array.from(new Set([
+          ...(Array.isArray(cm.tag_list) ? cm.tag_list : []),
+          ...(Array.isArray(cm.tags) ? cm.tags : []),
+          ...memberTags,
+        ].map((t: any) => String(t).trim()).filter(Boolean)));
+
+        const circleProfile = {
+          id: cm.id,
+          public_uid: cm.public_uid || null,
+          profile_url: cm.profile_url || null,
+          first_name: cm.first_name || null,
+          last_name: cm.last_name || null,
+          name: cm.name || null,
+          email: cm.email || null,
+          headline: profileField('headline') || cm.headline || null,
+          bio,
+          location: profileField('location') || cm.location || null,
+          website: profileField('website') || null,
+          twitter: profileField('twitter_url') || null,
+          facebook: profileField('facebook_url') || null,
+          instagram: profileField('instagram_url') || null,
+          linkedin: profileField('linkedin_url') || null,
+          profession: profileField('profession') || null,
+          company: profileField('company') || null,
+          birthday: profileField('birthday') || null,
+          expertise: profileField('expertise') || null,
+          membership_type: profileField('membership_types') || null,
+          avatar_url: cm.avatar_url || cm.profile_image_url || cm.image_url || null,
+          last_seen_at: cm.last_seen_at || null,
+          profile_confirmed_at: cm.profile_confirmed_at || null,
+          accepted_invitation: cm.accepted_invitation || null,
+          created_at: cm.created_at || null,
+          updated_at: cm.updated_at || null,
+          active: cm.active ?? null,
+          posts_count: cm.posts_count ?? 0,
+          comments_count: cm.comments_count ?? 0,
+          gamification_stats: cm.gamification_stats || null,
+          tags: interests,
+          synced_at: new Date().toISOString(),
+        };
+
         const memberData = {
           circle_so_id: String(cm.id),
           last_sync_date: new Date().toISOString(),
-          bio: cm.bio || cm.headline || cm.about || '',
-          interests: cm.tag_list || cm.tags ||
-            (cm.headline ? cm.headline.split(',').map((i: string) => i.trim()).filter((i: string) => i) : []),
+          bio: bio || '',
+          interests,
           profile_photo_url: cm.avatar_url || cm.profile_image_url || cm.image_url || '',
+          circle_profile: circleProfile,
         };
 
         if (existingUsers && existingUsers.length > 0) {
