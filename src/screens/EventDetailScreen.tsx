@@ -18,6 +18,7 @@ import { getEventbriteId, buildRegularUrl, buildDiscountUrl } from '../lib/event
 import { getRemainingGuests, getRemainingComps } from '../lib/membership';
 import feedback from '../lib/feedback';
 import { notifyStaff, notifyUsers } from '../lib/notify';
+import { htmlToPlainText } from '../utils';
 
 /** Helper — fire success toast + haptic for any check-in action */
 const onCheckInSuccess = (name: string) => {
@@ -559,12 +560,7 @@ export default function EventDetailScreen({ navigation, route }: any) {
 
         {/* Description */}
         {e.description && (
-          <Card style={{ marginBottom: SPACING.md }}>
-            <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: '600', marginBottom: SPACING.sm }}>About</Text>
-            <Text style={{ color: COLORS.textSecondary, fontSize: 13, lineHeight: 20 }}>
-              {e.description}
-            </Text>
-          </Card>
+          <AboutCard description={e.description} />
         )}
 
         {/* Action buttons */}
@@ -732,6 +728,48 @@ const TYPE_LABELS: Record<string, string> = {
   volunteer: 'VOL', comp: 'COMP', member: 'MBR',
   rsvp: 'RSVP', vendor: 'VND', eventbrite: 'EB', humanitix: 'HX', guest: 'GST',
 };
+
+/**
+ * About card with collapsible plain-text description.
+ * Strips HTML / decodes entities (event descriptions arrive from
+ * WordPress / Eventbrite with raw markup) and clamps to 5 lines until
+ * the user taps Read more.
+ */
+function AboutCard({ description }: { description: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const text = useMemo(() => htmlToPlainText(description), [description]);
+  if (!text) return null;
+  return (
+    <Card style={{ marginBottom: SPACING.md }}>
+      <Text style={{ color: COLORS.white, fontSize: 16, fontWeight: '600', marginBottom: SPACING.sm }}>About</Text>
+      <Text
+        style={{ color: COLORS.textSecondary, fontSize: 13, lineHeight: 20 }}
+        numberOfLines={expanded ? undefined : 5}
+        onTextLayout={(ev) => {
+          // Native gives us the line count; only show the toggle when the
+          // collapsed text actually clips.
+          if (!expanded && ev.nativeEvent.lines.length >= 5) {
+            setOverflows(true);
+          }
+        }}
+      >
+        {text}
+      </Text>
+      {(overflows || expanded) && (
+        <TouchableOpacity
+          onPress={() => setExpanded((x) => !x)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          style={{ marginTop: SPACING.xs, alignSelf: 'flex-start' }}
+        >
+          <Text style={{ color: COLORS.primary, fontSize: 13, fontWeight: '600' }}>
+            {expanded ? 'Show less' : 'Read more'}
+          </Text>
+        </TouchableOpacity>
+      )}
+    </Card>
+  );
+}
 
 function AttendeeSection({
   event, eventId, volunteers, comps, rsvps, vendorCheckIns, guestEntries = [], allMembers, eventCheckIns,
