@@ -459,7 +459,7 @@ export default function MemberProfileScreen({ navigation, route }: any) {
               <>
                 <Text style={{ color: COLORS.textMuted, fontSize: 10, textTransform: 'uppercase', marginBottom: 4 }}>Role</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: SPACING.md }}>
-                  {(['member', 'volunteer', 'staff', 'manager', 'admin'] as const).map(r => {
+                  {(['member', 'volunteer', 'manager', 'admin'] as const).map(r => {
                     const active = (member?.user_role || member?.role || 'member').toLowerCase() === r;
                     return (
                       <TouchableOpacity

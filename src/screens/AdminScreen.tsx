@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, RefreshControl } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../api/supabase';
@@ -66,13 +66,34 @@ export default function AdminScreen({ navigation }: any) {
     enabled: !!user,
   });
 
+  // Authoritative role source (public.users) — members.role can drift.
+  const { data: usersRolesData = [] } = useQuery({
+    queryKey: ['users-roles'],
+    queryFn: async () => { const { data } = await supabase.from('users').select('email, role'); return data || []; },
+    enabled: !!user,
+    staleTime: 30_000,
+  });
+  const userRoleMap = useMemo(
+    () => new Map((usersRolesData as any[]).map((u: any) => [(u.email || '').toLowerCase(), u.role])),
+    [usersRolesData]
+  );
+  const roleFor = (m: any): string => {
+    const e = (m?.user_email || m?.email || m?.created_by || '').toLowerCase();
+    return userRoleMap.get(e) || m?.role || 'member';
+  };
+
   const roleUpdateMutation = useMutation({
-    mutationFn: async ({ id, role }: { id: string; role: string }) => {
-      const { error } = await supabase.from('members').update({ role }).eq('id', id);
+    mutationFn: async ({ member, role }: { member: any; role: string }) => {
+      const email = (member?.user_email || member?.email || member?.created_by || '').toLowerCase();
+      if (!email) throw new Error('Member has no email on file');
+      // SECURITY DEFINER RPC — updates public.users.role + public.members.role + audit log.
+      // Direct table updates are blocked by RLS on users.
+      const { error } = await supabase.rpc('admin_set_user_role', { p_email: email, p_role: role });
       if (error) throw error;
     },
     onSuccess: (_: any, vars: any) => {
       queryClient.invalidateQueries({ queryKey: ['admin-members'] });
+      queryClient.invalidateQueries({ queryKey: ['users-roles'] });
       setRolePickerMember(null);
       Alert.alert('Role Updated', `User is now ${vars.role}`);
     },
@@ -87,7 +108,7 @@ export default function AdminScreen({ navigation }: any) {
     .sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
   const recentMembers = members.slice(0, 3);
   const roleCounts = ROLES.reduce((acc, r) => {
-    acc[r] = members.filter((m: any) => (m.role || 'member') === r).length;
+    acc[r] = members.filter((m: any) => roleFor(m) === r).length;
     return acc;
   }, {} as Record<string, number>);
 
@@ -378,7 +399,7 @@ export default function AdminScreen({ navigation }: any) {
 
       <View style={{ marginTop: SPACING.md }}>
         {accessMembers.slice(0, 15).map((m: any) => {
-          const role = m.role || 'member';
+          const role = roleFor(m);
           const meta = ROLE_META[role] || ROLE_META.member;
           return (
             <Card key={m.id} style={{ marginBottom: SPACING.sm, padding: SPACING.md }}>
@@ -441,7 +462,7 @@ export default function AdminScreen({ navigation }: any) {
 
               {ROLES.map(r => {
                 const meta = ROLE_META[r];
-                const isCurrent = (rolePickerMember?.role || 'member') === r;
+                const isCurrent = roleFor(rolePickerMember) === r;
                 return (
                   <TouchableOpacity
                     key={r}
@@ -452,7 +473,7 @@ export default function AdminScreen({ navigation }: any) {
                         `Change ${rolePickerMember?.full_name || rolePickerMember?.email} to ${meta.label}?`,
                         [
                           { text: 'Cancel', style: 'cancel' },
-                          { text: 'Confirm', onPress: () => roleUpdateMutation.mutate({ id: rolePickerMember.id, role: r }) },
+                          { text: 'Confirm', onPress: () => roleUpdateMutation.mutate({ member: rolePickerMember, role: r }) },
                         ]
                       );
                     }}
