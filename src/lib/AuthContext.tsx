@@ -69,8 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (session?.user) {
           await loadProfile(session.user);
-          // Invalidate all cached data so new user sees fresh data immediately
-          queryClient.invalidateQueries();
+          // Defer cache invalidation so the splash dismisses immediately;
+          // queries will refetch in the background as the user navigates.
+          setTimeout(() => queryClient.invalidateQueries(), 0);
         } else {
           setUser(null);
           setIsAuthenticated(false);
@@ -89,12 +90,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = async (authUser: any) => {
     console.log('[Auth] loadProfile for:', authUser.email);
-    try {
-      // Fetch profile + member record in parallel
-      const [{ data: profile, error }, { data: memberProfile }] = await Promise.all([
-        supabase.from('users').select('*').eq('id', authUser.id).maybeSingle(),
-        supabase.from('members').select('role, membership_tier, name').eq('email', authUser.email).maybeSingle(),
+    // Hard wall-clock budget so a slow query can't pin the splash screen.
+    const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> =>
+      Promise.race([
+        p,
+        new Promise<T>((_, reject) =>
+          setTimeout(() => reject(new Error('loadProfile timeout')), ms),
+        ),
       ]);
+    try {
+      // Fetch profile + member record in parallel, capped at 4s total.
+      const [profileRes, memberRes] = await withTimeout(
+        Promise.all([
+          supabase.from('users').select('*').eq('id', authUser.id).maybeSingle(),
+          supabase.from('members').select('role, membership_tier, name').eq('email', authUser.email).maybeSingle(),
+        ]),
+        4000,
+      );
+      const { data: profile, error } = profileRes;
+      const { data: memberProfile } = memberRes;
 
       if (error) {
         console.warn('[Auth] users table query error:', error.message);
@@ -110,16 +124,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ...(memberProfile?.role ? { role: memberProfile.role } : {}),
       };
 
-      // Ensure super-admin promotion
+      // Ensure super-admin promotion — fire and forget so a slow/blocked
+      // RLS update never delays the splash screen dismissing.
       if (
         merged.email &&
         SUPER_ADMINS.includes(merged.email.toLowerCase()) &&
         merged.role !== 'admin'
       ) {
-        await supabase.from('users').update({ role: 'admin' }).eq('id', merged.id).then(({ error: upErr }) => {
-          if (upErr) console.warn('[Auth] super-admin promotion failed:', upErr.message);
-          else merged.role = 'admin';
-        });
+        merged.role = 'admin';
+        supabase
+          .from('users')
+          .update({ role: 'admin' })
+          .eq('id', merged.id)
+          .then(({ error: upErr }: any) => {
+            if (upErr) console.warn('[Auth] super-admin promotion failed:', upErr.message);
+          });
       }
 
       console.log('[Auth] Authenticated as:', merged.email, 'role:', merged.role);
@@ -127,9 +146,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsAuthenticated(true);
       setAuthError(null);
     } catch (err: any) {
-      console.error('[Auth] loadProfile error:', err?.message);
-      // Still set basic auth info even if profile fetch fails
-      setUser({ id: authUser.id, email: authUser.email, role: 'member' });
+      console.warn('[Auth] loadProfile fast-path:', err?.message);
+      // Still let the user into the app with basic info — admin role is
+      // confirmed on next refetch via the users-roles query.
+      setUser({
+        id: authUser.id,
+        email: authUser.email,
+        full_name: authUser.user_metadata?.full_name || authUser.email,
+        role: SUPER_ADMINS.includes((authUser.email || '').toLowerCase()) ? 'admin' : 'member',
+      });
       setIsAuthenticated(true);
     }
   };
@@ -228,18 +253,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** Google Sign-In — native ID token passed to Supabase (no browser redirect) */
   const signInWithGoogle = async () => {
     setIsLoadingAuth(true);
+    // Re-arm a safety timeout; the initial-mount one was cleared after
+    // first session restore, so a stalled sign-in could otherwise pin the
+    // splash screen forever.
+    const safety = setTimeout(() => {
+      console.warn('[Auth] Google sign-in safety timeout — clearing splash');
+      setIsLoadingAuth(false);
+    }, 12_000);
     try {
       // Step 1: Get ID token from native Google Sign-In
       await GoogleSignin.hasPlayServices();
       const response = await GoogleSignin.signIn();
 
       if (isErrorWithCode(response) && (response as any).code === statusCodes.SIGN_IN_CANCELLED) {
+        clearTimeout(safety);
         setIsLoadingAuth(false);
         throw new Error('Sign in was cancelled');
       }
 
       const idToken = response.data?.idToken;
       if (!idToken) {
+        clearTimeout(safety);
         setIsLoadingAuth(false);
         throw new Error('No ID token received from Google');
       }
@@ -271,11 +305,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
       if (lastError) {
+        clearTimeout(safety);
         setIsLoadingAuth(false);
         throw lastError;
       }
-      // Success — onAuthStateChange owns setIsLoadingAuth(false) from here
+      // Success — onAuthStateChange owns setIsLoadingAuth(false) from here.
+      // Clear our local safety net; the global one in onAuthStateChange takes over.
+      clearTimeout(safety);
     } catch (err: any) {
+      clearTimeout(safety);
       if (isErrorWithCode(err) && err.code === statusCodes.SIGN_IN_CANCELLED) {
         // Already cleared above
         throw new Error('Sign in was cancelled');

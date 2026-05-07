@@ -1,6 +1,6 @@
 import React from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, LogBox, ActivityIndicator } from 'react-native';
+import { View, Text, LogBox, ActivityIndicator, Image } from 'react-native';
 
 LogBox.ignoreLogs(['Network request failed']);
 import { NavigationContainer, DefaultTheme, useNavigation, LinkingOptions, createNavigationContainerRef } from '@react-navigation/native';
@@ -169,21 +169,11 @@ function AppNavigator() {
   if (isLoadingAuth) {
     return (
       <View style={{ flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center' }}>
-        <View
-          style={{
-            width: 88,
-            height: 88,
-            borderRadius: 22,
-            backgroundColor: COLORS.primary + '25',
-            borderWidth: 1,
-            borderColor: COLORS.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 24,
-          }}
-        >
-          <Text style={{ color: COLORS.white, fontSize: 36, fontWeight: '800' }}>D</Text>
-        </View>
+        <Image
+          source={require('./assets/logo-icon.png')}
+          style={{ width: 96, height: 96, marginBottom: 24 }}
+          resizeMode="contain"
+        />
         <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
