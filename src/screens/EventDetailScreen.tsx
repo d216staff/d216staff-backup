@@ -19,6 +19,7 @@ import { getRemainingGuests, getRemainingComps } from '../lib/membership';
 import feedback from '../lib/feedback';
 import { notifyStaff, notifyUsers } from '../lib/notify';
 import { htmlToPlainText } from '../utils';
+import { PromptModal, PromptConfig } from '../components/ui/PromptModal';
 
 /** Helper — fire success toast + haptic for any check-in action */
 const onCheckInSuccess = (name: string) => {
@@ -67,6 +68,8 @@ export default function EventDetailScreen({ navigation, route }: any) {
   const event = route?.params?.event;
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  // Cross-platform name prompt (Alert.prompt is iOS-only).
+  const [prompt, setPrompt] = useState<PromptConfig | null>(null);
 
   // Optionally fetch the latest version
   const { data: latestEvent, isRefetching, refetch } = useQuery({
@@ -434,6 +437,7 @@ export default function EventDetailScreen({ navigation, route }: any) {
   };
 
   return (
+    <>
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: COLORS.background }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -692,10 +696,13 @@ export default function EventDetailScreen({ navigation, route }: any) {
           currentUserEmail={user?.email}
           roleByEmail={roleByEmail}
           navigation={navigation}
+          setPrompt={setPrompt}
         />}
       </View>
     </ScrollView>
     </KeyboardAvoidingView>
+    <PromptModal config={prompt} onClose={() => setPrompt(null)} />
+    </>
   );
 }
 
@@ -776,7 +783,7 @@ function AttendeeSection({
   searchQuery, setSearchQuery, filter, setFilter,
   checkInVolunteerMutation, checkInCompMutation, checkInVendorMutation, checkInRSVPMutation, checkInGuestMutation,
   addCompMutation, undoCheckInMutation,
-  updateMemberRoleMutation, updateMemberTierMutation, isAdmin, isManager, currentUserEmail, roleByEmail = {}, navigation,
+  updateMemberRoleMutation, updateMemberTierMutation, isAdmin, isManager, currentUserEmail, roleByEmail = {}, navigation, setPrompt,
 }: any) {
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const checkedInEmails = new Set(eventCheckIns.map((c: any) => (c.user_email || '').toLowerCase()));
@@ -978,6 +985,7 @@ function AttendeeSection({
           currentUserEmail={currentUserEmail}
           userRole={roleByEmail[(item.email || '').toLowerCase()] || null}
           navigation={navigation}
+          setPrompt={setPrompt}
         />
       ))}
 
@@ -1027,6 +1035,7 @@ function AttendeeRow({
   currentUserEmail,
   userRole,
   navigation,
+  setPrompt,
 }: any) {
   const wasCheckedIn = useRef(item.isCheckedIn);
   const flashAnim = useRef(new Animated.Value(0)).current;
@@ -1155,31 +1164,36 @@ function AttendeeRow({
                 if (item.guestsRemaining > 0) {
                   opts.push({
                     text: `Add Guest (${item.guestsRemaining} left)`,
-                    onPress: () => Alert.prompt(
-                      'Add Guest',
-                      `${item.name} has ${item.guestsRemaining} guest pass${item.guestsRemaining !== 1 ? 'es' : ''} left.\nEnter guest name:`,
-                      (guestName?: string) => { if (guestName) checkInGuestMutation.mutate({ memberEmail: item.email, guestName }); }
-                    ),
+                    onPress: () => setPrompt?.({
+                      title: 'Add Guest',
+                      message: `${item.name} has ${item.guestsRemaining} guest pass${item.guestsRemaining !== 1 ? 'es' : ''} left.`,
+                      placeholder: 'Guest name',
+                      submitLabel: 'Add Guest',
+                      onSubmit: (guestName) => checkInGuestMutation.mutate({ memberEmail: item.email, guestName }),
+                    }),
                   });
                 }
                 if (item.compsRemaining > 0) {
                   opts.push({
                     text: `Add Comp (${item.compsRemaining} left)`,
-                    onPress: () => Alert.prompt(
-                      'Add Comp',
-                      `${item.name} has ${item.compsRemaining} comp${item.compsRemaining !== 1 ? 's' : ''} left this year.\nEnter comp recipient name:`,
-                      (compName?: string) => { if (compName) addCompMutation.mutate({ memberEmail: item.email, compName, reason: 'VIP' }); }
-                    ),
+                    onPress: () => setPrompt?.({
+                      title: 'Add Comp',
+                      message: `${item.name} has ${item.compsRemaining} comp${item.compsRemaining !== 1 ? 's' : ''} left this year.`,
+                      placeholder: 'Comp recipient name',
+                      submitLabel: 'Add Comp',
+                      onSubmit: (compName) => addCompMutation.mutate({ memberEmail: item.email, compName, reason: 'VIP' }),
+                    }),
                   });
                 }
                 if (isManager) {
                   opts.push({
                     text: 'Admin Comp (no member quota)',
-                    onPress: () => Alert.prompt(
-                      'Admin Comp',
-                      `Issue a free comp for this event under your name. ${item.name} won't have a quota deducted.\nEnter recipient name:`,
-                      async (compName?: string) => {
-                        if (!compName) return;
+                    onPress: () => setPrompt?.({
+                      title: 'Admin Comp',
+                      message: `Issue a free comp for this event under your name. ${item.name} won't have a quota deducted.`,
+                      placeholder: 'Recipient name',
+                      submitLabel: 'Issue Comp',
+                      onSubmit: async (compName) => {
                         try {
                           const now = new Date().toISOString();
                           await supabase.from('comps').insert({
@@ -1204,8 +1218,8 @@ function AttendeeRow({
                         } catch (e: any) {
                           Toast.show({ type: 'error', text1: 'Comp Failed', text2: e.message, position: 'top' });
                         }
-                      }
-                    ),
+                      },
+                    }),
                   });
                 }
                 opts.push({ text: 'Cancel', style: 'cancel' as const });

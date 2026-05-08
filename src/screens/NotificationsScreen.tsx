@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../lib/theme';
 import { useNotifications, useNotificationPreferences } from '../hooks/useNotifications';
 import { formatDistanceToNow } from 'date-fns';
+import { htmlToPlainText } from '../utils';
 
 const TYPE_ICONS: Record<string, string> = {
   event: 'calendar',
@@ -221,7 +222,7 @@ function NotificationCard({ notification, onPress, onDelete }: {
           </Text>
         </View>
         <Text style={{ color: COLORS.textMuted, fontSize: 13, marginTop: 2, lineHeight: 18 }} numberOfLines={2}>
-          {notification.message}
+          {htmlToPlainText(notification.message)}
         </Text>
         <Text style={{ color: COLORS.textMuted, fontSize: 11, marginTop: 4, opacity: 0.7 }}>
           {timeAgo}

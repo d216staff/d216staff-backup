@@ -10,6 +10,7 @@ import { Input } from '../components/ui/Input';
 import { HeaderBack, LoadingScreen } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 import { formatDistanceToNow } from 'date-fns';
+import { htmlToPlainText } from '../utils';
 
 const COMMUNITY_URL = 'https://community.district216.com';
 const REFETCH = 60_000;
@@ -64,7 +65,7 @@ function PostRow({ post }: { post: any }) {
         <Text style={{ color: COLORS.white, fontSize: 14, fontWeight: '600', marginBottom: 4 }} numberOfLines={2}>{post.title}</Text>
       ) : null}
       {post.body_preview ? (
-        <Text style={{ color: COLORS.textSecondary, fontSize: 12, lineHeight: 17 }} numberOfLines={3}>{post.body_preview}</Text>
+        <Text style={{ color: COLORS.textSecondary, fontSize: 12, lineHeight: 17 }} numberOfLines={3}>{htmlToPlainText(post.body_preview)}</Text>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: SPACING.sm, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

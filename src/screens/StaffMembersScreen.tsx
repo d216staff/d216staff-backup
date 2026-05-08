@@ -9,6 +9,7 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
 import { KeyboardModalOverlay } from '../components/ui/KeyboardSheet';
+import { PromptModal, PromptConfig } from '../components/ui/PromptModal';
 import { HeaderBack, SearchBar, StatsCard, LoadingScreen } from '../components/ui/Common';
 import { Icon } from '../components/ui/Icon';
 
@@ -61,6 +62,8 @@ export default function StaffMembersScreen({ navigation, route }: any) {
   const [showRolePicker, setShowRolePicker] = useState<any>(null);
   const [showTierPicker, setShowTierPicker] = useState<any>(null);
   const [filterCheckIn, setFilterCheckIn] = useState<'all' | 'checked_in' | 'not_checked_in' | 'has_ticket'>('all');
+  // Cross-platform name prompt (Alert.prompt is iOS-only).
+  const [prompt, setPrompt] = useState<PromptConfig | null>(null);
 
   useEffect(() => {
     if (route?.params?.openCreate) {
@@ -333,21 +336,25 @@ export default function StaffMembersScreen({ navigation, route }: any) {
     if (guestsLeft > 0) {
       opts.push({
         text: `Add Guest (${guestsLeft} left)`,
-        onPress: () => Alert.prompt(
-          'Add Guest',
-          `${member.name || member.full_name} · ${guestsLeft} guest pass${guestsLeft !== 1 ? 'es' : ''} left.\nEnter guest name:`,
-          (guestName?: string) => { if (guestName) addGuestMutation.mutate({ member, guestName }); }
-        ),
+        onPress: () => setPrompt({
+          title: 'Add Guest',
+          message: `${member.name || member.full_name} · ${guestsLeft} guest pass${guestsLeft !== 1 ? 'es' : ''} left.`,
+          placeholder: 'Guest name',
+          submitLabel: 'Add Guest',
+          onSubmit: (guestName) => addGuestMutation.mutate({ member, guestName }),
+        }),
       });
     }
     if (compsLeft > 0) {
       opts.push({
         text: `Add Comp (${compsLeft} left)`,
-        onPress: () => Alert.prompt(
-          'Add Comp',
-          `${member.name || member.full_name} · ${compsLeft} comp${compsLeft !== 1 ? 's' : ''} left this year.\nEnter comp recipient name:`,
-          (compName?: string) => { if (compName) addCompMutation.mutate({ member, compName, reason: 'VIP' }); }
-        ),
+        onPress: () => setPrompt({
+          title: 'Add Comp',
+          message: `${member.name || member.full_name} · ${compsLeft} comp${compsLeft !== 1 ? 's' : ''} left this year.`,
+          placeholder: 'Comp recipient name',
+          submitLabel: 'Add Comp',
+          onSubmit: (compName) => addCompMutation.mutate({ member, compName, reason: 'VIP' }),
+        }),
       });
     }
     if (opts.length === 0) {
@@ -932,6 +939,8 @@ export default function StaffMembersScreen({ navigation, route }: any) {
           </ScrollView>
         </KeyboardModalOverlay>
       </Modal>
+
+      <PromptModal config={prompt} onClose={() => setPrompt(null)} />
     </View>
   );
 }
