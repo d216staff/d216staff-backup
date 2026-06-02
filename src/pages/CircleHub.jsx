@@ -502,7 +502,7 @@ export default function CircleHub() {
             {members.length > 60 && (
               <div className="text-center text-white/40 text-xs mt-4">
                 Showing first 60 of {members.length}.{" "}
-                <Link to={createPageUrl("StaffMembers")} className="text-cyan-400 hover:underline">
+                <Link to={createPageUrl("StaffPeople")} className="text-cyan-400 hover:underline">
                   View all in Members →
                 </Link>
               </div>

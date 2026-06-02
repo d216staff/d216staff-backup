@@ -37,7 +37,7 @@ const StaffManage = lazy(() => import('./pages/StaffManage'));
 const StaffTonightList = lazy(() => import('./pages/StaffTonightList'));
 const StaffSync = lazy(() => import('./pages/StaffSync'));
 const StaffTasks = lazy(() => import('./pages/StaffTasks'));
-const StaffMembers = lazy(() => import('./pages/StaffMembers'));
+const StaffPeople = lazy(() => import('./pages/StaffPeople'));
 const StaffVendors = lazy(() => import('./pages/StaffVendors'));
 const StaffVenues = lazy(() => import('./pages/StaffVenues'));
 const StaffVolunteers = lazy(() => import('./pages/StaffVolunteers'));

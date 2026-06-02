@@ -34,7 +34,7 @@ const sidebarMainItems = [
 
 const sidebarManageItems = [
   { title: "Manage", url: createPageUrl("StaffManage"), icon: Users },
-  { title: "Members", url: createPageUrl("StaffMembers"), icon: UserCheck },
+  { title: "Members", url: createPageUrl("StaffPeople"), icon: UserCheck },
   { title: "Circle Hub", url: createPageUrl("CircleHub"), icon: MessageCircle },
   { title: "Integrations", url: createPageUrl("IntegrationDashboard"), icon: Plug },
 ];
@@ -50,7 +50,7 @@ const menuItems = [
   { title: "Analytics", url: createPageUrl("Analytics") },
   { title: "Community", url: createPageUrl("Community") },
   { title: "Manage", url: createPageUrl("StaffManage") },
-  { title: "Members", url: createPageUrl("StaffMembers") },
+  { title: "Members", url: createPageUrl("StaffPeople") },
   { title: "Memberships", url: createPageUrl("Memberships") },
   { title: "Profile", url: createPageUrl("Profile") },
 ];

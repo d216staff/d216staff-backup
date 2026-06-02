@@ -770,7 +770,7 @@ export default function Analytics() {
                 label="Unique Attendees"
                 value={totals.uniqueAttendees}
                 accent="bg-[#3210FC]/15 text-[#727CFF]"
-                to={createPageUrl("StaffMembers")}
+                to={createPageUrl("StaffPeople")}
               />
               <StatCard
                 icon={Calendar}
@@ -798,7 +798,7 @@ export default function Analytics() {
                 label="VIPs"
                 value={totals.vips}
                 accent="bg-rose-500/15 text-rose-400"
-                to={createPageUrl("StaffMembers")}
+                to={createPageUrl("StaffPeople")}
               />
             </div>
 
@@ -1199,14 +1199,14 @@ export default function Analytics() {
             <div id="section-guests-comps" className="mt-12 mb-3 pt-6 border-t border-white/[0.06] flex items-center gap-2">
               <Gift className="w-4 h-4 text-purple-400" />
               <h2 className="text-white font-semibold text-sm uppercase tracking-wider">Comps & Guest Passes</h2>
-              <Link to={createPageUrl("StaffMembers")} className="ml-auto text-xs text-[#727CFF] hover:underline">
+              <Link to={createPageUrl("StaffPeople")} className="ml-auto text-xs text-[#727CFF] hover:underline">
                 Open Members →
               </Link>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-              <StatCard icon={Gift} label="Guests (range)" value={guestsRows.length} accent="bg-purple-500/15 text-purple-400" to={createPageUrl("StaffMembers")} />
-              <StatCard icon={Ticket} label="Comps (range)" value={compsRows.length} accent="bg-amber-500/15 text-amber-400" to={createPageUrl("StaffMembers")} />
+              <StatCard icon={Gift} label="Guests (range)" value={guestsRows.length} accent="bg-purple-500/15 text-purple-400" to={createPageUrl("StaffPeople")} />
+              <StatCard icon={Ticket} label="Comps (range)" value={compsRows.length} accent="bg-amber-500/15 text-amber-400" to={createPageUrl("StaffPeople")} />
               <StatCard icon={CheckCircle2} label="Comps checked-in" value={compsRows.filter(c => c.status === "checked_in").length} accent="bg-emerald-500/15 text-emerald-400" to={createPageUrl("EventCheckInAdmin")} />
               <StatCard icon={Crown} label="Admin standalone comps" value={compsRows.filter(c => c.sponsor_label === "admin (no sponsor)").length} accent="bg-rose-500/15 text-rose-400" to={createPageUrl("Admin")} />
             </div>
@@ -1268,14 +1268,14 @@ export default function Analytics() {
             <div id="section-membership" className="mt-12 mb-3 pt-6 border-t border-white/[0.06] flex items-center gap-2">
               <Crown className="w-4 h-4 text-amber-400" />
               <h2 className="text-white font-semibold text-sm uppercase tracking-wider">Membership & Revenue</h2>
-              <Link to={createPageUrl("StaffMembers")} className="ml-auto text-xs text-[#727CFF] hover:underline">
+              <Link to={createPageUrl("StaffPeople")} className="ml-auto text-xs text-[#727CFF] hover:underline">
                 Open Members →
               </Link>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-              <StatCard icon={Users} label="Active members" value={totalActiveMembers} accent="bg-[#3210FC]/15 text-[#727CFF]" to={createPageUrl("StaffMembers")} />
-              <StatCard icon={CheckCircle2} label="Active subscribers" value={totalActiveSubscribers} accent="bg-emerald-500/15 text-emerald-400" to={createPageUrl("StaffMembers")} />
+              <StatCard icon={Users} label="Active members" value={totalActiveMembers} accent="bg-[#3210FC]/15 text-[#727CFF]" to={createPageUrl("StaffPeople")} />
+              <StatCard icon={CheckCircle2} label="Active subscribers" value={totalActiveSubscribers} accent="bg-emerald-500/15 text-emerald-400" to={createPageUrl("StaffPeople")} />
               <StatCard
                 icon={DollarSign}
                 label="MRR (estimated)"
@@ -1341,7 +1341,7 @@ export default function Analytics() {
                 value={circleStats.synced}
                 sublabel={circleStats.total ? `${Math.round((circleStats.synced / circleStats.total) * 100)}% of D216 members` : undefined}
                 accent="bg-cyan-500/15 text-cyan-400"
-                to={createPageUrl("StaffMembers")}
+                to={createPageUrl("StaffPeople")}
               />
               <StatCard
                 icon={Sparkles}
@@ -1349,7 +1349,7 @@ export default function Analytics() {
                 value={circleStats.withInterests}
                 sublabel={`${circleStats.topInterests.reduce((s, t) => s + t.count, 0)} interest tags`}
                 accent="bg-[#3210FC]/15 text-[#727CFF]"
-                to={createPageUrl("StaffMembers")}
+                to={createPageUrl("StaffPeople")}
               />
               <StatCard
                 icon={MessageCircle}
@@ -1535,7 +1535,7 @@ export default function Analytics() {
               <Sparkles className="w-4 h-4 text-amber-400" />
               <h2 className="text-white font-semibold text-sm uppercase tracking-wider">Loyalty & Rewards</h2>
               <Badge className="bg-amber-500/15 text-amber-300 border-0 text-[10px] ml-1">new</Badge>
-              <Link to={createPageUrl("StaffMembers")} className="ml-auto text-xs text-[#727CFF] hover:underline">
+              <Link to={createPageUrl("StaffPeople")} className="ml-auto text-xs text-[#727CFF] hover:underline">
                 Open Members →
               </Link>
             </div>

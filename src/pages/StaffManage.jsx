@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { createPageUrl } from "@/utils";
 
 const sections = [
-  { key: "members", label: "Members", icon: Users, page: "StaffMembers", description: "View and manage all members" },
+  { key: "members", label: "Members", icon: Users, page: "StaffPeople", description: "View and manage all members" },
   { key: "volunteers", label: "Volunteers", icon: Users, page: "StaffVolunteers", description: "Tonight's volunteers and comps" },
   { key: "vendors", label: "Vendors", icon: Briefcase, page: "StaffVendors", description: "Vendor check-ins for Marquee events" },
   { key: "venues", label: "Venues", icon: MapPin, page: "StaffVenues", description: "Manage event venues" },

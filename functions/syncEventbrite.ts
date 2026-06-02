@@ -116,6 +116,8 @@ Deno.serve(async (req) => {
           guest_count: 0,
           check_in_code: trimmed,
           source: 'eventbrite',
+          eventbrite_attendee_id: foundAttendee.id,
+          eventbrite_check_in_source: foundAttendee.checked_in ? 'eventbrite_app' : 'app',
         });
         rsvpId = created.id;
       }
@@ -295,6 +297,8 @@ Deno.serve(async (req) => {
           guest_count: 0,
           check_in_code: barcode || `EB-${attendeeId}`,
           pin: orderId ? orderId.toString().slice(-5) : Math.floor(10000 + Math.random() * 90000).toString(),
+          eventbrite_attendee_id: attendeeId,
+          eventbrite_check_in_source: isCheckedIn ? 'eventbrite_app' : 'app',
         };
 
         if (existingRsvps && existingRsvps.length > 0) {

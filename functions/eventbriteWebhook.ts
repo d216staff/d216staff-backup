@@ -94,6 +94,7 @@ Deno.serve(async (req) => {
         const orderId = attendee.order_id || '';
         const attendeeId = attendee.id || '';
         const barcode = attendee.barcodes?.[0]?.barcode || '';
+        const isCheckedIn = attendee.checked_in || false;
         const status = cancelledOrRefunded ? 'not_going' : 'going';
 
         // Check if RSVP already exists
@@ -111,6 +112,8 @@ Deno.serve(async (req) => {
           check_in_code: barcode || `EB-${attendeeId}`,
           pin: orderId ? orderId.toString().slice(-5) : Math.floor(10000 + Math.random() * 90000).toString(),
           source: 'eventbrite',
+          eventbrite_attendee_id: attendeeId,
+          eventbrite_check_in_source: isCheckedIn ? 'eventbrite_app' : 'app',
         };
 
         if (existingRsvps && existingRsvps.length > 0) {
@@ -201,9 +204,70 @@ Deno.serve(async (req) => {
           await base44.asServiceRole.entities.Event.update(events[0].id, update);
         }
       }
+    } else if (action === 'attendee.checked_in') {
+      // Handle check-in events from the Eventbrite app/door scanner
+      // Sync back to D216 so we know they were checked in on EB side
+      const attendee = data;
+      const eventbriteEventId = attendee.event_id;
+      const eventbriteAttendeeId = attendee.id;
+      const email = attendee.profile?.email;
+
+      if (!eventbriteEventId || !email || !eventbriteAttendeeId) {
+        return Response.json({
+          success: true,
+          message: 'Insufficient data in webhook payload',
+        });
+      }
+
+      // Find the event
+      const events = await base44.asServiceRole.entities.Event.filter({
+        eventbrite_id: eventbriteEventId,
+      });
+
+      if (!events?.length) {
+        console.log(`Event not found for Eventbrite ID: ${eventbriteEventId}`);
+        return Response.json({ success: true, message: 'Event not found' });
+      }
+
+      const event = events[0];
+
+      // Find the RSVP
+      const rsvps = await base44.asServiceRole.entities.RSVP.filter({
+        event_id: event.id,
+        user_email: email,
+      });
+
+      if (!rsvps?.length) {
+        console.log(`RSVP not found for ${email} at event ${event.id}`);
+        return Response.json({ success: true, message: 'RSVP not found' });
+      }
+
+      const rsvp = rsvps[0];
+
+      // Update RSVP to record this check-in came from Eventbrite
+      await base44.asServiceRole.entities.RSVP.update(rsvp.id, {
+        eventbrite_attendee_id: eventbriteAttendeeId,
+        eventbrite_checked_in: new Date().toISOString(),
+        eventbrite_check_in_source: 'eventbrite_app', // Check-in came from EB's system
+      });
+
+      // Also create a local event_check_in record so D216's analytics and counts reflect it
+      try {
+        await base44.asServiceRole.entities.EventCheckIn.create({
+          event_id: event.id,
+          user_email: email,
+          user_name: attendee.profile?.name || `${attendee.profile?.first_name || ''} ${attendee.profile?.last_name || ''}`.trim() || email,
+          check_in_time: new Date().toISOString(),
+          check_in_method: 'eventbrite_app',
+          notes: 'Check-in synced from Eventbrite',
+        });
+      } catch (createError) {
+        console.warn('Could not create event_check_in record:', createError);
+        // Non-fatal; RSVP update succeeded
+      }
     }
 
-    return Response.json({ 
+    return Response.json({
       success: true,
       action,
       processed: true

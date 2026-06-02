@@ -199,7 +199,7 @@ export default function EventStaffPanel({ event }) {
   });
 
   // Active subscriptions, used to render SUB/YEARLY pill next to tier badge
-  // (parity with mobile StaffMembersScreen + EventDetailScreen behavior).
+  // (parity with mobile StaffPeopleScreen + EventDetailScreen behavior).
   const { data: activeSubs = [] } = useQuery({
     queryKey: ["event-staff-panel-subs"],
     queryFn: async () => {
@@ -999,7 +999,7 @@ export default function EventStaffPanel({ event }) {
                         )}
                         {s.member_id && hasRole(user, "admin") && (
                           <Link
-                            to={createPageUrl(`StaffMembers?focus=${encodeURIComponent(s.email)}`)}
+                            to={createPageUrl(`StaffPeople?focus=${encodeURIComponent(s.email)}`)}
                             className="inline-flex items-center gap-1 px-2 h-8 rounded-md text-[#727CFF] hover:bg-[#3210FC]/10 text-xs"
                           >
                             <Pencil className="w-3 h-3" /> Edit details

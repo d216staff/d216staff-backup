@@ -61,7 +61,7 @@ export default function Admin() {
       heading: "People",
       blurb: "Members, volunteers, vendors",
       cards: [
-        { title: "Member Management", description: "View and manage all members", icon: Users, url: createPageUrl("StaffMembers"), color: "from-green-600 to-emerald-600" },
+        { title: "Member Management", description: "View and manage all members", icon: Users, url: createPageUrl("StaffPeople"), color: "from-green-600 to-emerald-600" },
         { title: "Quick Member Lookup", description: "Find a member fast by email", icon: Search, url: createPageUrl("MemberLookup"), color: "from-teal-600 to-cyan-600" },
         { title: "Volunteer Hub", description: "Tonight's volunteers + roles & shifts", icon: UserCheck, url: createPageUrl("StaffVolunteers"), color: "from-emerald-600 to-teal-600" },
         { title: "Vendor Check-Ins", description: "Manage vendor attendance at events", icon: Store, url: createPageUrl("StaffVendors"), color: "from-orange-600 to-amber-600" },

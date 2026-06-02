@@ -187,7 +187,7 @@ export default function Console() {
           <div className="mt-8">
             <h3 className="text-white/40 text-xs uppercase tracking-wider mb-3">Manager tools</h3>
             <div className="flex flex-wrap gap-2">
-              <Link to={createPageUrl("StaffMembers")}>
+              <Link to={createPageUrl("StaffPeople")}>
                 <Badge className="bg-white/[0.05] hover:bg-white/[0.1] text-white border border-white/[0.08] cursor-pointer px-3 py-1.5">
                   <Users className="w-3 h-3 mr-1.5" />
                   Members

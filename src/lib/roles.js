@@ -40,7 +40,7 @@ export const PAGE_ACCESS = {
   AdminSubscriptions: 'admin',
   MediaLibrary: 'admin',
   StaffSync: 'admin',
-  StaffMembers: 'admin',
+  StaffPeople: 'admin',
   Roadmap: 'admin',
 
   // Manager+ (managers and admins)

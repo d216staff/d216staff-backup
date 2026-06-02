@@ -30,7 +30,7 @@ import { format } from "date-fns";
 import { useTonightEvent } from "@/hooks/useTonightEvent";
 import { GUEST_LIMITS } from "@/lib/membership";
 
-export default function StaffMembers() {
+export default function StaffPeople() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
@@ -108,7 +108,7 @@ export default function StaffMembers() {
   });
 
   // Active subscriptions — used to render SUB/YEARLY pill next to tier badge
-  // (parity with mobile StaffMembersScreen).
+  // (parity with mobile StaffPeopleScreen).
   const { data: activeSubs = [] } = useQuery({
     queryKey: ['member-subscriptions'],
     queryFn: async () => {

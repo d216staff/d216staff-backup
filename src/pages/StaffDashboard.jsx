@@ -381,7 +381,7 @@ export default function StaffDashboard() {
       title: "Member Management",
       description: "View and sync member data",
       icon: Users,
-      url: createPageUrl("StaffMembers"),
+      url: createPageUrl("StaffPeople"),
       color: "from-blue-500 to-indigo-600"
     },
     {
