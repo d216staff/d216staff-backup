@@ -83,6 +83,8 @@ export default function StaffEventsScreen({ navigation, route }: any) {
   const saveMutation = useMutation({
     mutationFn: async (formData: any) => {
       const payload = { ...formData };
+      // Ensure event_type is always lowercase and valid
+      if (payload.event_type) payload.event_type = String(payload.event_type).toLowerCase();
       if (payload.capacity) payload.capacity = parseInt(payload.capacity, 10);
       if (payload.ticket_price) payload.ticket_price = parseFloat(payload.ticket_price);
       // Mirror legacy + canonical column names so both old and new code paths see the link.

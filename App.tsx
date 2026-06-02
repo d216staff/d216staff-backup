@@ -22,7 +22,7 @@ import { useQuickActions } from './src/hooks/useQuickActions';
 // Tab screens — staff/admin focused
 import StaffDashboardScreen from './src/screens/StaffDashboardScreen';
 import StaffEventsScreen from './src/screens/StaffEventsScreen';
-import StaffMembersScreen from './src/screens/StaffMembersScreen';
+import StaffPeopleScreen from './src/screens/StaffPeopleScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 
 // Stack screens — event operations
@@ -140,7 +140,7 @@ function MainTabs() {
       />
       <Tab.Screen
         name="People"
-        component={withSafeArea(StaffMembersScreen)}
+        component={withSafeArea(StaffPeopleScreen)}
         options={{ tabBarLabel: 'People' }}
       />
       <Tab.Screen

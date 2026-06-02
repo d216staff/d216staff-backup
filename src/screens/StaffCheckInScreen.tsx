@@ -181,6 +181,18 @@ export default function StaffCheckInScreen({ navigation }: any) {
         check_in_method: checkInMethod === 'qr' ? 'qr_code' : 'manual',
       });
       if (error) throw error;
+
+      // Sync check-in to Eventbrite if this is an Eventbrite ticket
+      if (rsvp.source === 'eventbrite' && rsvp.id) {
+        try {
+          await supabase.functions.invoke('update-eventbrite-attendance', {
+            body: { rsvp_id: rsvp.id },
+          });
+        } catch (ebError) {
+          console.warn('Eventbrite sync warning:', ebError?.message);
+          // Non-fatal; local check-in succeeded
+        }
+      }
     },
     onSuccess: (_, rsvp) => {
       setCheckingInKey(null);
